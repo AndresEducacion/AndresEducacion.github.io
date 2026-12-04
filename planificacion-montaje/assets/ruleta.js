@@ -143,7 +143,13 @@
         <div class="rl-ask" data-ask hidden><h3>Para analizar</h3><dl>${PREGUNTAS.map(([sec, k, q]) =>
           `<dt><button type="button" data-lesson="ut2" data-sec="${sec}" title="Abrir los apuntes">${k}</button></dt><dd>${q}</dd>`).join('')}</dl></div>
         <div class="rl-lists" data-lists aria-live="polite"></div>
-        <details class="rl-add"><summary>Añadir a mano</summary><form class="rl-form" novalidate>${fields(false)}<button class="rl-go">Añadir</button><p class="rl-msg" data-msg role="status"></p></form></details>
+        <details class="rl-add"><summary>Añadir a mano</summary>
+          <div class="rl-form rl-list"><label>Varias a la vez <small>una por línea</small>
+              <textarea data-list rows="4" spellcheck="false" placeholder="Lucía, Blade Runner, https://youtu.be/…, 1:30"></textarea></label>
+            <button type="button" class="rl-go" data-list-add>Añadir lista</button>
+            <label>O sube un documento <small>.txt o .csv, con el mismo formato</small><input type="file" data-file accept=".txt,.csv,text/plain,text/csv"></label>
+            <p class="rl-msg" data-list-msg role="status"></p></div>
+          <form class="rl-form" novalidate><h3>Una sola</h3>${fields(false)}<button class="rl-go">Añadir</button><p class="rl-msg" data-msg role="status"></p></form></details>
         <p class="rl-foot"><button type="button" data-form>Ir al formulario</button><button type="button" data-new>Sala nueva</button></p>
       </aside></div>`;
     $('.rl-add form').addEventListener('submit', e => {
@@ -155,6 +161,17 @@
       form.reset();
       changed();
       form.elements.n.focus();
+    });
+    $('[data-list-add]').addEventListener('click', () => { if (addList($('[data-list]').value)) $('[data-list]').value = ''; });
+    $('[data-file]').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const bytes = await file.arrayBuffer();
+      e.target.value = '';   // permite volver a subir el mismo documento corregido
+      if (!/\.(txt|csv)$/i.test(file.name)) return listMsg('Ese documento no es .txt ni .csv. Copia su texto y pégalo en el recuadro.', true);
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }   // CSV de Excel
+      addList(text);
     });
     $('[data-form]').addEventListener('click', () => { const c = room.code; showForm(c); setHash('ruleta/' + c); });
     // Dos clics para no vaciar la sala sin querer
@@ -176,6 +193,39 @@
     paintLists();
     listen();
   }
+  // ---------- Lista: "Nombre, Película, enlace, minuto" en cada línea (también con ; o tabuladores) ----------
+  function listMsg(text, bad) {
+    $('[data-list-msg]').textContent = text;
+    $('[data-list-msg]').className = 'rl-msg ' + (bad ? 'bad' : 'good');
+  }
+  function readLine(line) {
+    const trim = s => s.replace(/^[\s,;]+|[\s,;]+$/g, '');
+    line = line.replace(/"/g, '');
+    const url = line.match(/(?:https?:\/\/)?[\w.-]*youtu[\w.-]*\/[^\s,;]+/i);
+    if (!url) return null;
+    // Antes del enlace, nombre y película (que puede llevar comas); después, el minuto
+    const who = trim(line.slice(0, url.index)).match(/^([^,;\t]+)[,;\t]\s*(.+)$/);
+    const link = youtube(url[0]), t = seconds(trim(line.slice(url.index + url[0].length)));
+    return who && link && t !== null ? { n: who[1].trim().slice(0, 24), p: who[2].trim().slice(0, 60), v: link.v, s: t || link.s } : null;
+  }
+  function addList(text) {
+    const bad = [];
+    let added = 0, repeated = 0;
+    text.split(/\r?\n|\r/).forEach((line, i) => {
+      if (!line.trim()) return;
+      const scene = readLine(line);
+      if (!scene) { bad.push(i + 1); return; }
+      const key = 'lista|' + scene.n.toLowerCase() + '|' + scene.v;
+      if (room.items.some(x => x.key === key)) { repeated++; return; }
+      room.items.push({ ...scene, id: `lista-${Date.now()}-${i}`, key, time: 0 });
+      added++;
+    });
+    if (added) changed();
+    listMsg([added || !bad.length && !repeated ? `Añadidas: ${added}.` : '', repeated ? `Ya estaban: ${repeated}.` : '',
+      bad.length ? `Revisa ${bad.length > 1 ? 'las líneas' : 'la línea'} ${bad.join(', ')}: falta algún dato o el enlace no es de YouTube.` : ''].filter(Boolean).join(' '), bad.length);
+    return added && !bad.length;
+  }
+
   // Los envíos llegan al momento; cada 30 s se repasa la lista entera por si la red del centro corta la conexión continua
   function listen() {
     const ch = channel(room.code);

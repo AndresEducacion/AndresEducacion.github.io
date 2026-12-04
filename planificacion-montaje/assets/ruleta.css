@@ -69,6 +69,10 @@
 .rl-x:hover{background:var(--screen-line);color:var(--phosphor)}
 .rl-add summary{cursor:pointer;font:500 14px/20px var(--font-sans)}
 .rl-add .rl-form{margin-top:12px}
+.rl-list{padding-bottom:20px;border-bottom:1px solid var(--screen-line)}
+.rl-list textarea{flex:1 0 100%;width:100%;padding:8px 10px;border:1px solid var(--phosphor-mute);border-radius:0;background:var(--screen-000);color:var(--phosphor);font:400 14px/20px var(--font-sans);resize:vertical}
+.rl-list textarea::placeholder{color:var(--phosphor-mute)}
+.rl-list input[type=file]{height:auto;padding:0;border:0;background:none;font-size:13px}
 .rl-foot{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px}
 
 @media (max-width:760px){
