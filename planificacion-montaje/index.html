@@ -12,8 +12,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../assets/consola/tokens.css?v=20261123">
 <link rel="stylesheet" href="../assets/artdeck.css?v=20261123">
-<link rel="stylesheet" href="assets/escritorio.css?v=20261125">
+<link rel="stylesheet" href="assets/escritorio.css?v=20261204">
 <link rel="stylesheet" href="assets/apuntes.css?v=20261125">
+<link rel="stylesheet" href="assets/ruleta.css?v=20261204">
 </head>
 <body>
 <!-- Ordenador: barra de menús -->
@@ -153,6 +154,21 @@
       </div>
     </div>
   </section>
+
+  <!-- Ventana: ruleta de escenas -->
+  <section class="win" data-app="ruleta" role="dialog" aria-labelledby="t-ruleta" hidden style="--x:200px;--y:20px;--w:1080px;--h:700px">
+    <header class="win-bar">
+      <button type="button" class="win-back" data-win="close" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Inicio</button>
+      <span class="win-ico" aria-hidden="true"></span>
+      <h2 id="t-ruleta" class="win-title">Ruleta de escenas</h2>
+      <span class="win-btns">
+        <button type="button" data-win="min" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+        <button type="button" data-win="max" aria-label="Maximizar"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+        <button type="button" data-win="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      </span>
+    </header>
+    <div class="win-body"><div class="rl" data-ruleta></div></div>
+  </section>
 </main>
 
 <!-- Dock (ordenador) y dock con indicador de inicio (móvil) -->
@@ -161,6 +177,7 @@
 
 <script src="../assets/artdeck.js?v=20261123"></script>
 <script src="assets/keyframes.js?v=20261125"></script>
-<script src="assets/escritorio.js?v=20261125" defer></script>
+<script src="assets/ruleta.js?v=20261204"></script>
+<script src="assets/escritorio.js?v=20261204" defer></script>
 </body>
 </html>

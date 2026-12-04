@@ -1,8 +1,8 @@
 // Montaje como sistema de apps: en el ordenador, un escritorio con ventanas y barra de menús; en el móvil, una pantalla de inicio
 // con apps a pantalla completa, como en iOS o Android. Todo el módulo vive aquí:
 //   Temas (explorador), Apuntes (lee lessons/*.html), Presentaciones (slides/*/deck.html con window.ArtDeck),
-//   y Keyframes (assets/keyframes.js). No lleva fechas de ningún curso: sirve igual cualquier año.
-// Enlaces directos: #apuntes/ut2/escala, #presentaciones/premiere, #temas/transiciones, #keyframes.
+//   Keyframes (assets/keyframes.js) y Ruleta (assets/ruleta.js). No lleva fechas de ningún curso: sirve igual cualquier año.
+// Enlaces directos: #apuntes/ut2/escala, #presentaciones/premiere, #temas/transiciones, #keyframes, #ruleta.
 // Lo que hace el alumno (diapositiva en la que se quedó, casillas marcadas) se guarda en localStorage.
 (() => {
   // c: color de la carpeta (sacado de su presentación), g: color del texto sobre ella
@@ -27,6 +27,7 @@
     play: '<path d="M8 5l11 7-11 7z"/>',
     question: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4V14M12 17.5v.01"/>',
     home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
+    wheel: '<circle cx="12" cy="13" r="8"/><path d="M12 13V5M12 13l6.9 4M12 13l-6.9 4M10 2h4l-2 3z"/>',
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'
   };
   const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -35,7 +36,8 @@
     explorer: { name: 'Temas', icon: 'folder' },
     reader: { name: 'Apuntes', icon: 'book' },
     viewer: { name: 'Presentaciones', icon: 'slides', c: 'var(--signal)' },
-    kf: { name: 'Keyframes', icon: 'diamond', c: 'var(--cap)' }
+    kf: { name: 'Keyframes', icon: 'diamond', c: 'var(--cap)' },
+    ruleta: { name: 'Ruleta', icon: 'wheel', c: '#afa6ff' }
   };
   // Accesos directos: abren los apuntes en un apartado concreto
   const ACCESOS = [
@@ -146,6 +148,7 @@
   function closeWin(app, keep) {
     const w = wins[app];
     if (app === 'viewer') setFs(false);
+    if (app === 'ruleta') window.Ruleta?.pause();
     // Apagar la pantalla: se oculta cuando termina el efecto
     w.classList.toggle('opening', false);
     w.classList.add('closing');
@@ -206,6 +209,7 @@
     if (app === 'explorer') { openWin('explorer'); showFolder(arg || current?.id || TEMAS[0].id); }
     else if (app === 'reader') openLesson(arg?.[0] || lesson || TEMAS[0].id, arg?.[1]);
     else if (app === 'viewer') { openWin('viewer'); loadDeck(arg || current?.id || TEMAS[0].id); }
+    else if (app === 'ruleta') { openWin('ruleta'); window.Ruleta?.open($('[data-ruleta]'), arg); }
     else openWin(app);
   }
   // Cualquier botón con data-open="app" o data-lesson="tema" (+ data-sec) abre lo suyo
@@ -217,7 +221,7 @@
   });
 
   // ---------- Menú, dock e iconos ----------
-  const MENU = ['explorer', 'reader', 'viewer', 'kf'];
+  const MENU = ['explorer', 'reader', 'viewer', 'kf', 'ruleta'];
   $('[data-menu]').innerHTML = MENU.map(a => `<button type="button" data-open="${a}">${APPS[a].name}</button>`).join('');
   const dock = $('[data-dock]');
   dock.innerHTML = MENU.map(a => `<button type="button" data-dock-app="${a}" data-tip="${APPS[a].name}" aria-label="${APPS[a].name}">${appIco(APPS[a])}</button>`).join('') +
@@ -233,7 +237,7 @@
   }));
   const ICONS = {
     temas: TEMAS.map(t => ({ label: t.label, html: appIco({ cls: 'folder', c: t.c, g: t.g, label: t.code }), run: () => launch('explorer', t.id) })),
-    programas: ['reader', 'viewer', 'kf'].map(a => ({ label: APPS[a].name, html: appIco(APPS[a]), run: () => launch(a) })),
+    programas: ['reader', 'viewer', 'kf', 'ruleta'].map(a => ({ label: APPS[a].name, html: appIco(APPS[a]), run: () => launch(a) })),
     accesos: ACCESOS.map(r => ({ label: r.title, html: appIco({ icon: r.icon, d: r.d, cls: 'link' }), run: () => openLesson(...r.go) }))
   };
   Object.entries(ICONS).forEach(([group, list]) => {
@@ -544,6 +548,7 @@
     if (app === 'presentaciones') { launch('viewer', a); return true; }
     if (app === 'temas') { launch('explorer', a); return true; }
     if (app === 'keyframes') { launch('kf'); return true; }
+    if (app === 'ruleta') { launch('ruleta', [a, b].filter(Boolean)); return true; }
     return false;
   }
   // Los enlaces #apuntes/… que aparecen dentro de los apuntes ya los resuelve el clic; este cubre los que se escriben a mano

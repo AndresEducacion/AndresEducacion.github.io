@@ -243,8 +243,8 @@ body.vw-fs .dock,body.vw-fs .home-ind{display:none}
   .app-ico{width:60px;height:60px}
 
   /* Dock */
-  .dock{display:flex;bottom:calc(10px + env(safe-area-inset-bottom));gap:12px}
-  .dock .app-ico{width:50px;height:50px}
+  .dock{display:flex;bottom:calc(10px + env(safe-area-inset-bottom));gap:8px}
+  .dock .app-ico{width:44px;height:44px}
   .dock .sep,.dock [data-tip]::after{display:none}
   body.in-app .dock{display:none}
 

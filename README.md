@@ -25,6 +25,8 @@ La clase fija el acento (`--acc`) y el icono (`--icon`, una máscara SVG lineal)
 
 Montaje añade encima `planificacion-montaje/assets/mont.css` y `mont.js`: pasos numerados, teclas, esquemas de Timeline, escala de planos y listas de control que se guardan en el navegador. Los `<div class="tool-slot" data-tool="…">` marcan dónde van las herramientas interactivas de cada lección; mientras están vacíos no se ven. La primera es `planificacion-montaje/assets/keyframes.js`, un simulador de Effect Controls que rellena los huecos `data-tool="keyframes"` (el texto del rótulo se elige con `data-text`).
 
+La app Ruleta de Montaje (`planificacion-montaje/assets/ruleta.js`) recoge escenas de YouTube y sortea cuál se ve en clase. Los envíos pasan por [ntfy.sh](https://ntfy.sh), que los guarda 12 horas; no hace falta cuenta.
+
 ## Presentaciones
 
 Cada presentación se escribe una sola vez en `<módulo>/slides/<nombre>.json`. La web la muestra con el visor de `assets/site.js` (`<div class="deck" data-src="slides/guia.json">`) y ofrece descargar el `.pptx` con el mismo nombre, que se genera así:
