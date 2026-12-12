@@ -1,12 +1,12 @@
 /* Apuntes: cómo se ven las lecciones dentro de la app Apuntes (y el simulador de keyframes), con el sistema «consola».
    Las lecciones (lessons/*.html) son solo contenido; todo su estilo está aquí, dentro de .doc, sobre papel blanco.
    Las piezas propias del módulo (pasos, esquemas de Timeline, escala de planos, simulador…) usan estas variables,
-   traducidas a los tokens de consola (../../assets/consola/tokens.css). */
+   traducidas a los tokens de consola (../consola/tokens.css). */
 :root{
   --bg:var(--screen-000); --panel:var(--screen-100); --panel2:var(--screen-200); --hover:rgba(255,255,255,.05);
   --line:var(--screen-line); --line2:#c4c4bf;
   --fg:var(--phosphor); --soft:#2a2a27; --mut:var(--phosphor-mute);
-  --n-green:#1f9d55; --n-blue:#2f6fdb; --n-yellow:#c98a00; --n-purple:var(--cap-montaje); --n-red:var(--rec);
+  --n-green:#1f9d55; --n-blue:#2f6fdb; --n-yellow:#c98a00; --n-purple:var(--cap); --n-red:var(--rec);
   --n-gray-bg:var(--screen-200); --n-yellow-bg:#fff0c4;
   --acc:var(--signal); --tint:rgba(255,90,0,.10); --on-acc:var(--cap-ink);
   --mono:var(--font-mono); --sans:var(--font-sans);
@@ -76,6 +76,18 @@
   .doc .deck-link{flex-direction:column;align-items:stretch}
   .doc .deck-link .thumb{width:100%}
 }
+
+/* ---------- Imágenes, rejillas y vídeos ---------- */
+.doc figure img{display:block;max-width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.doc figcaption{margin-top:8px;font:400 12.5px/1.5 var(--font-mono);color:var(--mut)}
+.doc .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start;margin:14px 0 20px}
+.doc .grid>*{margin:0}
+.doc .embed{aspect-ratio:16/9;margin:8px 0 22px;background:var(--panel)}
+.doc .embed iframe{width:100%;height:100%;border:0}
+/* Publicaciones incrustadas de Instagram: su script cambia cada blockquote por un iframe */
+.doc .igs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;align-items:start}
+.doc .ig{margin:0}
+.doc .ig .instagram-media{margin:0!important;min-width:0!important;width:100%!important;border:1px solid var(--line)!important;padding:20px}
 
 /* ---------- Piezas del módulo ---------- */
 /* ---------- Pasos numerados ---------- */

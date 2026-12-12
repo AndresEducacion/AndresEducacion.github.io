@@ -51,13 +51,38 @@
     sec.classList.add('ad-slide');
   }
 
-  // Descarga deck.html, carga sus fuentes y devuelve las diapositivas ya preparadas (sin colocar en la página)
-  const cache = new Map();
-  function load(src) {
-    const url = new URL(src, location.href).href;
-    if (!cache.has(url)) cache.set(url, (async () => {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(r.status);
+  // Presentaciones escritas en JSON (slides/*.json, las mismas de las que sale el .pptx): se convierten en diapositivas
+  // de 1920 × 1080. El diseño está en artdeck.css, en .js-slide; el fondo va en línea para que la miniatura lo copie.
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`(.+?)`/g, '<code>$1</code>');
+  const list = (items, ordered, cols = 1) => {
+    const tag = ordered ? 'ol' : 'ul';
+    return `<${tag}${cols > 1 ? ` style="columns:${cols}"` : ''}>${items.map(i => `<li>${inline(i)}</li>`).join('')}</${tag}>`;
+  };
+  const grid = n => `style="display:grid;grid-template-columns:repeat(${n},minmax(0,1fr))"`;
+  function fromJSON(s) {
+    const dark = s.type === 'cover' || s.type === 'big';
+    let h = s.k ? `<p class="js-k">${inline(s.k)}</p>` : '';
+    if (s.title) h += `<h2>${inline(s.title)}</h2>`;
+    if (s.lead) h += `<p>${inline(s.lead)}</p>`;
+    if (s.text) h += `<p>${inline(s.text)}</p>`;
+    if (s.stats) h += `<div class="js-stats" ${grid(s.stats.length)}>${s.stats.map(x => `<div><b>${esc(x.v)}</b><span>${inline(x.l)}</span></div>`).join('')}</div>`;
+    if (s.items) h += list(s.items, s.ordered, s.cols);
+    if (s.groups) h += `<div class="js-groups" ${grid(s.groups.length)}>${s.groups.map(g => `<div><h3>${inline(g.h)}</h3>${list(g.items, g.ordered)}</div>`).join('')}</div>`;
+    if (s.head) h += `<table><thead><tr>${s.head.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    if (s.code) h += `<pre><code>${esc(s.code)}</code></pre>`;
+    if (s.note) h += `<p class="js-note">${inline(s.note)}</p>`;
+    return `<section class="js-slide ${s.type || ''}" style="background:${dark ? '#111111' : '#fbfbfa'};color:${dark ? '#f2f2ee' : '#111111'}">${h}</section>`;
+  }
+  async function readDeck(r, url) {
+    let title, sections;
+    if (/\.json$/.test(new URL(url).pathname)) {
+      const data = await r.json();
+      title = data.title;
+      const t = document.createElement('template');
+      t.innerHTML = data.slides.map(fromJSON).join('');
+      sections = [...t.content.children];
+    } else {
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
       doc.querySelectorAll('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]').forEach(l => {
         if (fonts.has(l.href)) return;
@@ -67,9 +92,21 @@
         n.href = l.href;
         document.head.appendChild(n);
       });
-      const slides = [...doc.body.querySelectorAll(':scope > section')].filter(s => !s.hasAttribute('hidden'));
-      slides.forEach(s => prepare(s, url));
-      return { title: doc.title || 'Presentación', slides: slides.map(s => s.outerHTML) };
+      title = doc.title;
+      sections = [...doc.body.querySelectorAll(':scope > section')].filter(s => !s.hasAttribute('hidden'));
+    }
+    sections.forEach(s => prepare(s, url));
+    return { title: title || 'Presentación', slides: sections.map(s => s.outerHTML) };
+  }
+
+  // Descarga deck.html (o el .json), carga sus fuentes y devuelve las diapositivas ya preparadas (sin colocar en la página)
+  const cache = new Map();
+  function load(src) {
+    const url = new URL(src, location.href).href;
+    if (!cache.has(url)) cache.set(url, (async () => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
+      return readDeck(r, url);
     })());
     return cache.get(url);
   }

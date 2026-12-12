@@ -36,5 +36,23 @@
 .ad-slide x-shape[kind=arrow-left]{clip-path:polygon(100% 30%,40% 30%,40% 0,0 50%,40% 100%,40% 70%,100% 70%)}
 .ad-slide x-shape[kind=arrow-up]{clip-path:polygon(30% 100%,30% 40%,0 40%,50% 0,100% 40%,70% 40%,70% 100%)}
 .ad-slide x-shape[kind=arrow-down]{clip-path:polygon(30% 0,30% 60%,0 60%,50% 100%,100% 60%,70% 60%,70% 0)}
+/* Diapositivas que salen de un .json (artdeck.js). Los selectores repiten .ad-slide para ganar a las reglas de arriba */
+.ad-slide.js-slide{padding:110px 128px;gap:36px;justify-content:flex-start;font-family:var(--font-sans,system-ui),sans-serif;font-size:34px;line-height:1.4}
+.ad-slide.js-slide.cover,.ad-slide.js-slide.big{justify-content:center;gap:44px}
+.ad-slide.js-slide .js-k{font:500 26px/1.3 var(--font-mono,monospace);letter-spacing:2px;text-transform:uppercase;color:var(--cap,#7b6cff)}
+.ad-slide.js-slide h2{font-size:68px;font-weight:600;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.ad-slide.js-slide.cover h2{font-size:104px;max-width:1500px}
+.ad-slide.js-slide ul,.ad-slide.js-slide ol{column-gap:80px}
+.ad-slide.js-slide li{break-inside:avoid;margin-bottom:14px}
+.ad-slide.js-slide li::marker{color:var(--cap,#7b6cff)}
+.ad-slide.js-slide .js-stats{gap:32px}
+.ad-slide.js-slide .js-stats>div{padding:36px;border-top:8px solid var(--cap,#7b6cff);background:rgba(128,128,128,.1)}
+.ad-slide.js-slide .js-stats b{font:600 92px/1.1 var(--font-mono,monospace)}
+.ad-slide.js-slide .js-groups{gap:64px;font-size:30px}
+.ad-slide.js-slide .js-groups h3{margin-bottom:20px;font-size:38px;color:var(--cap,#7b6cff)}
+.ad-slide.js-slide table{font-size:30px}
+.ad-slide.js-slide pre{margin:0;padding:32px;background:#111;color:#f2f2ee;font-size:26px}
+.ad-slide.js-slide .js-note{margin-top:auto;padding:24px 32px;border-left:8px solid var(--cap,#7b6cff);background:rgba(128,128,128,.1);font-size:30px}
+
 .adeck:fullscreen{background:#000;display:flex;flex-direction:column;justify-content:center;padding:2vh 2vw}
 .adeck:fullscreen .ad-stage,.adeck:fullscreen .deck-bar{width:min(100%,calc((100vh - 90px) * 16 / 9));margin:0 auto}

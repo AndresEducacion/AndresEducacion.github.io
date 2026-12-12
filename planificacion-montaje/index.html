@@ -10,174 +10,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../assets/consola/tokens.css?v=20261123">
-<link rel="stylesheet" href="../assets/artdeck.css?v=20261123">
-<link rel="stylesheet" href="assets/escritorio.css?v=20261204">
-<link rel="stylesheet" href="assets/apuntes.css?v=20261125">
+<link rel="stylesheet" href="../assets/consola/tokens.css?v=20261212">
+<link rel="stylesheet" href="../assets/artdeck.css?v=20261212">
+<link rel="stylesheet" href="../assets/escritorio/escritorio.css?v=20261212">
+<link rel="stylesheet" href="../assets/escritorio/apuntes.css?v=20261212">
 <link rel="stylesheet" href="assets/ruleta.css?v=20261204b">
 </head>
 <body>
-<!-- Ordenador: barra de menús -->
-<header class="menubar">
-  <a class="mb-brand" href="../index.html" title="Volver al portal de módulos"><i aria-hidden="true"></i>Montaje</a>
-  <nav class="mb-menu" aria-label="Programas" data-menu></nav>
-  <span class="mb-right">
-    <span class="mb-date" data-today></span>
-  </span>
-</header>
-<!-- Móvil: barra de estado -->
-<div class="statusbar" aria-hidden="true">
-  <span class="sb-time" data-clock></span>
-  <span class="sb-name">Montaje</span>
-  <span class="sb-icons"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg><svg viewBox="0 0 28 24"><rect x="1.5" y="6" width="22" height="12" rx="3.5"/><rect x="4" y="8.5" width="15" height="7" rx="1.5" fill="currentColor" stroke="none"/><path d="M26 10v4"/></svg></span>
-</div>
-
-<main class="desk" data-desk>
-  <h1 class="sr-only">Planificación del montaje y postproducción</h1>
-
-  <!-- Iconos del escritorio, agrupados por lo que son -->
-  <div class="groups">
-    <section class="group" aria-labelledby="g-temas">
-      <h2 id="g-temas">Temas</h2>
-      <p>Carpetas con los apuntes y la presentación de cada tema</p>
-      <ul class="icons cols-2" data-icons="temas"></ul>
-    </section>
-    <section class="group" aria-labelledby="g-prog">
-      <h2 id="g-prog">Programas</h2>
-      <p>Leer, ver presentaciones y practicar</p>
-      <ul class="icons cols-2" data-icons="programas"></ul>
-    </section>
-    <section class="group" aria-labelledby="g-acc">
-      <h2 id="g-acc">Accesos directos</h2>
-      <p>Abren los apuntes justo en ese apartado</p>
-      <ul class="icons cols-2" data-icons="accesos"></ul>
-    </section>
-  </div>
-
-  <!-- Ventana: explorador de temas -->
-  <section class="win" data-app="explorer" role="dialog" aria-labelledby="t-explorer" hidden style="--x:312px;--y:22px;--w:700px;--h:520px">
-    <header class="win-bar">
-      <button type="button" class="win-back" data-win="close" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Inicio</button>
-      <span class="win-ico" aria-hidden="true"></span>
-      <h2 id="t-explorer" class="win-title">Temas</h2>
-      <span class="win-btns">
-        <button type="button" data-win="min" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-        <button type="button" data-win="max" aria-label="Maximizar"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
-        <button type="button" data-win="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
-      </span>
-    </header>
-    <div class="win-body ex">
-      <nav class="ex-side" aria-label="Carpetas" data-ex-side></nav>
-      <div class="ex-main">
-        <p class="ex-path" data-ex-path></p>
-        <div data-ex-main></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Ventana: apuntes (las lecciones) -->
-  <section class="win" data-app="reader" role="dialog" aria-labelledby="t-reader" hidden style="--x:290px;--y:14px;--w:1000px;--h:680px">
-    <header class="win-bar">
-      <button type="button" class="win-back" data-win="close" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Inicio</button>
-      <span class="win-ico" aria-hidden="true"></span>
-      <h2 id="t-reader" class="win-title" data-rd-title>Apuntes</h2>
-      <span class="win-btns">
-        <button type="button" data-win="min" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-        <button type="button" data-win="max" aria-label="Maximizar"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
-        <button type="button" data-win="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
-      </span>
-    </header>
-    <div class="win-body rd">
-      <aside class="rd-side">
-        <h3>Temas</h3>
-        <div class="rd-temas" data-rd-temas></div>
-        <h3>En este tema</h3>
-        <ol class="rd-toc" data-rd-toc></ol>
-      </aside>
-      <div class="rd-main" data-rd-main>
-        <div class="rd-top">
-          <div class="rd-temas" data-rd-temas></div>
-          <label class="rd-jump"><span class="sr-only">Ir al apartado</span><select data-rd-jump></select></label>
-        </div>
-        <article class="doc" data-rd-doc></article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Ventana: visor de presentaciones -->
-  <section class="win" data-app="viewer" role="dialog" aria-labelledby="t-viewer" hidden style="--x:330px;--y:50px;--w:820px;--h:540px">
-    <header class="win-bar">
-      <button type="button" class="win-back" data-win="close" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Inicio</button>
-      <span class="win-ico" aria-hidden="true"></span>
-      <h2 id="t-viewer" class="win-title" data-vw-title>Presentaciones</h2>
-      <span class="win-btns">
-        <button type="button" data-win="min" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-        <button type="button" data-win="max" aria-label="Maximizar"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
-        <button type="button" data-win="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
-      </span>
-    </header>
-    <div class="win-body vw">
-      <ol class="vw-files" data-vw-files aria-label="Presentaciones"></ol>
-      <div class="vw-main">
-        <div class="vw-stage" data-vw-stage tabindex="0" aria-live="polite">
-          <div class="ad-canvas" data-vw-canvas></div>
-        </div>
-        <div class="vw-bar">
-          <button type="button" class="tool" data-go="-1" aria-label="Diapositiva anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <span class="vw-count" data-vw-count></span>
-          <button type="button" class="tool" data-go="1" aria-label="Diapositiva siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-          <span class="vw-prog" aria-hidden="true"><i data-vw-prog></i></span>
-          <button type="button" class="tool txt" data-vw-notes>Abrir apuntes</button>
-          <button type="button" class="tool" data-vw-fs aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Ventana: simulador de keyframes -->
-  <section class="win" data-app="kf" role="dialog" aria-labelledby="t-kf" hidden style="--x:250px;--y:30px;--w:980px;--h:660px">
-    <header class="win-bar">
-      <button type="button" class="win-back" data-win="close" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Inicio</button>
-      <span class="win-ico" aria-hidden="true"></span>
-      <h2 id="t-kf" class="win-title">Keyframes</h2>
-      <span class="win-btns">
-        <button type="button" data-win="min" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-        <button type="button" data-win="max" aria-label="Maximizar"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
-        <button type="button" data-win="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
-      </span>
-    </header>
-    <div class="win-body">
-      <div class="doc kf-app">
-        <p>Anima un rótulo con Position, Scale, Rotation y Opacity como en el panel Effect Controls de Premiere, y completa los retos.</p>
-        <div class="tool-slot" data-tool="keyframes" data-text="MONTAJE"></div>
-        <p><button type="button" class="kf-more" data-lesson="premiere" data-sec="efectos">Leer cómo se hace en Premiere</button></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Ventana: ruleta de escenas -->
-  <section class="win" data-app="ruleta" role="dialog" aria-labelledby="t-ruleta" hidden style="--x:200px;--y:20px;--w:1080px;--h:700px">
-    <header class="win-bar">
-      <button type="button" class="win-back" data-win="close" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Inicio</button>
-      <span class="win-ico" aria-hidden="true"></span>
-      <h2 id="t-ruleta" class="win-title">Ruleta de escenas</h2>
-      <span class="win-btns">
-        <button type="button" data-win="min" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-        <button type="button" data-win="max" aria-label="Maximizar"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
-        <button type="button" data-win="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
-      </span>
-    </header>
-    <div class="win-body"><div class="rl" data-ruleta></div></div>
-  </section>
-</main>
-
-<!-- Dock (ordenador) y dock con indicador de inicio (móvil) -->
-<nav class="dock" aria-label="Dock" data-dock></nav>
-<button type="button" class="home-ind" data-home aria-label="Volver al inicio"></button>
-
-<script src="../assets/artdeck.js?v=20261123"></script>
+<!-- El escritorio entero lo monta ../assets/escritorio/escritorio.js con los datos de assets/modulo.js -->
+<noscript><p>Este módulo necesita JavaScript.</p></noscript>
+<script src="../assets/artdeck.js?v=20261212"></script>
 <script src="assets/keyframes.js?v=20261125"></script>
 <script src="assets/ruleta.js?v=20261204b"></script>
-<script src="assets/escritorio.js?v=20261204" defer></script>
+<script src="assets/modulo.js?v=20261212"></script>
+<script src="../assets/escritorio/escritorio.js?v=20261212" defer></script>
 </body>
 </html>

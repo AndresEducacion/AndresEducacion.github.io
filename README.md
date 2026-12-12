@@ -11,7 +11,15 @@ Portal central con el material didáctico de cada módulo.
 | `planificacion-montaje/` | Planificación del montaje y postproducción |
 
 `index.html` es el portal (Three.js, guardado localmente en `assets/vendor/`; no hay build ni dependencias).
-`assets/site.css` y `assets/site.js` son el estilo y el comportamiento comunes de las cinco secciones: interfaz de Notion en modo oscuro con la estética del portal. Cada sección se identifica con una clase en `<body>`:
+## Módulos como escritorio
+
+Montaje e ISDE se ven como un sistema operativo (escritorio con ventanas en el ordenador, apps en el móvil). El motor es común y vive en `assets/escritorio/`; cada módulo solo tiene un `index.html` mínimo y un `assets/modulo.js` con sus temas, accesos directos y programas propios (los campos están explicados al principio de `assets/escritorio/escritorio.js`). Las lecciones son HTML con solo contenido, y las presentaciones pueden ser un `deck.html` o un `.json`.
+
+El material es atemporal y vale para cualquier centro: sin horas, calendario, normativa autonómica ni criterios de calificación.
+
+## Resto de secciones
+
+`assets/site.css` y `assets/site.js` son el estilo y el comportamiento comunes de DEIM, PRTV y el laboratorio (todavía sin pasar al escritorio): interfaz de Notion en modo oscuro con la estética del portal. Cada sección se identifica con una clase en `<body>`:
 
 | Clase | Sección | Color | Icono |
 |---|---|---|---|
@@ -23,7 +31,7 @@ Portal central con el material didáctico de cada módulo.
 
 La clase fija el acento (`--acc`) y el icono (`--icon`, una máscara SVG lineal). El icono lo usan la marca de la barra superior y el icono de la cabecera, y `site.js` genera con él el favicon de la página. Cada página lleva además un favicon estático igual, por si no se ejecuta JavaScript.
 
-Montaje añade encima `planificacion-montaje/assets/mont.css` y `mont.js`: pasos numerados, teclas, esquemas de Timeline, escala de planos y listas de control que se guardan en el navegador. Los `<div class="tool-slot" data-tool="…">` marcan dónde van las herramientas interactivas de cada lección; mientras están vacíos no se ven. La primera es `planificacion-montaje/assets/keyframes.js`, un simulador de Effect Controls que rellena los huecos `data-tool="keyframes"` (el texto del rótulo se elige con `data-text`).
+`assets/escritorio/apuntes.css` incluye pasos numerados, teclas, esquemas de Timeline, escala de planos y listas de control que se guardan en el navegador. En las lecciones de Montaje, los `<div class="tool-slot" data-tool="…">` marcan dónde van las herramientas interactivas de cada lección; mientras están vacíos no se ven. La primera es `planificacion-montaje/assets/keyframes.js`, un simulador de Effect Controls que rellena los huecos `data-tool="keyframes"` (el texto del rótulo se elige con `data-text`).
 
 La app Ruleta de Montaje (`planificacion-montaje/assets/ruleta.js`) recoge escenas de YouTube y sortea cuál se ve en clase. Los envíos pasan por [ntfy.sh](https://ntfy.sh), que los guarda 12 horas; no hace falta cuenta.
 

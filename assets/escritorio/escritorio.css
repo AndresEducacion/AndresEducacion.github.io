@@ -1,7 +1,7 @@
-/* Escritorio del módulo con el sistema de diseño «consola» (../assets/consola/): un aparato con pantallas.
+/* Escritorio de los módulos con el sistema de diseño «consola» (../consola/): un aparato con pantallas.
    El chasis (claro) es la navegación: barra de menús, placas de teclas y dock. Las pantallas (negras) son el contenido.
    Ordenador: ventanas que se mueven, minimizan y maximizan. Móvil: pantalla de inicio con teclas y apps a pantalla completa. */
-body{--cap:var(--cap-montaje)}   /* el color de este módulo */
+/* El color del módulo (--cap) lo pone escritorio.js según window.MODULO */
 :root{--mb:32px}
 *{box-sizing:border-box}
 html{-webkit-tap-highlight-color:transparent}
@@ -239,7 +239,7 @@ body.vw-fs .dock,body.vw-fs .home-ind{display:none}
   .group p{display:none}
   .icons.cols-2{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 6px}
   .icon{width:100%;gap:7px}
-  .icon .lbl{font-size:11px;letter-spacing:-.02em;hyphens:auto;-webkit-hyphens:auto}
+  .icon .lbl{width:calc(100% + 8px);max-width:none;font-size:10.5px;letter-spacing:-.02em;hyphens:auto;-webkit-hyphens:auto}
   .app-ico{width:60px;height:60px}
 
   /* Dock */
