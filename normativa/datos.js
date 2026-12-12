@@ -146,6 +146,15 @@
         // Ejemplo de programación didáctica: NO es normativa. Cada centro y docente fija la suya cada curso.
         programacion: {
           pesos: { deim: [25, 25, 20, 20, 10], isde: [10, 15, 10, 15, 20, 15, 15] },
+          minimos: {
+            deim: [
+              'RA1: el proyecto tiene que estar documentado, exportar y funcionar.',
+              'RA2: al menos un proyecto documentado en una plataforma distinta de PC.',
+              'RA3: interactividad real y que se pueda usar.',
+              'RA4: el proyecto recibe datos reales o simulados de un dispositivo.',
+              'RA5: pruebas documentadas y sin fallos críticos por corregir.'
+            ]
+          },
           bloques: [
             { h: 'Nota del módulo', l: ['40 % exámenes, 50 % trabajos y prácticas, 10 % actitud.', 'Hace falta al menos un 5 en exámenes y un 5 en trabajos, por separado, y superar todos los resultados de aprendizaje.'] },
             { h: 'Instrumentos', l: ['Exámenes teórico-prácticos: mínimo 5 sobre 10; por debajo no se redondea.', 'Prácticas y ejercicios: mínimo 5 en cada uno. Fuera de plazo, 0.', 'Trabajos individuales: solo se califican si cumplen forma, fecha y medio de entrega.', 'Trabajos en grupo: se evalúa el resultado y el trabajo en equipo.', 'Actitud: puntualidad, participación, interés, respeto y responsabilidad.', 'Actividades complementarias: asistencia obligatoria.'] },

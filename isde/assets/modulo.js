@@ -28,14 +28,5 @@ window.MODULO = {
       body: '<div data-normativa></div>',
       open: win => window.Normativa.mount(win.querySelector('[data-normativa]'), { modulo: 'isde' })
     }
-  },
-  // Las publicaciones de Instagram las dibuja su propio script, que solo se carga si la lección las lleva
-  onLesson: doc => {
-    if (!doc.querySelector('.instagram-media')) return;
-    if (window.instgrm) return window.instgrm.Embeds.process();
-    const s = document.createElement('script');
-    s.src = 'https://www.instagram.com/embed.js';
-    s.async = true;
-    document.head.appendChild(s);
   }
 };

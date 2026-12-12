@@ -2,96 +2,31 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ececea">
 <title>DEIM | Desarrollo de Entornos Interactivos Multidispositivo</title>
 <meta name="description" content="Material de DEIM: programación creativa con p5.js, C# y Unity. Apuntes, tareas y recursos.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Crect%20x%3D'-1'%20y%3D'-1'%20width%3D'26'%20height%3D'26'%20rx%3D'5'%20fill%3D'%23191919'%2F%3E%3Cg%20fill%3D'none'%20stroke%3D'%232aff6b'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%202.5l6%203.5v7l-6%203.5-6-3.5V6z'%2F%3E%3Cpath%20d%3D'M3%206l6%203.5L15%206M9%209.5v7'%2F%3E%3Cpath%20d%3D'M15.5%2014.5V22l2.1-2%201.6%203.2%201.6-.8-1.6-3.1%202.8-.1z'%20fill%3D'%232aff6b'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../assets/consola/tokens.css?v=20261212">
+<link rel="stylesheet" href="../assets/artdeck.css?v=20261212">
+<link rel="stylesheet" href="../assets/escritorio/escritorio.css?v=20261212">
+<link rel="stylesheet" href="../assets/escritorio/apuntes.css?v=20261212c">
+<link rel="stylesheet" href="../assets/escritorio/codigo.css?v=20261212c">
+<link rel="stylesheet" href="../normativa/normativa.css?v=20261212">
 </head>
-<body class="m-deim">
-<header class="top">
-  <a class="brand" href="index.html">DEIM<span class="dash"> —</span> Entornos interactivos</a>
-  <nav aria-label="Módulo">
-    <a href="#temario">Temario</a>
-    <a href="#tareas">Tareas</a>
-    <a href="#recursos">Recursos</a>
-    <a href="../normativa/index.html#deim">Normativa</a>
-  </nav>
-  <a class="back" href="../index.html">← Portal</a>
-</header>
-
-<main>
-  <section class="hero">
-    <p class="kicker">+ Módulo 01 · CFGS Animaciones 3D, Juegos y Entornos Interactivos</p>
-    <h1>Desarrollo de Entornos Interactivos Multidispositivo</h1>
-    <p class="lead">Aprende a programar desde cero aplicándolo a videojuegos, arte interactivo y Unity.</p>
-  </section>
-
-  <section id="temario" class="sec" aria-labelledby="t-temario">
-    <h2 id="t-temario" class="section-title">Temario</h2>
-    <ul class="list">
-      <li><a class="row" href="lessons/codigo1.html">
-        <span class="num">01</span>
-        <span><strong>Fundamentos de programación en p5.js</strong><small>Variables, operadores, condicionales, bucles, funciones y eventos, con ejemplos que puedes editar y ejecutar.</small></span>
-        <span class="tag">JavaScript</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-      <li><a class="row" href="lessons/codigo2.html">
-        <span class="num">02</span>
-        <span><strong>Fundamentos de programación en C#</strong><small>Los mismos conceptos en el lenguaje de Unity, con la salida de consola de cada ejemplo.</small></span>
-        <span class="tag">C#</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-      <li><a class="row" href="lessons/unity1.html">
-        <span class="num">03</span>
-        <span><strong>Fundamentos de Unity</strong><small>Interfaz, GameObjects, componentes, colisiones, prefabs y primeros scripts.</small></span>
-        <span class="tag">Unity</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-    </ul>
-  </section>
-
-  <section id="tareas" class="sec" aria-labelledby="t-tareas">
-    <h2 id="t-tareas" class="section-title">Tareas</h2>
-    <ul class="list">
-      <li><a class="row" href="tasks/tarea1.html">
-        <span class="num">T1</span>
-        <span><strong>Práctica en p5.js</strong><small>Un programa propio que use variables, operadores, condicionales, bucles y funciones.</small></span>
-        <span class="tag">p5.js</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-      <li><a class="row" href="tasks/tarea2.html">
-        <span class="num">T2</span>
-        <span><strong>Explica una mecánica de videojuego</strong><small>Describe un proceso de tu juego favorito con el lenguaje de las funciones.</small></span>
-        <span class="tag">Funciones</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-      <li><a class="row" href="tasks/tarea3.html">
-        <span class="num">T3</span>
-        <span><strong>Videojuego: primera guía general</strong><small>Resumen, referentes, estado del proyecto y requerimientos técnicos.</small></span>
-        <span class="tag">Unity</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-    </ul>
-  </section>
-
-  <section id="recursos" class="sec" aria-labelledby="t-recursos">
-    <h2 id="t-recursos" class="section-title">Recursos</h2>
-    <ul class="list">
-      <li><a class="row" href="guia.html">
-        <span class="num">R1</span>
-        <span><strong>Guía del módulo</strong><small>Contenidos, resultados de aprendizaje, evaluación y recuperación.</small></span>
-        <span class="tag">Presentación</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-      <li><a class="row" href="lessons/repo.html">
-        <span class="num">R2</span>
-        <span><strong>Repositorio de códigos de Unity</strong><small>Movimiento, salto, cámara, recolectables y generadores listos para copiar.</small></span>
-        <span class="tag">C#</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-      <li><a class="row" href="lessons/refes.html">
-        <span class="num">R3</span>
-        <span><strong>Referencias</strong><small>Reels de creadores de arte interactivo, shaders y videojuegos.</small></span>
-        <span class="tag">Instagram</span><span class="arrow" aria-hidden="true">→</span>
-      </a></li>
-    </ul>
-  </section>
-</main>
-
-<footer>© <span data-year>2026</span> · Andrés Vidal Martín Martín · DEIM · <a href="mailto:avmmeducacion@gmail.com">avmmeducacion@gmail.com</a></footer>
-<script src="../assets/site.js" defer></script>
+<body>
+<!-- El escritorio entero lo monta ../assets/escritorio/escritorio.js con los datos de assets/modulo.js -->
+<noscript><p>Este módulo necesita JavaScript.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js" data-manual defer></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-csharp.min.js" defer></script>
+<script src="../assets/artdeck.js?v=20261212"></script>
+<script src="../assets/escritorio/codigo.js?v=20261212c"></script>
+<script src="../normativa/datos.js?v=20261212c"></script>
+<script src="../normativa/normativa.js?v=20261212c"></script>
+<script src="assets/modulo.js?v=20261212c"></script>
+<script src="../assets/escritorio/escritorio.js?v=20261212c" defer></script>
 </body>
 </html>

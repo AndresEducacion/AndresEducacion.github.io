@@ -36,7 +36,8 @@ window.Normativa = (() => {
     if (!p) return '';
     const con = id ? [id].filter(k => p.pesos[k]) : Object.keys(p.pesos);
     const pesos = con.map(k => `<h4>Peso de cada resultado · ${esc(D.modulos[k].sigla)}</h4>
-      <p class="nv-pesos">${p.pesos[k].map((v, i) => `<span><b>RA${i + 1}</b> ${v} %</span>`).join('')}</p>`).join('');
+      <p class="nv-pesos">${p.pesos[k].map((v, i) => `<span><b>RA${i + 1}</b> ${v} %</span>`).join('')}</p>
+      ${p.minimos?.[k] ? `<h4>Para superarlos · ${esc(D.modulos[k].sigla)}</h4><ul>${p.minimos[k].map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`).join('');
     return `<section class="nv-especial">
       <p class="nv-k">Apartado especial · no es normativa</p>
       <h2>Ejemplo de programación (${esc(com.nombre)})</h2>

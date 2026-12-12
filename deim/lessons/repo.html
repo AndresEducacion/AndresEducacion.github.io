@@ -6,19 +6,11 @@
 <title>Repositorio de códigos de Unity | DEIM</title>
 <meta name="description" content="Scripts de C# para Unity listos para copiar y modificar.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Crect%20x%3D'-1'%20y%3D'-1'%20width%3D'26'%20height%3D'26'%20rx%3D'5'%20fill%3D'%23191919'%2F%3E%3Cg%20fill%3D'none'%20stroke%3D'%232aff6b'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%202.5l6%203.5v7l-6%203.5-6-3.5V6z'%2F%3E%3Cpath%20d%3D'M3%206l6%203.5L15%206M9%209.5v7'%2F%3E%3Cpath%20d%3D'M15.5%2014.5V22l2.1-2%201.6%203.2%201.6-.8-1.6-3.1%202.8-.1z'%20fill%3D'%232aff6b'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="../../assets/site.css">
+<!-- Contenido de la lección. Se lee dentro de la app Apuntes del escritorio del módulo (../index.html), que le da el estilo.
+     Si se abre este archivo directamente, lleva al escritorio con la lección abierta en el mismo apartado. -->
+<script>location.replace('../index.html#apuntes/repo' + (location.hash ? '/' + location.hash.slice(1) : ''));</script>
 </head>
-<body class="m-deim">
-<header class="top">
-  <a class="brand" href="../index.html">DEIM<span class="dash"> —</span> Entornos interactivos</a>
-  <nav aria-label="Módulo">
-    <a href="../index.html#temario">Temario</a>
-    <a href="../index.html#tareas">Tareas</a>
-    <a href="../index.html#recursos">Recursos</a>
-  </nav>
-  <a class="back" href="../../index.html">← Portal</a>
-</header>
-
+<body>
 <main>
   <section class="hero small">
     <p class="kicker"><a href="../index.html">DEIM</a> / Recursos</p>
@@ -26,8 +18,8 @@
     <p class="lead">Scripts de C# listos para usar y modificar. Despliega cada uno para ver el código completo, copiarlo o descargarlo.</p>
   </section>
 
-  <section class="sec doc" aria-labelledby="t-uso">
-    <h2 id="t-uso" class="section-title">Cómo usarlos</h2>
+  <section class="sec doc" id="uso">
+    <h2 class="section-title">Cómo usarlos</h2>
     <ol>
       <li>En la ventana Project: botón derecho → <strong>Create → MonoBehaviour Script</strong> (en versiones anteriores, <em>C# Script</em>).</li>
       <li>Ponle <strong>exactamente el mismo nombre</strong> que la clase del código (por ejemplo, <code>Jump2D</code>). Si no coinciden, Unity no lo podrá añadir.</li>
@@ -36,8 +28,8 @@
     </ol>
   </section>
 
-  <section class="sec doc" aria-labelledby="t-pasos">
-    <h2 id="t-pasos" class="section-title">Primeros pasos</h2>
+  <section class="sec doc" id="pasos">
+    <h2 class="section-title">Primeros pasos</h2>
     <details class="code-file" data-file="codes/hello.cs">
       <summary><strong>Hello World</strong><small>O la importancia de <code>Debug.Log</code>.</small></summary>
       <p><code>Debug.Log</code> imprime un valor en la consola. Sirve para saber qué está pasando: es muy útil para localizar errores y comprobar cómo funcionan de verdad tus procesos. Te sorprenderá cuántas veces las cosas no funcionan como piensas. Cuando pase: calma, paciencia, debuggea y lee con atención.</p>
@@ -52,8 +44,8 @@
     </details>
   </section>
 
-  <section class="sec doc" aria-labelledby="t-mov">
-    <h2 id="t-mov" class="section-title">Movimiento</h2>
+  <section class="sec doc" id="movimiento">
+    <h2 class="section-title">Movimiento</h2>
     <details class="code-file" data-file="codes/MoveController.cs">
       <summary><strong>Movimiento con input</strong><small>Mover un objeto 2D con el teclado usando físicas.</small></summary>
       <p>Primer código de movimiento: lee el teclado en <code>Update()</code> y cambia la velocidad del <code>Rigidbody2D</code> en <code>FixedUpdate()</code>.</p>
@@ -68,8 +60,8 @@
     </details>
   </section>
 
-  <section class="sec doc" aria-labelledby="t-int">
-    <h2 id="t-int" class="section-title">Interacción</h2>
+  <section class="sec doc" id="interaccion">
+    <h2 class="section-title">Interacción</h2>
     <details class="code-file" data-file="codes/Collectible2D.cs">
       <summary><strong>Objeto recolectable</strong><small>Sumar puntos y desaparecer al tocarlo.</small></summary>
       <p>Usa un collider marcado como trigger y <code>OnTriggerEnter2D</code>. La variable <code>static</code> hace que todas las monedas compartan un mismo marcador.</p>
@@ -80,10 +72,5 @@
     </details>
   </section>
 </main>
-
-<footer>© <span data-year>2026</span> · Andrés Vidal Martín Martín · DEIM</footer>
-<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-csharp.min.js" defer></script>
-<script src="../../assets/site.js" defer></script>
 </body>
 </html>

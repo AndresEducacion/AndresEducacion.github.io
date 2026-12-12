@@ -8,7 +8,8 @@
 //   temas     [{ id, code, label, title, desc, c, span, lesson, deck, pptx }]  (lesson, deck y pptx son opcionales)
 //   accesos   [{ title, go: [tema, apartado], icon, note }]
 //   apps      programas propios { nombre: { name, title, icon, c, style, body, hash, open(win, arg), close(win) } }
-//   onLesson  se llama con el contenido de la lección ya puesto en Apuntes
+//   onLesson  se llama con el contenido de la lección ya puesto en Apuntes y la dirección de la lección
+//             (las piezas de programación de codigo.js se montan desde ahí)
 // No lleva datos de ningún centro ni fechas de ningún curso: sirve igual en cualquier sitio y cualquier año.
 // Enlaces directos: #apuntes/tema/apartado, #presentaciones/tema, #temas/tema y #app (las propias del módulo).
 // Lo que hace el alumno (diapositiva en la que se quedó, casillas marcadas) se guarda en localStorage.
@@ -37,6 +38,7 @@
     faders: '<path d="M6 3v18M12 3v18M18 3v18M3.5 9h5M9.5 15h5M15.5 7h5"/>',
     wave: '<path d="M3 12h2.5l2-6 3 12 3-15 3 12 2-3H21"/>',
     law: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>',
+    code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>',
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'
   };
   const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -263,7 +265,7 @@
     });
   });
   addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || fsElement() || e.target.closest('input, select, textarea, .kf-tool')) return;
+    if (e.key !== 'Escape' || fsElement() || e.target.closest('input, select, textarea, [contenteditable], .kf-tool')) return;
     // Pantalla completa simulada (navegadores sin la API): Escape sale de ella y no cierra la app
     if (wins.viewer?.classList.contains('fs')) { setFs(false); return; }
     const a = $('.win.active:not([hidden])');
@@ -449,6 +451,25 @@
     if (d) launch('viewer', d.dataset.deckOf);
   });
 
+  // Las publicaciones de Instagram las dibuja su propio script, que solo se carga si la lección las lleva
+  function embedInstagram() {
+    if (!rdDoc.querySelector('.instagram-media')) return;
+    if (window.instgrm) return window.instgrm.Embeds.process();
+    if ($('script[src*="instagram.com/embed.js"]')) return;
+    const s = document.createElement('script');
+    s.src = 'https://www.instagram.com/embed.js';
+    s.async = true;
+    document.head.appendChild(s);
+  }
+
+  // Altura de un elemento dentro de la hoja. Con offsetTop y no con el rectángulo: mientras la ventana se
+  // enciende está escalada y el rectángulo engaña
+  function topIn(el) {
+    let y = 0;
+    for (; el && el !== rdMain; el = el.offsetParent) y += el.offsetTop;
+    return y;
+  }
+
   async function openLesson(id, sec) {
     if (!tema(id)?.lesson) id = LECCIONES[0].id;
     openWin('reader');
@@ -466,14 +487,12 @@
       rdDoc.replaceChildren(...main.childNodes);
       lesson = id;
       $$('.deck-link [data-thumb]', rdDoc).forEach(b => thumb(b, tema(id).deck));
-      CFG.onLesson?.(rdDoc);
+      CFG.onLesson?.(rdDoc, new URL(tema(id).lesson, location.href).href);
+      embedInstagram();
       buildToc();
     }
     const target = sec && rdDoc.querySelector('#' + CSS.escape(sec));
-    // Con offsetTop y no con el rectángulo: mientras la ventana se enciende está escalada y el rectángulo engaña
-    let y = 0;
-    for (let el = target; el && el !== rdMain; el = el.offsetParent) y += el.offsetTop;
-    rdMain.scrollTop = target ? y - 10 : 0;
+    rdMain.scrollTop = target ? topIn(target) - 10 : 0;
     // Si el destino está dentro de un apartado plegado o es una tarjeta, se resalta un momento
     if (target && !target.matches('section')) { target.classList.add('rd-flash'); setTimeout(() => target.classList.remove('rd-flash'), 1600); }
     spy();
@@ -493,9 +512,9 @@
   let spyQueued = false;
   function spy() {
     spyQueued = false;
-    const top = rdMain.getBoundingClientRect().top + 90;
+    const top = rdMain.scrollTop + 90;
     let cur = null;
-    $$(':scope > section.sec[id]', rdDoc).forEach(s => { if (s.getBoundingClientRect().top <= top) cur = s.id; });
+    $$(':scope > section.sec[id]', rdDoc).forEach(s => { if (topIn(s) <= top) cur = s.id; });
     $$('[data-toc]', rdToc).forEach(b => b.setAttribute('aria-current', b.dataset.toc === cur));
     rdJump.value = cur || '';
   }

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tareas | DEIM</title>
+<meta name="description" content="Tareas de DEIM: un programa en p5.js, explicar una mecánica de videojuego y la primera guía del proyecto.">
+<!-- Contenido de la lección. Se lee dentro de la app Apuntes del escritorio del módulo (../index.html), que le da el estilo.
+     Si se abre este archivo directamente, lleva al escritorio con la lección abierta en el mismo apartado. -->
+<script>location.replace('../index.html#apuntes/tareas' + (location.hash ? '/' + location.hash.slice(1) : ''));</script>
+</head>
+<body>
+<main>
+  <section class="hero small">
+    <h1>Tareas</h1>
+    <p class="lead">Tres encargos para llevar lo aprendido a algo propio: programar un sketch, explicar una mecánica de juego y planificar tu videojuego.</p>
+  </section>
+
+  <section class="sec doc" id="tarea1">
+    <h2 class="section-title">01 · Práctica en p5.js</h2>
+    <p>Un programa propio que use variables, operadores, condicionales, bucles y funciones. En la presentación tienes el enunciado, lo que se pide para cada nota y un ejemplo.</p>
+    <div class="adeck" data-deck="../slides/tarea1.json"></div>
+    <div class="actions">
+      <a class="btn" href="https://editor.p5js.org/AndresEducacion/sketches/qNR23NmQe" target="_blank" rel="noopener">Abrir el ejemplo en p5.js ↗</a>
+      <a class="btn" href="codigo1.html">Repasar la lección de p5.js</a>
+    </div>
+  </section>
+
+  <section class="sec doc" id="tarea2">
+    <h2 class="section-title">02 · Explica una mecánica de videojuego</h2>
+    <p>Piensa en tu videojuego favorito y explica uno de sus procesos con el lenguaje de las funciones.</p>
+    <h3>Qué tienes que hacer</h3>
+    <ol>
+      <li><strong>Define la lista de instrucciones</strong> que componen el proceso que has escogido. Esa será tu receta.</li>
+      <li><strong>Define qué variables intervienen.</strong> Esos serán tus ingredientes.</li>
+      <li><strong>Plantea una idea de código</strong> en la que declares las funciones que necesitan las acciones de tu proceso. Es como crear tus propios utensilios para cocinar los ingredientes a tu gusto y conseguir el objetivo de la receta.</li>
+    </ol>
+    <p class="note"><strong>No hace falta que funcione:</strong> es pseudocódigo. Lo importante es que la lógica sea clara y que uses bien variables, condicionales y funciones. Repasa la <a href="codigo2.html#funciones">lección de funciones</a>.</p>
+
+    <h3>Ejemplo resuelto · Portal 2</h3>
+    <div class="grid">
+      <div><h4>Videojuego</h4><p>Portal 2</p></div>
+      <div><h4>Caso escogido</h4><p>El sistema de portales</p></div>
+    </div>
+    <h4>1 · Desglose del proceso</h4>
+    <ol>
+      <li>Se abre un portal azul.</li>
+      <li>Se abre un portal naranja.</li>
+      <li>Los portales solo se pueden poner en superficies blancas.</li>
+      <li>Todo lo que entra por el portal azul sale por el naranja, y al revés.</li>
+      <li>Todo lo que entra conserva su inercia (su velocidad).</li>
+    </ol>
+    <h4>2 · Variables</h4>
+    <p><code>portalAzul</code>, <code>portalNaranja</code>, <code>objeto</code>, <code>velocidadObjeto</code>, <code>superficieBlanca</code>.</p>
+    <h4>3 · Planteamiento de código</h4>
+<pre><code class="language-csharp">// Función que se encarga de abrir portales
+void AbrirPortal(bool superficieBlanca)
+{
+    if (superficieBlanca)                 // solo en superficies blancas
+    {
+        // haz un portal en esa pared del color actual
+        if (portalAzulAbierto)
+        {
+            // cambia al portal naranja
+        }
+        else
+        {
+            // cambia al portal azul
+        }
+    }
+}
+
+// Función que se encarga del funcionamiento de los portales
+void Portal(Vector3 posicionObjeto, Vector3 velocidadObjeto)
+{
+    if (/* el objeto cruza el portal azul */)
+    {
+        // desaparece ese objeto y aparece uno idéntico en la posición del portal naranja
+        // su velocidad de salida es igual a velocidadObjeto, para que mantenga la inercia
+    }
+    else if (/* el objeto cruza el portal naranja */)
+    {
+        // desaparece ese objeto y aparece uno idéntico en la posición del portal azul
+        // su velocidad de salida es igual a velocidadObjeto, para que mantenga la inercia
+    }
+}</code></pre>
+    <p class="note"><strong>Fíjate:</strong> para comprobar un booleano basta con <code>if (superficieBlanca)</code>. Si escribes <code>if (superficieBlanca = true)</code>, con un solo <code>=</code>, estás asignando, no comparando.</p>
+    <h4>Cómo funcionan de verdad los portales de Portal 2</h4>
+    <div class="embed"><iframe src="https://www.youtube-nocookie.com/embed/_SmPR5mvH7w" title="Explicación del funcionamiento de los portales en Portal 2" loading="lazy" allowfullscreen></iframe></div>
+  </section>
+
+  <section class="sec doc" id="tarea3">
+    <h2 class="section-title">03 · Videojuego: primera guía general</h2>
+    <p>Antes de seguir programando, pon por escrito qué quieres hacer, en qué te inspiras, en qué punto estás y qué te va a costar más. Así podremos centrar las clases en lo que de verdad necesita tu proyecto.</p>
+    <h3>Qué tiene que incluir</h3>
+    <ol>
+      <li><strong>Resumen del proyecto</strong> (unas 5 líneas): de qué va el juego, cómo se juega y qué lo hace especial.</li>
+      <li><strong>Referentes</strong> (al menos 2): juegos, películas, obras o artistas en los que te inspiras, con unas 5 líneas sobre por qué cada uno.</li>
+      <li><strong>Estado actual del proyecto</strong>:
+        <ul>
+          <li><strong>Trabajo hecho</strong> hasta ahora.</li>
+          <li><strong>Tareas actuales</strong>: en qué estáis trabajando en este momento.</li>
+        </ul>
+      </li>
+      <li><strong>Requerimientos técnicos</strong>: lo más complicado que queréis implementar. Con esto te daré herramientas y centraremos las clases en esas cuestiones.</li>
+    </ol>
+    <h3>Plantilla para empezar</h3>
+<pre><code>VIDEOJUEGO: [título provisional]
+Equipo: [nombres y reparto de tareas]
+
+1. RESUMEN
+   [5 líneas: género, mecánica principal, objetivo, ambientación]
+
+2. REFERENTES
+   - [Referente 1]: [por qué, en 5 líneas]
+   - [Referente 2]: [por qué, en 5 líneas]
+
+3. ESTADO ACTUAL
+   Hecho: [escenas, personajes, mecánicas que ya funcionan]
+   En curso: [en qué estamos ahora]
+
+4. REQUERIMIENTOS TÉCNICOS
+   - [Lo más difícil que queremos conseguir]
+   - [Dudas concretas de programación o de Unity]</code></pre>
+    <h3>Antes de ponerte</h3>
+    <div class="grid">
+      <div><h4>Un prototipo del prototipo</h4><p>Cuida la dificultad. Empieza por la versión más pequeña que se pueda jugar y ve puliéndola y ampliándola: los proyectos se complican antes de lo que parece.</p></div>
+      <div><h4>Avanzar lo máximo</h4><p>La ilusión es buena, pero lo que cuenta es lo que funciona. El objetivo es llegar lo más lejos posible con algo jugable.</p></div>
+      <div><h4>Reparto y eficiencia</h4><p>Hablaremos en clase de cómo repartir tareas y, sobre todo, de saber cuándo parar y cuándo avanzar.</p></div>
+    </div>
+    <p>Para los requerimientos técnicos, revisa la <a href="unity1.html">lección de Unity</a> y el <a href="repo.html">repositorio de códigos</a>: es posible que lo que necesitas ya esté ahí como punto de partida.</p>
+  </section>
+</main>
+</body>
+</html>
