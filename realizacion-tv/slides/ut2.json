@@ -4,7 +4,7 @@
     {
       "type": "cover",
       "k": "PRTV · Unidad 2",
-      "title": "Emisión de piezas de vídeo y fuentes en informativos",
+      "title": "Emisión de piezas de vídeo y fuentes en informativos", "fig": "portada-prtv",
       "text": "Del género informativo al control de realización: formatos, grafismo, grabación, producción y emisión del telediario"
     },
     {
@@ -96,7 +96,7 @@
     },
     {
       "k": "06 · Telediario",
-      "title": "Estructura del informativo diario",
+      "title": "Estructura del informativo diario", "fig": "escaleta-tv",
       "ordered": true,
       "cols": 2,
       "items": [
@@ -136,7 +136,7 @@
     },
     {
       "k": "06 · Telediario",
-      "title": "Directo a cámara y pieza",
+      "title": "Directo a cámara y pieza", "fig": "formulas",
       "groups": [
         {
           "h": "Entradilla o directo a cámara",
@@ -158,7 +158,7 @@
     },
     {
       "k": "07 · Grafismo",
-      "title": "Grafismo en pantalla",
+      "title": "Grafismo en pantalla", "fig": "grafismo", "side": 620,
       "head": ["Elemento", "Para qué sirve"],
       "rows": [
         ["Rótulo de total", "Identifica a quien habla, con la función que tiene en la noticia."],
@@ -171,7 +171,7 @@
     },
     {
       "k": "08 · Grabación y edición",
-      "title": "Cómo grabar una noticia",
+      "title": "Cómo grabar una noticia", "fig": "toma-montable",
       "cols": 2,
       "items": [
         "Prevé la estructura para saber qué planos grabar.",
@@ -186,7 +186,7 @@
     },
     {
       "k": "08 · Grabación y edición",
-      "title": "Edición paso a paso",
+      "title": "Edición paso a paso", "fig": "pistas", "side": 600,
       "ordered": true,
       "items": [
         "Visionar, anotar códigos de tiempo y escribir el texto.",
@@ -225,7 +225,7 @@
     },
     {
       "k": "10 · Producción",
-      "title": "Escaleta y parte de emisión",
+      "title": "Escaleta y parte de emisión", "fig": "escaleta-num",
       "groups": [
         {
           "h": "Escaleta",
@@ -247,7 +247,7 @@
     },
     {
       "k": "11 · Equipo",
-      "title": "Organigrama de un informativo",
+      "title": "Organigrama de un informativo", "fig": "organigrama", "solo": true,
       "head": ["Perfil", "Función"],
       "rows": [
         ["Director/a de informativos", "Responsable de todos los informativos de la cadena."],

@@ -9,20 +9,13 @@
 </head>
 <body>
 <section id="cover" data-transition="fade" style="background:#14151B;color:#ECEAF4;font-family:'DM Sans', Arial, sans-serif;padding:128px;display:flex;flex-direction:column;justify-content:space-between">
-<div style="position:absolute;left:1000px;top:260px;width:300px;height:96px;background:#6D6CE6;border-radius:12px"></div>
-<div style="position:absolute;left:1300px;top:260px;width:492px;height:96px;background:#8E8DF5;border-radius:12px"></div>
-<div style="position:absolute;left:1240px;top:248px;width:120px;height:120px;background:linear-gradient(to right, #6D6CE6, #8E8DF5);border:3px solid #ECEAF4;border-radius:12px"></div>
-<div style="position:absolute;left:1100px;top:400px;width:330px;height:96px;background:#F4B63F;border-radius:12px"></div>
-<div style="position:absolute;left:1442px;top:400px;width:350px;height:96px;background:#F4B63F;border-radius:12px"></div>
-<div style="position:absolute;left:1000px;top:540px;width:380px;height:96px;background:#3A3F58;border-radius:12px"></div>
-<div style="position:absolute;left:1392px;top:540px;width:400px;height:96px;background:#3A3F58;border-radius:12px"></div>
-<div style="position:absolute;left:1160px;top:680px;width:632px;height:96px;background:#3A3F58;border-radius:12px"></div>
 <p style="font-size:24px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#A9A8FF;width:820px">Planificación de montaje · Premiere Pro</p>
 <div style="display:flex;flex-direction:column;gap:32px">
 <h1 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:112px;font-weight:700;line-height:1.05;width:860px">Montaje con Premiere Pro</h1>
 <p style="font-size:36px;line-height:1.4;color:#AEB1C6;width:820px">Conceptos básicos y tareas paso a paso. Parte 1: transiciones de vídeo y audio.</p>
 </div>
 <p style="font-size:26px;line-height:1.4;color:#8F93AB;width:820px">Basado en Adobe Premiere Pro Classroom in a Book, edición 2025 (Maxim Jago).</p>
+<div data-fig="portada-transiciones" data-tema="d" style="position:absolute;left:1000px;top:230px;width:792px;height:560px"></div>
 </section>
 <section id="roadmap" data-transition="fade" style="background:#F4F2EC;color:#17181F;font-family:'DM Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
 <p style="font-size:24px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#4A49C9">Hoja de ruta</p>
@@ -293,6 +286,7 @@
 </div>
 </div>
 </div>
+<div data-fig="alineacion" data-tema="l" style="flex:1 1 0;min-height:0"></div>
 <p style="position:absolute;left:128px;bottom:64px;width:900px;font-size:24px;color:#4B4E60">Montaje con Premiere Pro · Sesión 2</p>
 <p style="position:absolute;right:128px;bottom:64px;width:760px;font-size:24px;color:#4B4E60;text-align:right">Classroom in a Book 2025 · pp. 189 y 190</p>
 </section>
@@ -504,7 +498,7 @@
 <li>Cambia el momento del corte.</li>
 <li>El Out del clip de la izquierda y el In del de la derecha se actualizan al soltar.</li>
 </ul>
-</div>
+<div data-fig="rolling" data-tema="l" style="height:90px;flex:none"></div></div>
 <div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FBFAF6;border:2px solid #DAD7CC;border-radius:20px;padding:36px">
 <h3 style="font-size:38px;font-weight:700;line-height:1.2;color:#4A49C9">Slide</h3>
 <p style="font-size:28px;line-height:1.4;color:#4B4E60">El puntero cambia sobre la transición, a un lado de la línea del corte.</p>
@@ -513,7 +507,7 @@
 <li>No cambia su duración.</li>
 <li>No cambia el punto de edición entre los clips.</li>
 </ul>
-</div>
+<div data-fig="slide-efecto" data-tema="l" style="height:90px;flex:none"></div></div>
 </div>
 <div style="background:#E7E4DA;border-radius:20px;padding:28px 36px">
 <p style="font-size:28px;line-height:1.4"><b>Consejo:</b> si la línea del corte está pegada al borde del efecto, amplía el zoom de la línea A/B. Si ves una línea azul, es el playhead: apártalo.</p>
@@ -625,16 +619,16 @@
 <h3 style="font-size:36px;font-weight:700;line-height:1.2;color:#4A49C9">Constant Gain</h3>
 <p style="font-size:28px;line-height:1.4">Ajusta el volumen de forma constante entre los clips. Puede notarse una ligera bajada de nivel.</p>
 <p style="font-size:28px;line-height:1.4;font-weight:700">Ideal para ediciones de música.</p>
-</div>
+<div data-fig="crossfade-gain" data-tema="l" style="height:120px;flex:none"></div></div>
 <div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FBFAF6;border:2px solid #4A49C9;border-radius:20px;padding:36px">
 <h3 style="font-size:36px;font-weight:700;line-height:1.2;color:#4A49C9">Constant Power</h3>
 <p style="font-size:28px;line-height:1.4">La de por defecto. Suave y gradual, como una disolvencia de vídeo: mezcla los clips sin una bajada notable en el medio.</p>
-</div>
+<div data-fig="crossfade-power" data-tema="l" style="height:120px;flex:none"></div></div>
 <div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FBFAF6;border:2px solid #DAD7CC;border-radius:20px;padding:36px">
 <h3 style="font-size:36px;font-weight:700;line-height:1.2;color:#4A49C9">Exponential Fade</h3>
 <p style="font-size:28px;line-height:1.4">Usa una curva logarítmica para bajar y subir el audio.</p>
 <p style="font-size:28px;line-height:1.4;font-weight:700">Muchos editores la prefieren en transiciones de un solo lado, como entrar con música desde el silencio.</p>
-</div>
+<div data-fig="crossfade-exp" data-tema="l" style="height:120px;flex:none"></div></div>
 </div>
 <p style="font-size:26px;line-height:1.4;color:#4B4E60">Están en Effects › Audio Transitions › Crossfade. En la Timeline, una curva sobre el icono muestra cómo cambia el nivel con el tiempo.</p>
 <p style="position:absolute;left:128px;bottom:64px;width:900px;font-size:24px;color:#4B4E60">Montaje con Premiere Pro · Sesión 4</p>

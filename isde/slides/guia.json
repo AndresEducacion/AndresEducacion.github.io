@@ -4,12 +4,12 @@
     {
       "type": "cover",
       "k": "ISDE · Guía del módulo",
-      "title": "Instalaciones de Sonorización de Eventos",
+      "title": "Instalaciones de Sonorización de Eventos", "fig": "portada-isde",
       "text": "Grado Medio en Vídeo Disc-Jockey y Sonido · Profesor: Andrés Vidal Martín Martín"
     },
     {
       "k": "01 · Qué vamos a ver",
-      "title": "Contenidos",
+      "title": "Contenidos", "fig": "cadena-sonido",
       "items": [
         "**Instalaciones de sonorización**: equipos y elementos.",
         "**Diseño y planificación técnica** del montaje.",

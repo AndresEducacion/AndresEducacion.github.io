@@ -4,7 +4,7 @@
     {
       "type": "cover",
       "k": "DEIM · p5.js · Ejemplo guiado",
-      "title": "Un sketch en cuatro iteraciones con IA",
+      "title": "Un sketch en cuatro iteraciones con IA", "fig": "portada-ia",
       "text": "Cómo pedir código a ChatGPT, mejorarlo paso a paso y entender cada cambio"
     },
     {
@@ -16,12 +16,12 @@
     },
     {
       "k": "Iteración 1 · Resultado",
-      "title": "Cinco pelotas que van y vienen",
+      "title": "Cinco pelotas que van y vienen", "fig": "canvas-juntas", "side": 520,
       "code": "let x = 50, speed = 2;            // variables\n\nfunction setup() { createCanvas(400, 400); }\n\nfunction draw() {\n  background(220);\n  x = x + speed;                   // operador\n  if (x > width - 25 || x < 25) {  // condicional + lógico\n    speed = -speed;\n  }\n  for (let i = 0; i < 5; i++) {    // bucle\n    drawBall(x, 100 + i * 50, 30);\n  }\n}\n\nfunction drawBall(px, py, size) {  // función propia\n  fill(100, 150, 255); noStroke(); ellipse(px, py, size, size);\n}"
     },
     {
       "k": "Iteración 2 · Petición",
-      "title": "Pide cambios concretos",
+      "title": "Pide cambios concretos", "fig": "borde",
       "text": "«Las pelotas no llegan a tocar el borde. Quiero que parezca que **rebotan en los extremos** y que tengan **diferentes ritmos**. Explícame cómo lo haces.»",
       "items": [
         "**Tocar el borde:** la pelota mide 30, así que su radio es 15. El límite pasa a ser `width - 15` y `15`.",
@@ -31,7 +31,7 @@
     },
     {
       "k": "Iteración 2 · Resultado",
-      "title": "Arrays: un dato por pelota",
+      "title": "Arrays: un dato por pelota", "fig": "arrays", "side": 520,
       "code": "let total = 5, xs = [], speeds = [];\n\nfunction setup() {\n  createCanvas(400, 400);\n  for (let i = 0; i < total; i++) {\n    xs[i] = random(25, width - 25);  // posición inicial\n    speeds[i] = random(1, 4);        // velocidad propia\n  }\n}\n\nfunction draw() {\n  background(220);\n  for (let i = 0; i < total; i++) {\n    xs[i] = xs[i] + speeds[i];\n    if (xs[i] >= width - 15 || xs[i] <= 15) speeds[i] = -speeds[i];\n    drawBall(xs[i], 100 + i * 50, 30);\n  }\n}"
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "k": "Iteración 3 · Explicación",
-      "title": "Una vuelta por pelota",
+      "title": "Una vuelta por pelota", "fig": "canvas-bucle", "side": 440,
       "items": [
         "`i` indica **de qué pelota nos ocupamos**: `xs[i]` y `speeds[i]` son sus datos.",
         "`let y = 100 + i * 50` coloca cada pelota en su propia fila: 100, 150, 200…",
@@ -63,7 +63,7 @@
     },
     {
       "k": "Iteración 4 · Explicación",
-      "title": "Cómo funciona el color",
+      "title": "Cómo funciona el color", "fig": "canvas-color", "side": 520,
       "ordered": true,
       "items": [
         "Un array `colors` guarda **un color por pelota**, igual que `xs` y `speeds`.",

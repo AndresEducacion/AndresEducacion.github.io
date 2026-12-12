@@ -36,23 +36,64 @@
 .ad-slide x-shape[kind=arrow-left]{clip-path:polygon(100% 30%,40% 30%,40% 0,0 50%,40% 100%,40% 70%,100% 70%)}
 .ad-slide x-shape[kind=arrow-up]{clip-path:polygon(30% 100%,30% 40%,0 40%,50% 0,100% 40%,70% 40%,70% 100%)}
 .ad-slide x-shape[kind=arrow-down]{clip-path:polygon(30% 0,30% 60%,0 60%,50% 100%,100% 60%,70% 60%,70% 0)}
-/* Diapositivas que salen de un .json (artdeck.js). Los selectores repiten .ad-slide para ganar a las reglas de arriba */
-.ad-slide.js-slide{padding:110px 128px;gap:36px;justify-content:flex-start;font-family:var(--font-sans,system-ui),sans-serif;font-size:34px;line-height:1.4}
-.ad-slide.js-slide.cover,.ad-slide.js-slide.big{justify-content:center;gap:44px}
-.ad-slide.js-slide .js-k{font:500 26px/1.3 var(--font-mono,monospace);letter-spacing:2px;text-transform:uppercase;color:var(--cap,#7b6cff)}
-.ad-slide.js-slide h2{font-size:68px;font-weight:600;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
-.ad-slide.js-slide.cover h2{font-size:104px;max-width:1500px}
-.ad-slide.js-slide ul,.ad-slide.js-slide ol{column-gap:80px}
-.ad-slide.js-slide li{break-inside:avoid;margin-bottom:14px}
-.ad-slide.js-slide li::marker{color:var(--cap,#7b6cff)}
+/* Diapositivas que salen de un .json (artdeck.js), con el diseño de las de Montaje.
+   Los selectores repiten .ad-slide para ganar a las reglas de arriba */
+.ad-slide.js-slide{--acc-deck:#A9A8FF;--soft:#AEB1C6;--card:#1E2029;--edge:#343748;--band:#1E2029;--dot:#5857D6;--foot:#8F93AB;
+  padding:128px 128px 160px;gap:32px;justify-content:flex-start;font-family:'DM Sans',Arial,sans-serif;font-size:30px;line-height:1.35}
+.ad-slide.js-slide.light{--acc-deck:#4A49C9;--soft:#4B4E60;--card:#FBFAF6;--edge:#DAD7CC;--band:#E7E4DA;--dot:#4A49C9;--foot:#4B4E60}
+.ad-slide.js-slide>*{flex:none}
+.ad-slide.js-slide .js-k{font-size:24px;font-weight:700;letter-spacing:3px;text-transform:uppercase;line-height:1.4;color:var(--acc-deck)}
+.ad-slide.js-slide h1,.ad-slide.js-slide h2,.ad-slide.js-slide .js-stats b{font-family:'Space Grotesk',Arial,sans-serif;font-weight:700}
+.ad-slide.js-slide h2{font-size:68px;line-height:1.1;text-wrap:balance}
+.ad-slide.js-slide .js-lead{font-size:32px;line-height:1.4;color:var(--soft)}
+.ad-slide.js-slide .js-foot{position:absolute;left:128px;bottom:64px;width:1100px;font-size:24px;color:var(--foot)}
+.ad-slide.js-slide code{font-family:'JetBrains Mono','Courier New',monospace;font-size:.92em}
+/* Listas: fichas con un cuadrado; las numeradas, con el número en un círculo */
+.ad-slide.js-slide ul,.ad-slide.js-slide ol{list-style:none;padding:0;display:flex;flex-direction:column;gap:16px;column-gap:32px;counter-reset:paso}
+.ad-slide.js-slide li{display:flex;align-items:center;gap:22px;margin:0;padding:20px 28px;background:var(--card);border:2px solid var(--edge);border-radius:16px}
+.ad-slide.js-slide li>span{flex:1;min-width:0}
+.ad-slide.js-slide ul>li::before{content:'';flex:none;width:24px;height:24px;border-radius:7px;background:var(--dot)}
+.ad-slide.js-slide ol>li{counter-increment:paso;padding:14px 24px}
+.ad-slide.js-slide ol>li::before{content:counter(paso);flex:none;width:52px;height:52px;border-radius:50%;background:var(--dot);color:#F4F2EC;
+  display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
+.ad-slide.js-slide.dense ul,.ad-slide.js-slide.dense ol{gap:12px}
+.ad-slide.js-slide.dense li{padding:12px 24px;font-size:28px}
+.ad-slide.js-slide.dense ol>li{padding:9px 20px}
+.ad-slide.js-slide.dense ol>li::before{width:44px;height:44px;font-size:24px}
+/* Cifras */
 .ad-slide.js-slide .js-stats{gap:32px}
-.ad-slide.js-slide .js-stats>div{padding:36px;border-top:8px solid var(--cap,#7b6cff);background:rgba(128,128,128,.1)}
-.ad-slide.js-slide .js-stats b{font:600 92px/1.1 var(--font-mono,monospace)}
-.ad-slide.js-slide .js-groups{gap:64px;font-size:30px}
-.ad-slide.js-slide .js-groups h3{margin-bottom:20px;font-size:38px;color:var(--cap,#7b6cff)}
-.ad-slide.js-slide table{font-size:30px}
-.ad-slide.js-slide pre{margin:0;padding:32px;background:#111;color:#f2f2ee;font-size:26px}
-.ad-slide.js-slide .js-note{margin-top:auto;padding:24px 32px;border-left:8px solid var(--cap,#7b6cff);background:rgba(128,128,128,.1);font-size:30px}
+.ad-slide.js-slide .js-stats>div{gap:12px;padding:32px 36px;background:var(--card);border:2px solid var(--edge);border-radius:20px}
+.ad-slide.js-slide .js-stats b{font-size:80px;line-height:1.1;white-space:nowrap;color:var(--acc-deck)}
+.ad-slide.js-slide .js-stats span{font-size:28px;line-height:1.35;color:var(--soft)}
+/* Bloques en columnas */
+.ad-slide.js-slide .js-groups{gap:32px}
+.ad-slide.js-slide .js-groups>div{gap:22px;padding:36px;background:var(--card);border:2px solid var(--edge);border-radius:20px}
+.ad-slide.js-slide .js-groups h3{font-size:34px;font-weight:700;line-height:1.2;color:var(--acc-deck)}
+.ad-slide.js-slide .js-groups ul,.ad-slide.js-slide .js-groups ol{gap:14px}
+.ad-slide.js-slide .js-groups li{align-items:flex-start;gap:18px;padding:0;background:none;border:0;font-size:28px;line-height:1.4}
+.ad-slide.js-slide .js-groups ul>li::before{width:14px;height:14px;border-radius:4px;margin-top:13px}
+.ad-slide.js-slide table{font-size:28px}
+.ad-slide.js-slide thead tr{background:var(--band)}
+.ad-slide.js-slide td:first-child{font-weight:700}
+.ad-slide.js-slide pre{margin:0;padding:36px 40px;background:var(--card);border:2px solid var(--edge);border-radius:20px;font:500 26px/1.45 'JetBrains Mono','Courier New',monospace}
+.ad-slide.js-slide pre code{font-size:inherit}
+.ad-slide.js-slide.dense pre{padding:24px 36px;font-size:22px;line-height:1.35}
+.ad-slide.js-slide .js-note{padding:28px 36px;background:var(--band);border-radius:20px;font-size:28px;line-height:1.4}
+/* Esquemas (figuras.js): debajo del contenido ocupan el hueco que quede; a un lado, su ancho */
+.ad-slide svg.fig{display:block;width:100%;height:100%;overflow:visible;fill:#000;stroke:none}
+.ad-slide.js-slide>.js-fig{flex:1 1 0;min-height:0}
+.ad-slide.js-slide .js-row{flex-direction:row;align-items:flex-start;gap:32px}
+.ad-slide.js-slide .js-main{flex:1;gap:32px}
+.ad-slide.js-slide .js-side{flex:none}
+.ad-slide.js-slide .js-side svg.fig{height:auto}
+/* Portada: título a la izquierda y la figura propia de cada presentación a la derecha */
+.ad-slide.js-slide.cover .js-art{position:absolute;left:1000px;top:230px;width:820px;height:560px}
+.ad-slide.js-slide.cover .js-k{position:absolute;left:128px;top:128px;width:820px}
+.ad-slide.js-slide.cover .js-head{position:absolute;left:128px;top:310px;width:850px;gap:40px}
+.ad-slide.js-slide.cover h1{font-size:112px;line-height:1.05}
+.ad-slide.js-slide.cover.long .js-head{top:250px}
+.ad-slide.js-slide.cover.long h1{font-size:84px}
+.ad-slide.js-slide.cover .js-head p{font-size:36px;line-height:1.4;color:var(--soft)}
 
 .adeck:fullscreen{background:#000;display:flex;flex-direction:column;justify-content:center;padding:2vh 2vw}
 .adeck:fullscreen .ad-stage,.adeck:fullscreen .deck-bar{width:min(100%,calc((100vh - 90px) * 16 / 9));margin:0 auto}

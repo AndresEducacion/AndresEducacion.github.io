@@ -4,12 +4,12 @@
     {
       "type": "cover",
       "k": "DEIM · Tarea 1",
-      "title": "Práctica en p5.js",
+      "title": "Práctica en p5.js", "fig": "portada-p5",
       "text": "Básicos de la programación: variables, operadores, condicionales, bucles y funciones"
     },
     {
       "k": "Introducción",
-      "title": "¿Por qué p5.js?",
+      "title": "¿Por qué p5.js?", "fig": "codigo-canvas",
       "lead": "p5.js es una librería de JavaScript pensada para crear gráficos, animaciones e interacciones visuales.",
       "items": [
         "Hace **visible el pensamiento computacional**: lo que escribes se convierte en algo que ves.",
@@ -82,7 +82,7 @@
     },
     {
       "k": "Para un 10",
-      "title": "Claridad y exposición",
+      "title": "Claridad y exposición", "fig": "niveles-nota",
       "items": [
         "El proyecto es **especialmente claro y estructurado**, con un buen uso del elemento avanzado.",
         "Lo **expones oralmente**: de 3 a 5 minutos más preguntas."

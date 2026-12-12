@@ -47,51 +47,83 @@
     });
     sec.querySelectorAll('img[src]').forEach(img => { img.src = new URL(img.getAttribute('src'), base).href; img.loading = 'lazy'; });
     sec.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    // En el editor de diapositivas 50% de redondeo es una píldora (en CSS sería un óvalo); en un cuadrado sigue siendo un círculo
+    sec.querySelectorAll('[style*="border-radius:50%"],[style*="border-radius: 50%"]').forEach(el => { el.style.borderRadius = '999px'; });
+    // Esquemas y portadas dibujados por figuras.js
+    sec.querySelectorAll('[data-fig]').forEach(el => { el.innerHTML = window.Figuras.svg(el.dataset.fig, el.dataset.tema); });
     sec.removeAttribute('hidden');
     sec.classList.add('ad-slide');
   }
 
   // Presentaciones escritas en JSON (slides/*.json, las mismas de las que sale el .pptx): se convierten en diapositivas
-  // de 1920 × 1080. El diseño está en artdeck.css, en .js-slide; el fondo va en línea para que la miniatura lo copie.
+  // de 1920 × 1080 con el diseño de las de Montaje (artdeck.css, en .js-slide). El fondo va en línea para que la miniatura lo copie.
+  const DECK_FONTS = [
+    'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap',
+    'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap',
+    'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap'
+  ];
+  function addFont(href) {
+    if (fonts.has(href)) return;
+    fonts.add(href);
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = href;
+    document.head.appendChild(l);
+  }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`(.+?)`/g, '<code>$1</code>');
+  const grid = n => `display:grid;grid-template-columns:repeat(${n},minmax(0,1fr))`;
+  // Las listas en columnas se leen de arriba abajo, así que la rejilla se rellena por columnas
   const list = (items, ordered, cols = 1) => {
     const tag = ordered ? 'ol' : 'ul';
-    return `<${tag}${cols > 1 ? ` style="columns:${cols}"` : ''}>${items.map(i => `<li>${inline(i)}</li>`).join('')}</${tag}>`;
+    const style = cols > 1 ? ` style="${grid(cols)};grid-template-rows:repeat(${Math.ceil(items.length / cols)},auto);grid-auto-flow:column"` : '';
+    return `<${tag}${style}>${items.map(i => `<li><span>${inline(i)}</span></li>`).join('')}</${tag}>`;
   };
-  const grid = n => `style="display:grid;grid-template-columns:repeat(${n},minmax(0,1fr))"`;
-  function fromJSON(s) {
-    const dark = s.type === 'cover' || s.type === 'big';
-    let h = s.k ? `<p class="js-k">${inline(s.k)}</p>` : '';
+
+  function fromJSON(s, i, deckTitle) {
+    const kicker = s.k ? `<p class="js-k">${inline(s.k)}</p>` : '';
+    const section = (cls, light, h) => `<section class="js-slide ${cls}${light ? ' light' : ''}" style="background:${light ? '#F4F2EC' : '#14151B'};color:${light ? '#17181F' : '#ECEAF4'}">${h}</section>`;
+    if (s.type === 'cover') {
+      const long = s.title.length > 36;
+      return section(`cover${long ? ' long' : ''}`, false,
+        `${s.fig ? `<div class="js-art">${window.Figuras.svg(s.fig, 'd')}</div>` : ''}${kicker}<div class="js-head"><h1>${inline(s.title)}</h1>${s.text ? `<p>${inline(s.text)}</p>` : ''}</div>`);
+    }
+    // Cuánto hay que encoger: filas de la lista más larga, de la tabla o del código
+    const rows = Math.max(s.items ? Math.ceil(s.items.length / (s.cols || 1)) : 0, s.rows ? s.rows.length : 0,
+      ...(s.groups || []).map(g => g.items.length));
+    const lines = s.code ? s.code.split('\n').length : 0;
+    const dense = rows >= 5 || lines > 10 || (s.stats && s.items) || (s.side && s.items);
+    // Claras y oscuras se alternan; el código y los cierres van siempre en oscuro
+    const light = i % 2 === 0 && !s.code && s.type !== 'big';
+    // "fig" es un esquema de figuras.js: debajo del contenido o, con "side", a su derecha; con "solo" sustituye a la tabla
+    const fig = s.fig ? window.Figuras.svg(s.fig, light ? 'l' : 'd', s) : '';
+    let h = kicker, body = '';
     if (s.title) h += `<h2>${inline(s.title)}</h2>`;
-    if (s.lead) h += `<p>${inline(s.lead)}</p>`;
-    if (s.text) h += `<p>${inline(s.text)}</p>`;
-    if (s.stats) h += `<div class="js-stats" ${grid(s.stats.length)}>${s.stats.map(x => `<div><b>${esc(x.v)}</b><span>${inline(x.l)}</span></div>`).join('')}</div>`;
-    if (s.items) h += list(s.items, s.ordered, s.cols);
-    if (s.groups) h += `<div class="js-groups" ${grid(s.groups.length)}>${s.groups.map(g => `<div><h3>${inline(g.h)}</h3>${list(g.items, g.ordered)}</div>`).join('')}</div>`;
-    if (s.head) h += `<table><thead><tr>${s.head.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    if (s.code) h += `<pre><code>${esc(s.code)}</code></pre>`;
+    if (s.lead) h += `<p class="js-lead">${inline(s.lead)}</p>`;
+    if (s.text) h += `<p class="js-lead">${inline(s.text)}</p>`;
+    if (s.stats) body += `<div class="js-stats" style="${grid(s.stats.length)}">${s.stats.map(x => `<div><b>${esc(x.v)}</b><span>${inline(x.l)}</span></div>`).join('')}</div>`;
+    if (s.items) body += list(s.items, s.ordered, s.cols);
+    if (s.groups) body += `<div class="js-groups" style="${grid(s.groups.length)}">${s.groups.map(g => `<div><h3>${inline(g.h)}</h3>${list(g.items, g.ordered)}</div>`).join('')}</div>`;
+    if (s.head && !s.solo) body += `<table><thead><tr>${s.head.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    if (s.code) body += `<pre><code>${esc(s.code)}</code></pre>`;
+    if (fig && s.side) h += `<div class="js-row"><div class="js-main">${body}</div><div class="js-side" style="width:${s.side}px">${fig}</div></div>`;
+    else h += body + (fig ? `<div class="js-fig">${fig}</div>` : '');
     if (s.note) h += `<p class="js-note">${inline(s.note)}</p>`;
-    return `<section class="js-slide ${s.type || ''}" style="background:${dark ? '#111111' : '#fbfbfa'};color:${dark ? '#f2f2ee' : '#111111'}">${h}</section>`;
+    h += `<p class="js-foot">${inline(deckTitle)}</p>`;
+    return section(`${s.type || ''}${dense ? ' dense' : ''}`, light, h);
   }
   async function readDeck(r, url) {
     let title, sections;
     if (/\.json$/.test(new URL(url).pathname)) {
       const data = await r.json();
       title = data.title;
+      DECK_FONTS.forEach(addFont);
       const t = document.createElement('template');
-      t.innerHTML = data.slides.map(fromJSON).join('');
+      t.innerHTML = data.slides.map((x, i) => fromJSON(x, i, title)).join('');
       sections = [...t.content.children];
     } else {
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-      doc.querySelectorAll('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]').forEach(l => {
-        if (fonts.has(l.href)) return;
-        fonts.add(l.href);
-        const n = document.createElement('link');
-        n.rel = 'stylesheet';
-        n.href = l.href;
-        document.head.appendChild(n);
-      });
+      doc.querySelectorAll('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]').forEach(l => addFont(l.href));
       title = doc.title;
       sections = [...doc.body.querySelectorAll(':scope > section')].filter(s => !s.hasAttribute('hidden'));
     }

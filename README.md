@@ -54,6 +54,8 @@ node tools/build-decks.js
 
 Sin argumentos regenera todas; también se le puede pasar la ruta de un JSON concreto. Cada diapositiva admite `k` (antetítulo), `title`, `lead`/`text`, `items` (con `cols` y `ordered`), `groups`, `head` + `rows` (tabla), `stats`, `code` y `note`, y `type` puede ser `cover` o `big`. Dentro del texto, `**negrita**` y `` `código` ``.
 
+Las portadas y los esquemas están en `assets/figuras.js`, una sola vez para la web y para el `.pptx`. En un `.json`, una diapositiva los pide con `"fig": "nombre"` (debajo del contenido); con `"side": ancho` van a la derecha y con `"solo": true` sustituyen a la tabla. En un `deck.html` se piden con `<div data-fig="nombre" data-tema="d">`.
+
 ## Probar en local
 
 El portal usa módulos ES, así que no funciona abriendo el archivo con doble clic. Desde esta carpeta:

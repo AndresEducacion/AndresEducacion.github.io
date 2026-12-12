@@ -4,12 +4,12 @@
     {
       "type": "cover",
       "k": "DEIM · Guía del módulo",
-      "title": "Desarrollo de Entornos Interactivos Multidispositivo",
+      "title": "Desarrollo de Entornos Interactivos Multidispositivo", "fig": "portada-deim",
       "text": "CFGS Animaciones 3D, Juegos y Entornos Interactivos · Profesor: Andrés Vidal Martín Martín"
     },
     {
       "k": "01 · Qué vamos a ver",
-      "title": "Contenidos",
+      "title": "Contenidos", "fig": "flujo-proyecto",
       "items": [
         "Diseño y desarrollo de **proyectos multimedia interactivos**.",
         "Creación para **múltiples dispositivos**: web, móvil, apps y videojuegos.",
@@ -88,7 +88,7 @@
     },
     {
       "k": "RA2",
-      "title": "Varios dispositivos",
+      "title": "Varios dispositivos", "fig": "multidispositivo", "side": 560,
       "ordered": true,
       "items": [
         "Analizar las características técnicas de cada dispositivo (PC, móvil, tablet…).",
@@ -101,7 +101,7 @@
     },
     {
       "k": "RA3",
-      "title": "Interactividad",
+      "title": "Interactividad", "fig": "interaccion",
       "ordered": true,
       "items": [
         "Identificar las acciones del usuario.",
@@ -112,7 +112,7 @@
     },
     {
       "k": "RA4",
-      "title": "Dispositivos externos",
+      "title": "Dispositivos externos", "fig": "externos",
       "ordered": true,
       "items": [
         "Identificar los dispositivos externos: sensores, controladores…",
