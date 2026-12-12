@@ -21,6 +21,14 @@ window.MODULO = {
     { title: 'Orden en la mesa', go: ['sonido2', 'x32'], icon: 'faders', note: 'Gain, gate, EQ y compresor' },
     { title: 'Vídeos sobre Fourier', go: ['sonido1', 'referencias'], icon: 'play', note: 'Del tiempo a la frecuencia' }
   ],
+  apps: {
+    leyes: {
+      name: 'Normativa', title: 'Normativa y leyes', icon: 'law', c: '#3d7bf0', hash: 'normativa',
+      style: '--x:260px;--y:24px;--w:820px;--h:640px',
+      body: '<div data-normativa></div>',
+      open: win => window.Normativa.mount(win.querySelector('[data-normativa]'), { modulo: 'isde' })
+    }
+  },
   // Las publicaciones de Instagram las dibuja su propio script, que solo se carga si la lección las lleva
   onLesson: doc => {
     if (!doc.querySelector('.instagram-media')) return;

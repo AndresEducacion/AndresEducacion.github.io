@@ -36,6 +36,7 @@
     plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
     faders: '<path d="M6 3v18M12 3v18M18 3v18M3.5 9h5M9.5 15h5M15.5 7h5"/>',
     wave: '<path d="M3 12h2.5l2-6 3 12 3-15 3 12 2-3H21"/>',
+    law: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>',
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'
   };
   const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;

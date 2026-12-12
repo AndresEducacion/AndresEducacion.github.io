@@ -118,7 +118,8 @@ footer{margin-top:48px;padding:24px var(--pad);color:var(--mut);font-size:12px;b
   .hint{display:none}
   /* Cabecera en dos líneas: nombre y menú */
   .top{padding:16px var(--pad) 8px;gap:10px 16px}
-  .top nav{order:3;width:100%}
+  .top nav{order:3;width:100%;flex-wrap:wrap;gap:8px 18px}
+  .top nav a{white-space:nowrap}
   .meta{display:none}
   .hero{padding-top:28px}
 }

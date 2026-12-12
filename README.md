@@ -15,7 +15,11 @@ Portal central con el material didáctico de cada módulo.
 
 Montaje e ISDE se ven como un sistema operativo (escritorio con ventanas en el ordenador, apps en el móvil). El motor es común y vive en `assets/escritorio/`; cada módulo solo tiene un `index.html` mínimo y un `assets/modulo.js` con sus temas, accesos directos y programas propios (los campos están explicados al principio de `assets/escritorio/escritorio.js`). Las lecciones son HTML con solo contenido, y las presentaciones pueden ser un `deck.html` o un `.json`.
 
-El material es atemporal y vale para cualquier centro: sin horas, calendario, normativa autonómica ni criterios de calificación.
+El material es atemporal y vale para cualquier centro: sin horas, calendario, normativa autonómica ni criterios de calificación. Todo eso vive aparte, en `normativa/`.
+
+## Normativa
+
+`normativa/` es la consulta de leyes para el alumnado: por módulo y por comunidad, con enlaces al BOE y al boletín autonómico, las dudas habituales y, marcado aparte como ejemplo (no es normativa), los criterios de una programación. Los datos están en `normativa/datos.js`; para añadir una comunidad basta otra entrada en `comunidades`. La misma consulta se abre como programa dentro de los módulos que son escritorio. Las normas cambian: al revisar los enlaces hay que actualizar la fecha `revisado`.
 
 ## Resto de secciones
 

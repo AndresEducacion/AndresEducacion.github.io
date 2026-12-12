@@ -37,6 +37,12 @@ window.MODULO = {
       body: '<div class="rl" data-ruleta></div>',
       open: (win, arg) => window.Ruleta?.open(win.querySelector('[data-ruleta]'), arg),
       close: () => window.Ruleta?.pause()
+    },
+    leyes: {
+      name: 'Normativa', title: 'Normativa y leyes', icon: 'law', c: '#7b6cff', hash: 'normativa',
+      style: '--x:260px;--y:24px;--w:820px;--h:640px',
+      body: '<div data-normativa></div>',
+      open: win => window.Normativa.mount(win.querySelector('[data-normativa]'), { modulo: 'montaje' })
     }
   },
   onLesson: doc => doc.querySelectorAll('.tool-slot[data-tool="keyframes"]').forEach(s => window.Keyframes?.mount(s))
