@@ -24,6 +24,7 @@ window.Normativa = (() => {
       <h2>${esc(m.nombre)}</h2>
       <p class="nv-ciclo">Ciclo: ${esc(m.ciclo)}</p>
       ${datos.length ? `<dl class="nv-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+      ${local?.ects ? '<p class="nv-ciclo">Los créditos ECTS también existen en la FP de grado superior: sirven para pedir que te reconozcan parte de estos estudios si después haces un grado universitario. Cuánto se reconoce depende del grado y de la universidad.</p>' : ''}
       ${ra ? `<details><summary>Resultados de aprendizaje (${ra.length}), texto oficial · ${esc(fuente)}</summary><ol class="nv-ra">${ra.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>`
         : '<p class="nv-aviso">Es un módulo optativo: su currículo depende de cada comunidad.</p>'}
       <h3>El título (toda España)</h3>${normas(m.titulo)}
@@ -59,6 +60,7 @@ window.Normativa = (() => {
 
     const opcion = (v, t, sel) => `<option value="${v}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`;
     el.innerHTML = `<div class="nv-in">
+      <div class="nv-importante" role="note"><b>Muy importante</b>Esto es un ejemplo, no la programación de ningún centro concreto. Para saber cómo se imparte, se evalúa y se recupera tu módulo, acude siempre a su programación didáctica.</div>
       <div class="nv-filtros">
         <label>Módulo<select data-nv="modulo">${opcion('', 'Todos', modulo)}${Object.entries(D.modulos).map(([k, m]) => opcion(k, `${m.sigla} · ${m.nombre}`, modulo)).join('')}</select></label>
         <label>Comunidad<select data-nv="comunidad">${Object.entries(D.comunidades).map(([k, c]) => opcion(k, c.nombre, comunidad)).join('')}${opcion('otra', 'Otra (solo lo estatal)', comunidad)}</select></label>
