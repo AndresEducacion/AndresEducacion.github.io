@@ -39,6 +39,7 @@
     wave: '<path d="M3 12h2.5l2-6 3 12 3-15 3 12 2-3H21"/>',
     law: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>',
     code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>',
+    camera: '<rect x="3" y="7" width="12" height="10" rx="1.5"/><path d="M15 11l6-3v8l-6-3M6.5 7V5h5v2"/>',
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'
   };
   const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -282,7 +283,8 @@
   // Cualquier botón con data-open="app" o data-lesson="tema" (+ data-sec) abre lo suyo
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-open], [data-lesson]');
-    if (!b || b.closest('[data-rd-doc]') && !b.matches('.deck-link, [data-lesson]')) return;
+    // Dentro de una lección también valen los botones que abren un programa del módulo
+    if (!b || b.closest('[data-rd-doc]') && !b.matches('.deck-link, [data-lesson], button[data-open]')) return;
     if (b.dataset.open) launch(b.dataset.open);
     else { e.preventDefault(); openLesson(b.dataset.lesson, b.dataset.sec); }
   });

@@ -112,26 +112,19 @@ td input[type=text],td select{width:100%;min-width:90px;padding:4px 6px;font-siz
 }
 .roles{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12.5px;color:var(--mut)}
 .roles b{font:600 11px var(--mono)}
+/* Va dentro de una ventana del escritorio: sin barra de página encima */
+body{--top-h:0px}
+.cab{padding-top:12px}
+.intro{color:var(--mut);font-size:14px}
 </style>
+<!-- El simulador es el programa «Cabina» del escritorio del módulo; si se abre este archivo directamente, lleva allí. -->
+<script>if (top === self) location.replace('../index.html#cabina');</script>
 </head>
 <body class="m-prtv">
-<header class="top">
-  <a class="brand" href="../index.html">PRTV<span class="dash"> —</span> Realización de televisión</a>
-  <nav aria-label="Módulo">
-    <a href="../index.html#temario">Temario</a>
-    <a href="../index.html#recursos">Recursos</a>
-  </nav>
-  <a class="back" href="../../index.html">← Portal</a>
-</header>
-
-<section class="hero small">
-  <p class="kicker"><a href="../index.html">PRTV</a> / Simulador</p>
-  <h1>Cabina de realización</h1>
-  <p class="lead">Informativo del 12 de octubre, de la cuenta de antena a 11:48. Los tiempos y la locución salen de los subtítulos del programa. Reprodúcelo y sigue en el intercom las órdenes de continuidad, del realizador y del ayudante de realización.</p>
-</section>
-
 <main>
 <div class="cab">
+
+  <p class="intro">Informativo del 12 de octubre, de la cuenta de antena a 11:48. Los tiempos y la locución salen de los subtítulos del programa. Reprodúcelo y sigue en el intercom las órdenes de continuidad, del realizador y del ayudante de realización.</p>
 
   <section class="box">
     <div class="deck">
@@ -182,8 +175,6 @@ td input[type=text],td select{width:100%;min-width:90px;padding:4px 6px;font-siz
 </div>
 </main>
 
-<footer>© <span data-year>2026</span> · Andrés Vidal Martín Martín · PRTV · <a href="mailto:avmmeducacion@gmail.com">avmmeducacion@gmail.com</a></footer>
-<script src="../../assets/site.js" defer></script>
 <script>
 (() => {
 'use strict';
@@ -802,6 +793,9 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); seek(S.t - 5); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); seek(S.t + 5); }
 });
+
+// El escritorio la para al cerrar o minimizar la ventana
+window.pausaCabina = () => { S.playing = false; setPlayLabel(); };
 
 /* ---------- Arranque ---------- */
 buildLegend(); buildTimeline(); buildTable();

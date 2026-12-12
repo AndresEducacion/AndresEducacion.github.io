@@ -13,9 +13,11 @@ Portal central con el material didáctico de cada módulo.
 `index.html` es el portal (Three.js, guardado localmente en `assets/vendor/`; no hay build ni dependencias).
 ## Módulos como escritorio
 
-Montaje, ISDE y DEIM se ven como un sistema operativo (escritorio con ventanas en el ordenador, apps en el móvil). El motor es común y vive en `assets/escritorio/`; cada módulo solo tiene un `index.html` mínimo y un `assets/modulo.js` con sus temas, accesos directos y programas propios (los campos están explicados al principio de `assets/escritorio/escritorio.js`). Las lecciones son HTML con solo contenido, y las presentaciones pueden ser un `deck.html` o un `.json`.
+Montaje, ISDE, DEIM y PRTV se ven como un sistema operativo (escritorio con ventanas en el ordenador, apps en el móvil). El motor es común y vive en `assets/escritorio/`; cada módulo solo tiene un `index.html` mínimo y un `assets/modulo.js` con sus temas, accesos directos y programas propios (los campos están explicados al principio de `assets/escritorio/escritorio.js`). Las lecciones son HTML con solo contenido, y las presentaciones pueden ser un `deck.html` o un `.json`.
 
 Para las lecciones con programación (DEIM), `assets/escritorio/codigo.js` y `codigo.css` añaden los ejemplos de p5.js que se editan y ejecutan en la página (`<figure class="p5">`), los scripts desplegables (`<details class="code-file" data-file="codes/…">`), el botón «Copiar» y el coloreado con Prism. El módulo que los use los carga en su `index.html` y los monta desde `onLesson` en su `assets/modulo.js`.
+
+En PRTV, las herramientas interactivas de la UT2 están en `realizacion-tv/assets/ut2.js` y `ut2.css`, y el simulador de `lessons/cabina.html` se abre como el programa «Cabina» (es la única página de un escritorio que sigue usando `site.css`).
 
 El material es atemporal y vale para cualquier centro: sin horas, calendario, normativa autonómica ni criterios de calificación. Todo eso vive aparte, en `normativa/`.
 
@@ -25,7 +27,7 @@ El material es atemporal y vale para cualquier centro: sin horas, calendario, no
 
 ## Resto de secciones
 
-`assets/site.css` y `assets/site.js` son el estilo y el comportamiento comunes de PRTV y el laboratorio (todavía sin pasar al escritorio): interfaz de Notion en modo oscuro con la estética del portal. Cada sección se identifica con una clase en `<body>`:
+`assets/site.css` y `assets/site.js` son el estilo y el comportamiento comunes del laboratorio de mezcla (todavía sin pasar al escritorio); la cabina de PRTV usa también la hoja de estilo. Es una interfaz de Notion en modo oscuro con la estética del portal. Cada sección se identifica con una clase en `<body>`:
 
 | Clase | Sección | Color | Icono |
 |---|---|---|---|
