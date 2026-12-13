@@ -125,25 +125,25 @@
   </section>
   <section class="sec doc" id="test">
     <h2 class="section-title">06 · Test de repaso</h2>
-    <ol class="repaso" data-key="sonido2">
-      <li><p>¿Qué se ajusta primero en un canal?</p>
-        <ul><li data-ok>La ganancia del previo</li><li>El compresor</li><li>La reverberación</li></ul>
-        <p class="why">Con poca ganancia habrá ruido y con demasiada, saturación.</p></li>
-      <li><p>Un filtro paso alto (low cut)…</p>
-        <ul><li data-ok>Elimina los graves por debajo de un punto</li><li>Elimina los agudos por encima de un punto</li><li>Sube todos los agudos</li></ul>
-        <p class="why">Deja pasar lo alto y corta lo bajo.</p></li>
-      <li><p>En un ecualizador, ¿qué controla la Q?</p>
-        <ul><li data-ok>La anchura del rango afectado</li><li>El volumen total del canal</li><li>La frecuencia de muestreo</li></ul>
-        <p class="why">Una Q estrecha actúa sobre muy pocas frecuencias.</p></li>
-      <li><p>Con un ratio de 4:1, si la señal supera el umbral en 8 dB, ¿cuántos dB por encima salen?</p>
-        <ul><li data-ok>2 dB</li><li>4 dB</li><li>8 dB</li><li>32 dB</li></ul>
-        <p class="why">Por cada 4 dB por encima del umbral solo sale 1 dB.</p></li>
-      <li><p>¿Qué hace una puerta de ruido?</p>
-        <ul><li data-ok>Silencia la señal que no llega al umbral</li><li>Limita los picos más altos</li><li>Añade ganancia a lo que suena bajo</li></ul>
-        <p class="why">Sirve para limpiar las pausas.</p></li>
-      <li><p>¿Para qué sirve un filtro notch?</p>
-        <ul><li data-ok>Para cortar una frecuencia muy concreta, como un acople</li><li>Para realzar los graves</li><li>Para comprimir la voz</li></ul>
-        <p class="why">Es un corte profundo y muy estrecho.</p></li>
+    <ol class="repaso" data-key="sonido2-2">
+      <li><p>Un canal distorsiona aunque el fader está muy bajo. ¿Qué tocas?</p>
+        <ul><li data-ok>Bajar la ganancia del previo</li><li>Bajar aún más el fader del canal</li><li>Bajar el fader general</li><li>Bajar el make-up del compresor</li></ul>
+        <p class="why">La saturación se produce en la entrada. El fader va después: baja el volumen de una señal que ya está recortada.</p></li>
+      <li><p>La voz retumba cada vez que alguien pisa cerca del pie de micro. ¿Qué filtro pones?</p>
+        <ul><li data-ok>Un paso alto (low cut)</li><li>Un paso bajo (high cut)</li><li>Un high shelf</li><li>Un notch muy estrecho</li></ul>
+        <p class="why">El paso alto deja pasar lo alto y corta los graves, donde están los golpes.</p></li>
+      <li><p>Subes 3 dB en los medios con una Q muy ancha. ¿Qué has cambiado?</p>
+        <ul><li data-ok>Una zona amplia de frecuencias alrededor</li><li>Solo la frecuencia exacta que has marcado</li><li>Todo lo que hay por encima de esa frecuencia</li><li>El nivel a partir del que actúa el filtro</li></ul>
+        <p class="why">La Q es la anchura del rango afectado. «Todo lo que hay por encima» lo hace un high shelf.</p></li>
+      <li><p>Compresor con umbral en −20 dB y ratio 4:1. Entra una señal a −12 dB. ¿Con qué nivel sale, sin make-up?</p>
+        <ul><li data-ok>−18 dB</li><li>−16 dB</li><li>−14 dB</li><li>−3 dB</li></ul>
+        <p class="why">Supera el umbral en 8 dB y de cada 4 sale 1: salen 2 dB por encima de −20.</p></li>
+      <li><p>La puerta de ruido se come el final de cada frase. ¿Qué pruebas?</p>
+        <ul><li data-ok>Bajar el umbral o alargar el hold</li><li>Subir el umbral o acortar el hold</li><li>Subir el ratio o acortar el attack</li><li>Bajar el make-up o alargar el attack</li></ul>
+        <p class="why">El final de la frase queda por debajo del umbral: hay que bajarlo o dejar la puerta abierta más tiempo.</p></li>
+      <li><p>Con el compresor, los picos ya no se disparan, pero el canal ha quedado flojo. ¿Qué control lo compensa?</p>
+        <ul><li data-ok>El make-up</li><li>El ratio</li><li>El umbral</li><li>El release</li></ul>
+        <p class="why">El make-up sube la salida para recuperar los dB perdidos al comprimir.</p></li>
     </ol>
   </section>
 </main>

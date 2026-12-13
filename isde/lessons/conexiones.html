@@ -110,25 +110,25 @@
 
   <section class="sec doc" id="test">
     <h2 class="section-title">07 · Test de repaso</h2>
-    <ol class="repaso" data-key="conexiones">
-      <li><p>¿Qué ventaja tiene un cable balanceado?</p>
-        <ul><li data-ok>Cancela el ruido que se cuela en el recorrido</li><li>Da más potencia a los altavoces</li><li>Permite conectar sin previo</li><li>Envía audio digital</li></ul>
-        <p class="why">El ruido entra por igual en los dos conductores y desaparece cuando el receptor los resta.</p></li>
-      <li><p>¿Qué conexión sirve para llevar la señal de una etapa de potencia a una caja pasiva?</p>
-        <ul><li data-ok>Cable de altavoz con Speakon</li><li>Cable de instrumento con jack TS</li><li>Cable RCA</li><li>Cable de red Cat5e</li></ul>
-        <p class="why">La señal de altavoz lleva mucha corriente: necesita conductores gruesos y un conector que bloquee.</p></li>
-      <li><p>¿Qué equipo necesita alimentación phantom?</p>
-        <ul><li data-ok>Un micrófono de condensador</li><li>Un micrófono dinámico</li><li>Un altavoz pasivo</li><li>Un cable XLR</li></ul>
-        <p class="why">El condensador necesita tensión para funcionar. El dinámico genera señal por sí mismo.</p></li>
-      <li><p>Un bajo pasivo tiene que llegar a una mesa situada a 30 m. ¿Qué usas?</p>
-        <ul><li data-ok>Una caja de inyección junto al bajo y cable XLR hasta la mesa</li><li>Un cable jack TS de 30 m</li><li>Un cable de altavoz hasta la mesa</li><li>Un adaptador de jack a RCA</li></ul>
-        <p class="why">La DI balancea la señal y permite recorrer la distancia sin ruido ni pérdida de agudos.</p></li>
-      <li><p>¿Cuál es el pin positivo en un XLR?</p>
-        <ul><li data-ok>El 2</li><li>El 1</li><li>El 3</li></ul>
+    <ol class="repaso" data-key="conexiones-2">
+      <li><p>¿Por qué un cable balanceado aguanta una tirada de 30 m sin ruido?</p>
+        <ul><li data-ok>El receptor resta las dos señales y el ruido común se va</li><li>La malla es tan gruesa que no deja entrar ningún ruido</li><li>Lleva la señal a nivel de altavoz, que es mucho más fuerte</li><li>Separa el audio y el ruido en dos conductores distintos</li></ul>
+        <p class="why">El ruido se cuela igual en los dos conductores, y al restarlos desaparece. La malla ayuda, pero no lo para todo.</p></li>
+      <li><p>Encuentras un cable con jack en los dos extremos. ¿Sirve para unir la etapa a una caja pasiva?</p>
+        <ul><li data-ok>Solo si es de altavoz, grueso y sin malla</li><li>Sí, cualquier cable con jack hace ese trabajo</li><li>Solo si es de instrumento, que lleva malla</li><li>Sí, siempre que sea TRS y vaya balanceado</li></ul>
+        <p class="why">El conector puede ser igual y el cable no. El de instrumento se calienta y pierde potencia.</p></li>
+      <li><p>¿Cuál de estas salidas puede destrozar una mesa si la conectas a una entrada?</p>
+        <ul><li data-ok>La de altavoz de una etapa de potencia</li><li>La de línea de +4 dBu de un procesador</li><li>La de −10 dBV de un reproductor de DJ</li><li>La de micro de una caja de inyección</li></ul>
+        <p class="why">Lleva decenas de voltios y varios amperios. Solo se conecta a altavoces pasivos.</p></li>
+      <li><p>Un bajo pasivo está a 30 m de la mesa. ¿Qué montaje eliges?</p>
+        <ul><li data-ok>DI activa junto al bajo y XLR hasta la mesa</li><li>Jack TS hasta la mesa y la DI al llegar</li><li>Jack TRS de 30 m a una entrada de línea</li><li>XLR de 30 m con un adaptador a jack en el bajo</li></ul>
+        <p class="why">La DI tiene que ir al principio de la tirada: balancea la señal antes de recorrer la distancia.</p></li>
+      <li><p>Vas a soldar un XLR. ¿Cómo van los pines?</p>
+        <ul><li data-ok>1 malla, 2 positivo, 3 negativo</li><li>1 positivo, 2 negativo, 3 malla</li><li>1 malla, 2 negativo, 3 positivo</li><li>1 negativo, 2 positivo, 3 malla</li></ul>
         <p class="why">Pin 1 malla, pin 2 positivo, pin 3 negativo.</p></li>
-      <li><p>Si un cable de audio tiene que cruzar uno de corriente, ¿cómo conviene hacerlo?</p>
-        <ul><li data-ok>En ángulo recto</li><li>En paralelo y pegados</li><li>Enrollando uno sobre otro</li></ul>
-        <p class="why">Cuanto menos recorrido compartan, menos zumbido se induce en el audio.</p></li>
+      <li><p>Tienes que quitar la phantom de un canal con la PA encendida. ¿Qué haces antes?</p>
+        <ul><li data-ok>Silenciar el canal</li><li>Bajar la ganancia</li><li>Activar el ground lift</li><li>Desenchufar el XLR</li></ul>
+        <p class="why">Con el canal silenciado el golpe no llega a los altavoces. Desenchufar con la phantom puesta lo provoca.</p></li>
     </ol>
   </section>
 </main>

@@ -120,25 +120,28 @@
 
   <section class="sec doc" id="test">
     <h2 class="section-title">08 · Test de repaso</h2>
-    <ol class="repaso" data-key="altavoces">
-      <li><p>Conectas en paralelo dos cajas de 8 Ω a un canal de la etapa. ¿Qué impedancia ve?</p>
-        <ul><li data-ok>4 Ω</li><li>8 Ω</li><li>16 Ω</li><li>2 Ω</li></ul>
-        <p class="why">Con cajas iguales en paralelo se divide: 8 / 2 = 4 Ω.</p></li>
-      <li><p>Si doblas la potencia que entregas a una caja, ¿cuánto sube el nivel?</p>
-        <ul><li data-ok>3 dB</li><li>6 dB</li><li>10 dB</li><li>El doble de dB</li></ul>
-        <p class="why">El decibelio es logarítmico: el doble de potencia son 3 dB.</p></li>
-      <li><p>Con una caja convencional al aire libre, a 4 m mides 100 dB. ¿Cuánto habrá aproximadamente a 8 m?</p>
-        <ul><li data-ok>94 dB</li><li>97 dB</li><li>50 dB</li><li>100 dB</li></ul>
-        <p class="why">Al doblar la distancia el nivel baja unos 6 dB.</p></li>
-      <li><p>¿Qué le llega a un altavoz activo?</p>
-        <ul><li data-ok>Señal de línea y corriente</li><li>La salida de una etapa de potencia</li><li>Solo un cable Speakon</li></ul>
-        <p class="why">Lleva el amplificador dentro: necesita señal de línea y alimentación.</p></li>
-      <li><p>¿Qué hace un filtro divisor o crossover?</p>
-        <ul><li data-ok>Reparte las frecuencias entre los altavoces de cada vía</li><li>Sube el volumen de la PA</li><li>Elimina los acoples</li><li>Convierte la señal en digital</li></ul>
-        <p class="why">Cada componente recibe solo el rango que puede reproducir bien.</p></li>
-      <li><p>¿Qué dato de potencia es la referencia más fiable para comparar cajas?</p>
-        <ul><li data-ok>La continua (RMS)</li><li>La de pico</li><li>La que figura más grande en la caja</li></ul>
-        <p class="why">Es la que la caja soporta de forma sostenida.</p></li>
+    <ol class="repaso" data-key="altavoces-2">
+      <li><p>Tu etapa admite como mínimo 4 Ω por canal. ¿Cuántas cajas de 8 Ω en paralelo puedes poner en uno?</p>
+        <ul><li data-ok>Dos</li><li>Una</li><li>Tres</li><li>Cuatro</li></ul>
+        <p class="why">8 / 2 = 4 Ω. Con tres bajarías a unos 2,7 Ω y la etapa sufriría.</p></li>
+      <li><p>Pasas de dar 200 W a dar 400 W a la misma caja. ¿Qué ganas?</p>
+        <ul><li data-ok>Unos 3 dB más</li><li>Unos 6 dB más</li><li>Unos 10 dB más</li><li>El doble de volumen</li></ul>
+        <p class="why">El doble de potencia son 3 dB. Para que suene el doble de fuerte hacen falta unos 10 dB, diez veces más potencia.</p></li>
+      <li><p>Al aire libre, a 4 m de una caja convencional mides 100 dB. ¿Cuánto habrá a 16 m?</p>
+        <ul><li data-ok>Unos 88 dB</li><li>Unos 94 dB</li><li>Unos 91 dB</li><li>Unos 25 dB</li></ul>
+        <p class="why">De 4 a 16 m la distancia se dobla dos veces: 6 dB menos cada vez.</p></li>
+      <li><p>Las cajas van lejos unas de otras y solo hay corriente junto a la mesa. ¿Qué te encaja?</p>
+        <ul><li data-ok>Cajas pasivas, con las etapas junto al enchufe</li><li>Cajas activas, que solo necesitan la señal</li><li>Cajas activas, alimentadas por el Speakon</li><li>Cajas pasivas, alimentadas con la phantom</li></ul>
+        <p class="why">La pasiva recibe la señal ya amplificada. La activa lleva el amplificador dentro y necesita corriente en cada caja.</p></li>
+      <li><p>Dos cajas aguantan 500 W; una tiene 92 dB de sensibilidad y otra 98 dB. Con la misma etapa, ¿qué pasa?</p>
+        <ul><li data-ok>La de 98 dB suena unos 6 dB por encima</li><li>Suenan igual, porque aguantan los mismos vatios</li><li>La de 92 dB suena más, porque admite más señal</li><li>La de 98 dB suena exactamente el doble de fuerte</li></ul>
+        <p class="why">La sensibilidad es lo que da con 1 W a 1 m. Con los mismos vatios se mantiene la diferencia de 6 dB.</p></li>
+      <li><p>La ficha dice 300 W continuos, 600 W de programa y 1.200 W de pico. ¿Qué etapa eliges?</p>
+        <ul><li data-ok>Una de 450 a 600 W</li><li>Una de 1.200 W</li><li>Una de 150 W</li><li>Una de 2.400 W</li></ul>
+        <p class="why">Entre 1,5 y 2 veces la potencia continua, y con limitador. Una etapa pequeña que satura también rompe altavoces.</p></li>
+      <li><p>Pones un altavoz de refuerzo 34 m por delante de la PA. ¿Qué le ajustas?</p>
+        <ul><li data-ok>Un retardo de unos 100 ms</li><li>Un retardo de unos 34 ms</li><li>Un adelanto de unos 100 ms</li><li>Un filtro paso alto a 34 Hz</li></ul>
+        <p class="why">El sonido de la PA tarda unos 100 ms en llegar hasta allí: el refuerzo tiene que esperarlo.</p></li>
     </ol>
   </section>
 </main>
