@@ -1,6 +1,6 @@
 // Banco de montaje: dibuja los nodos y los cables y lleva la partida. La lógica está en motor.js y el sonido en sonido.js.
 (() => {
-  const M = window.Motor, Au = window.Sonido;
+  const M = window.Motor, Au = window.Sonido, Pr = window.Progreso;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const stage = $('#stage'), world = $('#world'), wires = $('#wires'), pop = $('#pop'), screen = $('#screen');
@@ -11,7 +11,6 @@
   const narrow = () => innerWidth <= 760 && !short();
   const mode = () => short() ? 'short' : narrow() ? 'tall' : 'wide';
   const canFull = document.fullscreenEnabled && matchMedia('(pointer:coarse)').matches;
-  const LIVES = 5;
 
   const NODES = {
     mic: ['Micro de voz', 'var(--src)'], con: ['Micro aéreo', 'var(--src)'], bass: ['Bajo', 'var(--src)'],
@@ -65,20 +64,36 @@
     par: () => io('par.i') + speakerView('par')
   };
 
-  let li = 0, L, S, v, sel = null, drag = null, pops = 0, slips = 0, hints = 0, won = false, over = false, seconds = 0, popCable = null;
-  let was = { howl: false, silent: false };
+  let li = 0, L, pi = 0, P, S, v, sel = null, drag = null, won = false, started = false, popCable = null;
+  // Mientras se pasa de una parte a otra
+  let between = false, later = 0;
+  let was = { howl: false, silent: false, clip: false };
+  // El registro del intento y, de la parte en curso, qué se ha fallado y qué mandos se han movido
+  let T, failed, touched;
   const cam = { x: 0, y: 0, z: 1 };
   const nodes = {}, paths = new Map();
 
-  const store = {
-    get() { try { return JSON.parse(localStorage.getItem('isde-banco-estrellas')) || {}; } catch { return {}; } },
-    set(id, n) { const s = store.get(); if (n > (s[id] || 0)) { s[id] = n; try { localStorage.setItem('isde-banco-estrellas', JSON.stringify(s)); } catch {} } }
-  };
   const say = t => { if (t) $('#say').textContent = t; };
-  // Hay más niveles que canciones: se van repitiendo en orden
+  // Si hay más niveles que canciones, se van repitiendo en orden
   const songOf = i => i % Au.SONGS.length;
-  const stars = (n, big) => `<div class="stars${big ? ' big' : ''}" role="img" aria-label="${n} de 3 estrellas">${[1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : ''}"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7.1L12 17.700 5.8 21.300l1.400-7.100L2 9.400l7-.800z"/></svg>`).join('')}</div>`;
-  const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  // Una maniobra: sin motivo estaba bien hecha; con él, va al informe
+  function record(skill, why = '') {
+    if (won || !skill) return;
+    Pr.add(T, skill, why);
+    if (why) failed.add(skill);
+  }
+  // Tocar un cable. Que no suene no basta: con el aparato encendido no se da por bueno
+  function recordCable(c, why) {
+    const kind = M.plugKind(c);
+    if (!why && kind === 'entrada' && S.power[c.b.slice(0, 3)]) return;
+    record(kind, why);
+  }
+  // Lo que solo se puede dar por bueno al acabar la parte
+  function closePart() {
+    if (P.keep && !failed.has('directo')) record('directo');
+    if (touched.has('gain') && !failed.has('ganancia') && !was.clip) record('ganancia');
+    if (L.nodes.includes('mon') && (touched.has('gain') || touched.has('send')) && !failed.has('acople')) record('acople');
+  }
 
   // ---------- Montar el nivel ----------
   // En el móvil tumbado los nodos van en columnas centradas, según lo que miden
@@ -105,10 +120,13 @@
   function load(i) {
     li = i;
     L = M.LEVELS[i];
+    pi = 0;
+    P = L.parts[0];
     S = M.start(L);
     sel = drag = null;
-    pops = slips = hints = seconds = 0;
-    won = over = false;
+    T = Pr.tally();
+    won = started = between = false;
+    clearTimeout(later);
     closePop();
     $$('.node', world).forEach(n => n.remove());
     Object.keys(nodes).forEach(k => delete nodes[k]);
@@ -125,19 +143,41 @@
       world.appendChild(el);
       nodes[id] = el;
     }
-    $('#level-name').textContent = `${i + 1}. ${L.name}`;
-    $('#say').textContent = L.brief;
     const song = Au.SONGS[songOf(i)];
     $('#now').textContent = `${song.style}: ${song.title}`;
     Au.song(songOf(i));
     screen.hidden = true;
-    // Lo que ya venía roto de casa no cuenta como fallo de quien juega
-    const first = M.evaluate(S);
-    was = { howl: first.howl, silent: !!M.silenced(first, L) };
-    update();
+    begin();
     arrange();
     fit();
-    clock();
+  }
+  // Empieza la parte en curso
+  function begin() {
+    $('#level-name').textContent = `${li + 1}. ${L.name}${L.parts.length > 1 ? ` · ${pi + 1}/${L.parts.length}` : ''}`;
+    $('#say').textContent = P.brief;
+    // Lo que ya venía roto de casa no cuenta como fallo de quien juega
+    const first = M.evaluate(S);
+    was = { howl: first.howl, silent: !!M.silenced(first, P), clip: Object.values(first.meter).includes('hot') };
+    failed = new Set();
+    touched = new Set();
+    update();
+  }
+  // Resuelta una parte, un momento para oírlo y a la siguiente: el registro sigue siendo el mismo
+  function advance() {
+    between = true;
+    closePop();
+    Au.howl(false);
+    closePart();
+    later = setTimeout(() => {
+      const done = P;
+      P = L.parts[++pi];
+      S = M.next(L, pi, S);
+      sel = drag = null;
+      between = false;
+      Au.sfx('win');
+      card(done);
+      begin();
+    }, 1100);
   }
 
   // ---------- Cámara ----------
@@ -224,14 +264,13 @@
   }
   // El motor dice por qué ha sonado; sin motivo, la maniobra era segura
   function hit(why, head = '¡Chasquido en los altavoces!') {
-    if (!why) return;
-    pops++;
-    shake('pop', head + ' ' + why);
+    if (why) shake('pop', head + ' ' + why);
   }
   function link(p, q) {
     sel = null;
     const r = M.connect(S, p, q);
     if (r.error !== undefined) {
+      if (r.wrong) record('conexion', r.error);
       if (r.error) { say(r.error); Au.sfx('no'); }
       return update();
     }
@@ -239,6 +278,8 @@
     S.cables.push(r.cable);
     Au.sfx('plug');
     say(r.note || `Conectado: ${M.PORTS[r.cable.a][3]} con ${M.PORTS[r.cable.b][3]}.`);
+    record('conexion', r.note);
+    recordCable(r.cable, why);
     hit(why);
     update();
   }
@@ -266,6 +307,7 @@
       S.cables.splice(S.cables.indexOf(c), 1);
       Au.sfx('unplug');
       say(`Cable quitado: ${M.PORTS[c.a][3]} y ${M.PORTS[c.b][3]} ya no están unidos.`);
+      recordCable(c, why);
       hit(why);
     }
     update();
@@ -285,6 +327,7 @@
     value = Math.max(0, Math.min(10, Math.round(value)));
     if (S.ch[n][k] === value) return;
     S.ch[n][k] = value;
+    touched.add(k);
     Au.sfx('tick');
     update();
   }
@@ -397,6 +440,8 @@
     if (t) {
       const n = t.dataset.ch, k = t.dataset.t;
       const why = k === 'p48' ? M.phantomDanger(S, n) : '';
+      // Sin nada enchufado no hay maniobra que valorar
+      if (k === 'p48' && S.cables.some(c => c.b === n + '.i')) record('phantom', why);
       S.ch[n][k] = !S.ch[n][k];
       Au.sfx('tick');
       say(k === 'p48' ? `Phantom del canal ${n.slice(2)} ${S.ch[n][k] ? 'activada' : 'quitada'}.` : `Canal ${n.slice(2)} ${S.ch[n][k] ? 'silenciado' : 'abierto'}.`);
@@ -405,17 +450,18 @@
     }
     const pw = e.target.closest('[data-power]');
     if (pw) {
-      const k = pw.dataset.power, why = M.powerDanger(S, k);
+      const k = pw.dataset.power, why = M.powerDanger(S, k), wrong = M.wrongOrder(S, k);
       S.power[k] = !S.power[k];
       Au.sfx('power');
-      say(`${NODES[k][0]}: ${S.power[k] ? 'encendido' : 'apagado'}.`);
+      say(`${NODES[k][0]}: ${S.power[k] ? 'encendido' : 'apagado'}.${wrong ? ' Ojo: ' + wrong : ''}`);
+      record('orden', why || wrong);
       hit(why);
       update();
     }
   });
   world.addEventListener('input', e => {
     if (e.target.matches('[data-main]')) S.main = Number(e.target.value);
-    else if (e.target.matches('input[data-ch]')) S.ch[e.target.dataset.ch][e.target.dataset.k] = Number(e.target.value);
+    else if (e.target.matches('input[data-ch]')) { S.ch[e.target.dataset.ch][e.target.dataset.k] = Number(e.target.value); touched.add(e.target.dataset.k); }
     else return;
     update();
   });
@@ -464,30 +510,36 @@
     $$('[data-chips]', world).forEach(box => {
       const spk = box.dataset.chips, list = v[spk];
       // Lo que falta en este altavoz: en el móvil tumbado sustituye a la lista de objetivos
-      const todo = L.goals.filter(([s, id, want = true]) => s === spk && want && !list.some(x => x.id === id));
-      const fault = x => x.howl ? ' acopla' : x.clip ? ' distorsiona' : L.goals.some(([s, id, want]) => s === spk && id === x.id && want === false) ? ' sobra' : '';
+      const todo = P.goals.filter(([s, id, want = true]) => s === spk && want && !list.some(x => x.id === id));
+      const fault = x => x.howl ? ' acopla' : x.clip ? ' distorsiona' : P.goals.some(([s, id, want]) => s === spk && id === x.id && want === false) ? ' sobra' : '';
       box.innerHTML = (list.length
         ? list.map(x => `<span class="chip${fault(x) ? ' bad' : ''}">${M.SRC[x.id]}${fault(x)}</span>`).join('')
         : '<span class="quiet">en silencio</span>') + todo.map(([, id]) => `<span class="chip todo">${M.SRC[id]}</span>`).join('');
     });
     // Los marcados como «extra» no se ven en los altavoces: en el móvil tumbado se quedan en la lista
-    $('#goals').innerHTML = L.goals.map(g => `<li class="${M.met(v, g, S) ? 'on' : ''}${g[0] === 'off' || g[2] === false ? ' extra' : ''}">${M.goalName(g)}</li>`).join('');
-    const silent = !!M.silenced(v, L);
-    if (!won && !over) {
-      if (v.howl && !was.howl) hit('El micro está recogiendo su propio monitor: baja el envío o la ganancia.', '¡Acople!');
-      if (silent && !was.silent) { slips++; shake('no', '¡La sala se ha quedado en silencio! En directo, silencia solo el canal que vayas a tocar.'); }
+    $('#goals').innerHTML = P.goals.map(g => `<li class="${M.met(v, g, S) ? 'on' : ''}${g[0] === 'off' || g[2] === false ? ' extra' : ''}">${M.goalName(g)}</li>`).join('');
+    const silent = !!M.silenced(v, P);
+    const clip = Object.values(v.meter).includes('hot');
+    if (!won) {
+      if (clip && !was.clip) {
+        record('ganancia', 'La ganancia llegó al rojo y el canal recortó.');
+        say('El medidor ha llegado al rojo: el canal recorta. Baja la ganancia.');
+      }
+      if (v.howl && !was.howl) {
+        record('acople', 'El micro recogió su propio monitor y empezó a pitar.');
+        hit('El micro está recogiendo su propio monitor: baja el envío o la ganancia.', '¡Acople!');
+      }
+      if (silent && !was.silent) {
+        record('directo', 'La sala se quedó en silencio en pleno concierto.');
+        shake('no', '¡La sala se ha quedado en silencio! En directo, silencia solo el canal que vayas a tocar.');
+      }
     }
-    was = { howl: v.howl, silent };
-    Au.howl(v.howl && !won && !over && screen.hidden);
-    const lives = Math.max(0, LIVES - pops);
-    $$('#health i').forEach((i, k) => i.classList.toggle('off', k >= lives));
-    $('#health').setAttribute('aria-label', `Salud de los altavoces: ${lives} de ${LIVES}`);
-    $('#damage').style.opacity = 1 - lives / LIVES;
+    was = { howl: v.howl, silent, clip };
+    Au.howl(v.howl && !won && screen.hidden);
     drawWires();
     Au.set(v);
     paint(performance.now() / 1000);
-    if (!over && !won && lives === 0) lose('Altavoces dañados', 'Cinco golpes han acabado con ellos. Silencia o apaga los amplificadores antes de tocar la señal.');
-    else if (!over && !won && M.solved(S, L)) win();
+    if (!won && !between && screen.hidden && M.solved(S, P)) pi < L.parts.length - 1 ? advance() : win();
   }
 
   // ---------- Visores: la forma de onda de cada nodo y las ondas de los altavoces ----------
@@ -555,92 +607,79 @@
   }
 
   // ---------- Partida ----------
-  function clock() {
-    const left = L?.time ? Math.max(0, L.time - seconds) : seconds;
-    $('#clock').textContent = L ? mmss(left) : '';
-    $('#clock').classList.toggle('late', !!L?.time && left <= 20);
-  }
-  setInterval(() => {
-    if (!L || won || over || !screen.hidden || document.hidden || !stage.clientWidth) return;
-    seconds++;
-    clock();
-    if (L.time && seconds >= L.time) lose('Se acabó el tiempo', 'El concierto ha empezado con el sistema a medias. Sigue la señal de la fuente al altavoz.');
-  }, 1000);
-
-  function show(html, cls = '') {
-    screen.className = 'screen ' + cls;
+  function show(html) {
     screen.innerHTML = `<div class="sheet">${html}</div>`;
     screen.hidden = false;
     screen.scrollTop = 0;
     $('button', screen)?.focus({ preventScroll: true });
   }
   function win() {
+    closePart();
     won = true;
     closePop();
     Au.howl(false);
-    const bad = pops + slips;
-    const n = bad === 0 && hints === 0 ? 3 : bad + hints <= 2 ? 2 : 1;
-    store.set(L.id, n);
-    const plural = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
-    const how = `En ${mmss(seconds)}, con ${plural(pops, 'chasquido')}${slips ? ', ' + plural(slips, 'corte') : ''} y ${plural(hints, 'pista')}.`;
+    const before = Pr.save(L.id, T);
     // Un momento para oírlo antes de tapar el sistema
     setTimeout(() => {
       if (!won) return;
       Au.sfx('win');
-      show(`<h2>${L.goals.some(g => g[0] === 'off') ? 'Recogido' : '¡Suena!'}</h2>${stars(n, true)}<p>${how}</p>
-        ${L.found ? `<h3>Lo que pasaba</h3><ul class="found">${L.found.map(f => `<li>${f}.</li>`).join('')}</ul>` : ''}
-        <h3>Para el próximo bolo</h3><p>${L.lesson}</p>
+      show(`<h2>${P.goals.some(g => g[0] === 'off') ? 'Recogido' : '¡Suena!'}</h2>
+        <p class="done">${P.found ? P.found.join('. ') + '. ' : ''}${P.lesson}</p>
+        ${Pr.report(T, before)}
         <div class="row-btns">${li < M.LEVELS.length - 1 ? `<button type="button" class="btn main" data-go="${li + 1}">Siguiente nivel</button>` : ''}
-          <button type="button" class="btn" data-act="listen">Seguir escuchando</button>
           <button type="button" class="btn" data-act="retry">Repetir</button>
-          <button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
+          <button type="button" class="btn" data-act="stats">Mi progreso</button>
+          <button type="button" class="btn" data-act="menu">Ver niveles</button>
+          <button type="button" class="btn" data-act="listen">Seguir escuchando</button></div>`);
     }, 1100);
   }
-  function lose(title, text) {
-    over = true;
-    closePop();
-    Au.sfx('lose');
+  // La ficha de la parte, antes de tocar. Entre partes recuerda lo que se acaba de resolver
+  function card(done) {
+    const n = L.parts.length;
+    const extra = P.keep ? '<p>El concierto está en marcha: no dejes la sala en silencio.</p>' : '';
+    const past = done ? `<p class="done">${done.found ? done.found.join('. ') + '. ' : ''}${done.lesson}</p>` : '';
+    show(`<h2>${li + 1}. ${L.name}</h2>${past}${n > 1 ? `<p class="step">Parte ${pi + 1} de ${n}: ${P.name}</p>` : ''}<p>${P.brief}</p>${extra}
+      <h3>Para superarlo</h3><ul class="brief-goals">${P.goals.map(g => `<li>${M.goalName(g)}</li>`).join('')}</ul>
+      <div class="row-btns"><button type="button" class="btn main" data-act="listen">${done ? 'Seguir' : 'Empezar'}</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
     Au.howl(false);
-    Au.set({ pal: [], par: [], mon: [] });
-    show(`<h2>${title}</h2><p>${text}</p>
-      <div class="row-btns"><button type="button" class="btn main" data-act="retry">Repetir nivel</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`, 'lost');
   }
-  // La ficha del caso, antes de empezar a tocar (y de que corra el reloj)
   function intro(i) {
     load(i);
-    const extra = L.time ? `<p>Tienes ${mmss(L.time)}.</p>` : L.keep ? '<p>El concierto está en marcha: no dejes la sala en silencio.</p>' : '';
-    show(`<h2>${i + 1}. ${L.name}</h2><p>${L.brief}</p>${extra}
-      <h3>Para superarlo</h3><ul class="brief-goals">${L.goals.map(g => `<li>${M.goalName(g)}</li>`).join('')}</ul>
-      <div class="row-btns"><button type="button" class="btn main" data-act="listen">Empezar</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
-    Au.howl(false);
+    card();
   }
   const CHAPTERS = {
     'Montar': 'Desde cero hasta el bolo completo.',
     'En directo': 'Con el sistema sonando y sin poder pararlo.',
-    'Averías': 'Algo falla: sigue la señal.',
-    'Contrarreloj': 'Varias averías y poco tiempo.'
+    'Averías': 'Algo falla: sigue la señal.'
   };
   function menu() {
     closePop();
-    const best = store.get();
-    const next = M.LEVELS.findIndex(l => !best[l.id]);
-    const got = M.LEVELS.reduce((sum, l) => sum + (best[l.id] || 0), 0);
-    const playing = seconds > 0 && !won && !over;
-    const card = (l, i) => `<button type="button" class="level${i === next ? ' next' : ''}" data-go="${i}"><b>${i + 1}</b><div><span>${l.name}</span><small>${Au.SONGS[songOf(i)].style}</small>${stars(best[l.id] || 0)}</div></button>`;
+    const data = Pr.read();
+    const next = M.LEVELS.findIndex(l => !data[l.id]);
+    const playing = started && !won;
+    const state = e => !e ? '' : Pr.failed(e) ? Pr.things(Pr.failed(e)) : 'Sin errores';
+    const card = (l, i) => `<button type="button" class="level${i === next ? ' next' : ''}" data-go="${i}"><b>${i + 1}</b><div><span>${l.name}</span><small>${Au.SONGS[songOf(i)].style}${l.parts.length > 1 ? ` · ${l.parts.length} partes` : ''}</small><small class="state">${state(data[l.id])}</small></div></button>`;
     // La frase en inglés es la que pide Telefunken para poder usar sus grabaciones
     const credits = `<div class="credits"><h3>La música</h3><ul>${Au.SONGS.map(s => `<li>${s.title}</li>`).join('')}</ul>
       <p lang="en">All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.</p>
-      <p>Grabaciones de <a href="https://www.telefunken-elektroakustik.com/pages/livefromthelab" target="_blank" rel="noopener">Live From The Lab</a>, con los derechos de sus autores e intérpretes.</p></div>`;
+      <p>Grabaciones de <a href="https://www.telefunken-elektroakustik.com/pages/livefromthelab" target="_blank" rel="noopener">Live From The Lab</a>, con los derechos de sus autores e intérpretes.</p>
+      <button type="button" class="btn" data-act="factory">Restablecer de fábrica</button></div>`;
     const chapter = ([name, about]) => `<h3>${name} <small>${about}</small></h3><div class="levels">${M.LEVELS.map((l, i) => l.chapter === name ? card(l, i) : '').join('')}</div>`;
     const go = playing ? '<button type="button" class="btn main" data-act="listen">Volver a la partida</button>'
-      : next >= 0 ? `<button type="button" class="btn main" data-go="${next}">${got ? 'Seguir' : 'Empezar'}: nivel ${next + 1}</button>` : '';
+      : next >= 0 ? `<button type="button" class="btn main" data-go="${next}">${next ? 'Seguir' : 'Empezar'}: nivel ${next + 1}</button>` : '';
     Au.set({ pal: [], par: [], mon: [] });
     Au.howl(false);
     show(`<h2>Banco de montaje</h2>
       <p class="turn-hint">Con el móvil en horizontal se ve todo el sistema a la vez.</p>${canFull ? '<button type="button" class="btn main turn" data-act="full">Jugar en horizontal</button>' : ''}
       <p>Arrastra cables de las salidas a las entradas, enciende, ajusta la mesa y haz que suene, como en un bolo de verdad.</p>
-      <div class="row-btns">${go}<button type="button" class="btn" data-act="sound">${Au.on ? 'Sonido activado' : 'Sonido desactivado'}</button><span class="total">${got} de ${M.LEVELS.length * 3} estrellas</span></div>
+      <div class="row-btns">${go}<button type="button" class="btn" data-act="stats">Mi progreso</button><button type="button" class="btn" data-act="sound">${Au.on ? 'Sonido activado' : 'Sonido desactivado'}</button></div>
       ${Object.entries(CHAPTERS).map(chapter).join('')}${credits}`);
+  }
+  function stats() {
+    closePop();
+    Au.set({ pal: [], par: [], mon: [] });
+    Au.howl(false);
+    show(`${Pr.page(M.LEVELS)}<div class="row-btns"><button type="button" class="btn main" data-act="menu">Ver niveles</button></div>`);
   }
   const soundLabel = () => {
     $('#sound').textContent = Au.on ? 'Sonido: sí' : 'Sonido: no';
@@ -653,10 +692,18 @@
     if (b.dataset.go !== undefined) return intro(Number(b.dataset.go));
     if (b.dataset.act === 'retry') return load(li);
     if (b.dataset.act === 'menu') return menu();
+    if (b.dataset.act === 'stats') return stats();
+    if (b.dataset.act === 'factory') {
+      // Dos toques: en un equipo compartido se borra a propósito, no sin querer
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Pulsa otra vez para borrarlo todo'; return; }
+      Pr.reset();
+      return location.reload();
+    }
     if (b.dataset.act === 'full') return toggleFull();
     if (b.dataset.act === 'sound') { Au.toggle(); soundLabel(); b.textContent = Au.on ? 'Sonido activado' : 'Sonido desactivado'; return; }
     screen.hidden = true;
-    if (v) { Au.set(v); Au.howl(v.howl && !won && !over); }
+    started = true;
+    if (v) update();
   });
   $('#menu-btn').addEventListener('click', menu);
 
@@ -681,11 +728,12 @@
   $('#reset').addEventListener('click', () => { Au.unlock(); load(li); });
   $('#sound').addEventListener('click', () => { Au.unlock(); Au.toggle(); soundLabel(); });
   $('#hint').addEventListener('click', () => {
-    if (won || over) return;
-    hints++;
-    say(M.hint(S, L));
+    if (won) return;
+    const hint = M.hint(S, P);
+    T.hints.push(hint);
+    say(hint);
   });
-  stage.addEventListener('pointerdown', () => Au.unlock(), true);
+  stage.addEventListener('pointerdown', () => { Au.unlock(); started = true; }, true);
 
   // Solo se reencuadra si cambia de verdad el hueco: un mensaje de dos líneas no debe mover la vista
   let size = [0, 0, mode()];

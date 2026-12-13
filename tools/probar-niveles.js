@@ -4,8 +4,8 @@ const M = require('../isde/assets/banco/motor.js');
 let fail = 0;
 const bad = m => { fail++; console.log('FALLO', m); };
 
-function play(L, steps) {
-  const s = M.start(L), hits = [];
+function play(L, s, steps) {
+  const hits = [];
   let was = M.evaluate(s);
   const after = step => {
     const v = M.evaluate(s);
@@ -16,8 +16,8 @@ function play(L, steps) {
   for (const step of steps) {
     const [what, a, b] = step.split(' ');
     let why = '';
-    if (what === 'on' || what === 'off') { if (s.power[a] === (what === 'on')) continue; why = M.powerDanger(s, a); s.power[a] = !s.power[a]; }
-    else if (what === 'plug') { const r = M.connect(s, a, b); if (r.error !== undefined) { bad(L.id + ' ' + step + ': ' + r.error); continue; } why = M.plugDanger(s, r.cable); s.cables.push(r.cable); }
+    if (what === 'on' || what === 'off') { if (s.power[a] === (what === 'on')) continue; why = M.powerDanger(s, a) || M.wrongOrder(s, a); s.power[a] = !s.power[a]; }
+    else if (what === 'plug') { const r = M.connect(s, a, b); if (r.error !== undefined) { bad(L.name + step + ': ' + r.error); continue; } why = M.plugDanger(s, r.cable); s.cables.push(r.cable); }
     else if (what === 'unplug') { const c = s.cables.find(c => c.b === a); if (!c) { bad(L.id + ' sin cable ' + a); continue; } why = M.plugDanger(s, c); s.cables.splice(s.cables.indexOf(c), 1); }
     else if (what === 'mute' || what === 'open') s.ch[a].mute = what === 'mute';
     else if (what === 'p48') { why = M.phantomDanger(s, a); s.ch[a].p48 = !s.ch[a].p48; }
@@ -34,43 +34,52 @@ const ON = ['on desk', 'main 7'];
 const ch = (n, gain, fader) => [`gain ${n} ${gain}`, `fader ${n} ${fader}`];
 const PA = ['main.o amp.i', 'amp.a pal.i', 'amp.b par.i'];
 const BAND = [...cab(['mic.o ch1.i', 'con.o ch2.i', 'bass.o di.i', 'di.o ch3.i', ...PA, 'aux.o mon.i']), ...ON, 'p48 ch2', 'p48 ch3', ...ch('ch1', 5, 7), ...ch('ch2', 4, 6), ...ch('ch3', 5, 6), 'send ch1 6', 'on mon', 'on amp'];
+// Una solución por cada parte del nivel, en orden
 const SOL = {
-  primer: [...cab(['mic.o ch1.i', 'main.o amp.i', 'amp.a pal.i']), ...ON, ...ch('ch1', 5, 7), 'on amp'],
-  estereo: [...cab(['mic.o ch1.i', ...PA]), ...ON, ...ch('ch1', 5, 7), 'on amp'],
-  condensador: [...cab(['mic.o ch1.i', 'con.o ch2.i', ...PA]), ...ON, 'p48 ch2', ...ch('ch1', 5, 7), ...ch('ch2', 4, 6), 'on amp'],
-  di: [...cab(['mic.o ch1.i', 'bass.o di.i', 'di.o ch3.i', ...PA]), ...ON, 'p48 ch3', ...ch('ch1', 5, 7), ...ch('ch3', 5, 6), 'on amp'],
-  monitor: [...cab(['mic.o ch1.i', ...PA, 'aux.o mon.i']), ...ON, ...ch('ch1', 5, 7), 'send ch1 6', 'on mon', 'on amp'],
-  envios: [...cab(['mic.o ch1.i', 'con.o ch2.i', ...PA, 'aux.o mon.i']), ...ON, 'p48 ch2', ...ch('ch1', 5, 7), ...ch('ch2', 4, 6), 'send ch1 6', 'on mon', 'on amp'],
-  bolo: BAND,
-  tarde: [...cab(['bass.o di.i', 'di.o ch3.i']), 'p48 ch3', ...ch('ch3', 5, 6)],
-  cambio: ['mute ch1', 'unplug ch1.i', 'plug mic.o ch1.i', 'open ch1'],
-  lado: ['main 0', 'unplug par.i', 'plug amp.b par.i', 'main 7'],
-  apagado: ['off amp', 'off mon', 'p48 ch2', 'p48 ch3', 'off desk'],
-  sinbajo: ['mute ch3', 'p48 ch3', 'open ch3'],
-  rota: ['gain ch1 5'],
-  pitido: ['send ch1 6'],
-  cruce: ['off amp', 'off mon', 'unplug amp.i', 'unplug mon.i', 'plug main.o amp.i', 'plug aux.o mon.i', 'on mon', 'on amp'],
-  sinpa: ['main 7', 'on amp'],
-  nomeoigo: ['send ch1 6', 'on mon'],
-  prueba: ['mute ch2', 'unplug ch2.i', 'plug con.o ch2.i', 'open ch2', 'gain ch3 5', 'open ch1'],
-  publico: ['off amp', 'unplug amp.i', 'plug main.o amp.i', 'on amp', 'mute ch2', 'p48 ch2', 'open ch2', 'fader ch3 6', 'gain ch1 5']
+  voz: [
+    [...cab(['mic.o ch1.i', 'main.o amp.i', 'amp.a pal.i']), ...ON, ...ch('ch1', 5, 7), 'on amp'],
+    ['off amp', 'plug amp.b par.i', 'on amp']],
+  phantom: [
+    [...cab(['mic.o ch1.i', 'con.o ch2.i', ...PA]), ...ON, 'p48 ch2', ...ch('ch1', 5, 7), ...ch('ch2', 4, 6), 'on amp'],
+    [...cab(['di.o ch3.i', 'bass.o di.i']), 'p48 ch3', ...ch('ch3', 5, 6)]],
+  monitores: [
+    [...cab(['mic.o ch1.i', ...PA, 'aux.o mon.i']), ...ON, ...ch('ch1', 5, 7), 'send ch1 6', 'on mon', 'on amp'],
+    ['plug con.o ch2.i', 'p48 ch2', ...ch('ch2', 4, 6)]],
+  completo: [BAND, ['off amp', 'off mon', 'p48 ch2', 'p48 ch3', 'off desk']],
+  directo: [
+    [...cab(['bass.o di.i', 'di.o ch3.i']), 'p48 ch3', ...ch('ch3', 5, 6)],
+    ['mute ch1', 'unplug ch1.i', 'plug mic.o ch1.i', 'open ch1'],
+    ['main 0', 'unplug par.i', 'plug amp.b par.i', 'main 7']],
+  sinsenal: [['mute ch3', 'p48 ch3', 'open ch3'], ['main 7', 'on amp'], ['send ch1 6', 'on mon']],
+  ajustes: [
+    ['gain ch1 5'], ['send ch1 6'],
+    ['off amp', 'off mon', 'unplug amp.i', 'unplug mon.i', 'plug main.o amp.i', 'plug aux.o mon.i', 'on mon', 'on amp']],
+  antes: [
+    ['mute ch2', 'unplug ch2.i', 'plug con.o ch2.i', 'open ch2', 'gain ch3 5', 'open ch1'],
+    ['off amp', 'unplug amp.i', 'plug main.o amp.i', 'on amp', 'mute ch2', 'p48 ch2', 'open ch2', 'fader ch3 6', 'gain ch1 5']]
 };
 
 const ids = new Set();
 for (const L of M.LEVELS) {
   if (ids.has(L.id)) bad('id repetido ' + L.id);
   ids.add(L.id);
-  const s0 = M.start(L);
-  if (M.solved(s0, L)) bad(L.id + ' ya viene resuelto');
-  if (JSON.stringify(s0) !== JSON.stringify(M.start(L))) bad(L.id + ' no arranca siempre igual');
-  for (const g of L.goals) if (g[0] !== 'off' && (!L.nodes.includes(g[0]) || !L.nodes.includes(g[1]))) bad(L.id + ' objetivo sin aparato ' + g);
-  for (const k of ['chapter', 'name', 'brief', 'lesson']) if (!L[k]) bad(L.id + ' sin ' + k);
-  const h = M.hint(s0, L);
-  if (!h || /undefined|NaN/.test(h)) bad(L.id + ' pista ' + h);
-  if (!SOL[L.id]) { bad(L.id + ' sin solución de prueba'); continue; }
-  const { s, hits } = play(L, SOL[L.id]);
-  if (!M.solved(s, L)) bad(L.id + ' no se gana: ' + M.hint(s, L));
-  if (hits.length) bad(L.id + ' ' + hits.join(' | '));
+  for (const k of ['chapter', 'name']) if (!L[k]) bad(L.id + ' sin ' + k);
+  if (SOL[L.id]?.length !== L.parts.length) { bad(L.id + ' sin solución de prueba'); continue; }
+  let s = M.start(L);
+  L.parts.forEach((P, i) => {
+    const at = L.id + ' parte ' + (i + 1);
+    s = M.next(L, i, s);
+    if (M.solved(s, P)) bad(at + ' ya viene resuelta');
+    if (JSON.stringify(M.start(L, i)) !== JSON.stringify(M.start(L, i))) bad(at + ' no arranca siempre igual');
+    for (const g of P.goals) if (g[0] !== 'off' && (!L.nodes.includes(g[0]) || !L.nodes.includes(g[1]))) bad(at + ' objetivo sin aparato ' + g);
+    for (const k of ['brief', 'lesson']) if (!P[k]) bad(at + ' sin ' + k);
+    if (L.parts.length > 1 && !P.name) bad(at + ' sin name');
+    const h = M.hint(s, P);
+    if (!h || /undefined|NaN/.test(h)) bad(at + ' pista ' + h);
+    const { hits } = play(P, s, SOL[L.id][i]);
+    if (!M.solved(s, P)) bad(at + ' no se gana: ' + M.hint(s, P));
+    if (hits.length) bad(at + ' ' + hits.join(' | '));
+  });
 }
 
 // Casos de chasquido sueltos: [descripción, preparación, maniobra, ¿debe sonar?]
@@ -97,6 +106,19 @@ const CASES = [
   ['altavoz sin señal', w(), s => { s.main = 0; return M.plugDanger(s, cab1(s, 'pal.i')); }, false]
 ];
 for (const [name, s, f, want] of CASES) if (!!f(s) !== want) bad('caso «' + name + '» esperaba ' + (want ? 'chasquido' : 'silencio'));
+
+// El registro y el informe
+const Pr = require('../isde/assets/banco/progreso.js');
+const T = Pr.tally();
+Pr.add(T, 'canal'); Pr.add(T, 'canal', 'mal'); Pr.add(T, 'canal', 'mal'); Pr.add(T, 'orden'); Pr.add(T, '');
+if (Pr.mistakes(T) !== 2 || T.skills.canal.ok !== 1 || T.skills.canal.why.length !== 1) bad('el registro no cuenta bien');
+const html = Pr.report(T, { skills: { canal: [0, 3] } });
+for (const x of ['3 cosas', '2 veces', '1 de 1', Pr.SKILLS.canal[1]]) if (!html.includes(x)) bad('al informe le falta: ' + x);
+if (/undefined|NaN/.test(html + Pr.report(Pr.tally()))) bad('el informe tiene huecos');
+const off = M.blank();
+if (!M.wrongOrder(off, 'amp')) bad('encender la etapa antes que la mesa debe contar');
+if (M.wrongOrder(off, 'desk')) bad('encender la mesa la primera está bien');
+if (!M.wrongOrder(M.wired(), 'desk')) bad('apagar la mesa antes que la etapa debe contar');
 
 console.log(fail ? fail + ' fallos' : 'todo bien', M.LEVELS.length, 'niveles,', CASES.length, 'casos');
 process.exitCode = fail ? 1 : 0;

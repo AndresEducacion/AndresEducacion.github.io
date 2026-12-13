@@ -142,8 +142,7 @@ window.Sonido = (() => {
     tick: () => tone(1200, 0, .025, 'square', .07),
     power: () => tone(90, 0, .16, 'sine', .5, 180),
     pop: () => { noise(.3, .9); tone(130, 0, .3, 'sine', .8, 40); },
-    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .35)),
-    lose: () => [392, 311, 233].forEach((f, i) => tone(f, i * .18, .4, 'sawtooth', .18))
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .35))
   };
   const sfx = name => { if (ctx && on) SFX[name]?.(); };
 
