@@ -36,14 +36,15 @@ window.MODULO = {
     banco: {
       name: 'Banco', title: 'Banco de montaje', icon: 'faders', c: '#3d7bf0', hash: 'banco',
       style: '--x:40px;--y:16px;--w:1240px;--h:760px',
-      body: '<iframe data-src="lessons/banco.html" title="Banco de montaje" style="display:block;width:100%;height:100%;border:0;background:#191919"></iframe>',
+      body: '<iframe data-src="lessons/banco.html" allow="fullscreen" title="Banco de montaje" style="display:block;width:100%;height:100%;border:0;background:#1c1e25"></iframe>',
       open: win => {
         const f = win.querySelector('iframe');
-        if (f.getAttribute('src')) return;
+        if (f.getAttribute('src')) return f.contentWindow?.reanudaBanco?.();
         // Un clic dentro del simulador también trae la ventana al frente
         f.addEventListener('load', () => f.contentWindow.addEventListener('pointerdown', () => win.dispatchEvent(new Event('pointerdown'))));
         f.src = f.dataset.src;
-      }
+      },
+      close: win => win.querySelector('iframe').contentWindow?.pausaBanco?.()
     },
     leyes: {
       name: 'Normativa', title: 'Normativa y leyes', icon: 'law', c: '#3d7bf0', hash: 'normativa',

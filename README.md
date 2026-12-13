@@ -21,7 +21,7 @@ En PRTV, las herramientas interactivas de la UT2 están en `realizacion-tv/asset
 
 El material es atemporal y vale para cualquier centro: sin horas, calendario, normativa autonómica ni criterios de calificación. Todo eso vive aparte, en `normativa/`.
 
-Los tests de repaso van en la propia lección, como una lista `<ol class="repaso" data-key="tema">` (formato explicado en `assets/escritorio/repaso.js`); el módulo carga ese archivo y llama a `Repaso.mount` desde `onLesson`. El banco de montaje de ISDE (`isde/lessons/banco.html`) es una página aparte que el escritorio abre como programa.
+Los tests de repaso van en la propia lección, como una lista `<ol class="repaso" data-key="tema">` (formato explicado en `assets/escritorio/repaso.js`); el módulo carga ese archivo y llama a `Repaso.mount` desde `onLesson`. El banco de montaje de ISDE (`isde/lessons/banco.html`) es un juego en una página aparte que el escritorio abre como programa: la lógica de señal y los niveles están en `isde/assets/banco/motor.js`, el editor de nodos en `juego.js` y el audio en `sonido.js` (una canción por nivel en `audio/`, de Telefunken Live From The Lab, solo para uso educativo y no comercial; créditos en `audio/CREDITS.md`). Se juega en ordenador y en móvil.
 
 ## Normativa
 

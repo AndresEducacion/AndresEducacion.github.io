@@ -1,0 +1,666 @@
+// Banco de montaje: dibuja los nodos y los cables y lleva la partida. La lógica está en motor.js y el sonido en sonido.js.
+(() => {
+  const M = window.Motor, Au = window.Sonido;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const stage = $('#stage'), world = $('#world'), wires = $('#wires'), pop = $('#pop'), screen = $('#screen');
+  const NS = 'http://www.w3.org/2000/svg';
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // Un móvil tumbado tiene su propia disposición, aunque sea estrecho
+  const short = () => matchMedia('(max-height:520px) and (orientation:landscape)').matches;
+  const narrow = () => innerWidth <= 760 && !short();
+  const mode = () => short() ? 'short' : narrow() ? 'tall' : 'wide';
+  const canFull = document.fullscreenEnabled && matchMedia('(pointer:coarse)').matches;
+  const LIVES = 5;
+
+  const NODES = {
+    mic: ['Micro de voz', 'var(--src)'], con: ['Micro aéreo', 'var(--src)'], bass: ['Bajo', 'var(--src)'],
+    di: ['Caja de inyección', 'var(--di)'], desk: ['Mesa', 'var(--desk)'], amp: ['Etapa', 'var(--amp)'],
+    mon: ['Monitor activo', 'var(--spk)'], pal: ['PA izquierda', 'var(--spk)'], par: ['PA derecha', 'var(--spk)']
+  };
+  // Dónde sale cada nodo: en apaisado, de izquierda a derecha; en vertical, de arriba abajo
+  const AT = {
+    wide: { mic: [170, 0], con: [170, 155], bass: [0, 310], di: [210, 310], desk: [450, 20], amp: [970, 10], mon: [970, 270], pal: [1220, 0], par: [1220, 210] },
+    tall: { mic: [0, 0], con: [200, 0], bass: [0, 160], di: [200, 160], desk: [0, 340], amp: [0, 750], mon: [200, 750], pal: [0, 990], par: [200, 990] }
+  };
+  // En vertical, las filas que el nivel no usa no dejan hueco
+  const ROWS = [[['mic', 'con'], 160], [['bass', 'di'], 185], [['desk'], 385], [['amp', 'mon'], 240], [['pal', 'par'], 240]];
+  const places = ids => {
+    if (!narrow()) return AT.wide;
+    const out = {};
+    let y = 0;
+    for (const [row, h] of ROWS) {
+      const here = row.filter(id => ids.includes(id));
+      here.forEach(id => { out[id] = [AT.tall[id][0], y]; });
+      if (here.length) y += h;
+    }
+    return out;
+  };
+  const port = p => `<button type="button" class="port" data-p="${p}" data-type="${M.PORTS[p][0]}" style="--c:var(--${M.PORTS[p][0]})"></button>`;
+  const io = p => `<div class="io ${M.PORTS[p][1] ? 'out' : 'in'}">${port(p)}<span>${M.PORTS[p][4]}</span></div>`;
+  const knob = (n, k, label) => `<div class="knob" role="slider" tabindex="0" data-ch="${n}" data-k="${k}" aria-label="${label}" aria-valuemin="0" aria-valuemax="10"><i></i><b></b></div>`;
+  const power = k => `<button type="button" class="power" data-power="${k}"></button>`;
+  const view = id => `<canvas data-view="${id}" width="340" height="104" aria-hidden="true"></canvas>`;
+  const speakerView = id => `<canvas data-view="${id}" width="340" height="152" aria-hidden="true"></canvas><div class="chips" data-chips="${id}"></div>`;
+
+  const BODY = {
+    mic: () => view('mic.o') + io('mic.o'),
+    con: () => view('con.o') + io('con.o'),
+    bass: () => view('bass.o') + io('bass.o'),
+    di: () => io('di.i') + view('di.o') + io('di.o'),
+    desk: () => `<div class="row cap"><span></span><span>Ganancia</span><span></span><span></span><span>Fader</span><span>Monitor</span></div>` +
+      M.CH.map(n => {
+        const k = n.slice(2);
+        return `<div class="row">${port(n + '.i')}<span class="n">${k}</span>${knob(n, 'gain', 'Ganancia del canal ' + k)}
+          <button type="button" class="tog p48" data-ch="${n}" data-t="p48" aria-label="Phantom del canal ${k}">48V</button>
+          <button type="button" class="tog mute" data-ch="${n}" data-t="mute" aria-label="Silenciar canal ${k}">Mute</button>
+          <div class="strip"><div class="meter" data-meter="${n}"></div><input type="range" min="0" max="10" data-ch="${n}" data-k="fader" aria-label="Fader del canal ${k}"></div>
+          ${knob(n, 'send', 'Envío a monitor del canal ' + k)}</div>`;
+      }).join('') +
+      `<div class="master"><span>General</span><div class="strip"><div class="meter" data-meter="main"></div><input type="range" min="0" max="10" data-main aria-label="Fader general"></div></div>` +
+      io('main.o') + io('aux.o'),
+    amp: () => io('amp.i') + view('amp.a') + io('amp.a') + io('amp.b'),
+    mon: () => io('mon.i') + speakerView('mon'),
+    pal: () => io('pal.i') + speakerView('pal'),
+    par: () => io('par.i') + speakerView('par')
+  };
+
+  let li = 0, L, S, v, sel = null, drag = null, pops = 0, hints = 0, won = false, over = false, seconds = 0, popCable = null;
+  const cam = { x: 0, y: 0, z: 1 };
+  const nodes = {}, paths = new Map();
+
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem('isde-banco-estrellas')) || {}; } catch { return {}; } },
+    set(i, n) { const s = store.get(); if (n > (s[i] || 0)) { s[i] = n; try { localStorage.setItem('isde-banco-estrellas', JSON.stringify(s)); } catch {} } }
+  };
+  const say = t => { if (t) $('#say').textContent = t; };
+  const stars = (n, big) => `<div class="stars${big ? ' big' : ''}" role="img" aria-label="${n} de 3 estrellas">${[1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : ''}"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7.1L12 17.700 5.8 21.300l1.400-7.100L2 9.400l7-.800z"/></svg>`).join('')}</div>`;
+  const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  // ---------- Montar el nivel ----------
+  // En el móvil tumbado los nodos van en columnas centradas, según lo que miden
+  const COLS = [['bass'], ['mic', 'con', 'di'], ['desk'], ['amp', 'mon'], ['pal', 'par']];
+  function columns() {
+    const cols = COLS.map(c => c.filter(id => nodes[id])).filter(c => c.length);
+    const height = c => c.reduce((h, id) => h + nodes[id].offsetHeight + 10, -10);
+    const tallest = Math.max(...cols.map(height));
+    const at = {};
+    let x = 0;
+    for (const c of cols) {
+      let y = (tallest - height(c)) / 2;
+      for (const id of c) { at[id] = [x, y]; y += nodes[id].offsetHeight + 10; }
+      x += Math.max(...c.map(id => nodes[id].offsetWidth)) + 32;
+    }
+    // El bajo, a la altura de su caja de inyección
+    if (at.bass && at.di) at.bass[1] = at.di[1];
+    return at;
+  }
+  function arrange() {
+    const at = short() ? columns() : places(L.nodes);
+    for (const [id, n] of Object.entries(nodes)) [n.style.left, n.style.top] = at[id].map(x => x + 'px');
+  }
+  function load(i) {
+    li = i;
+    L = M.LEVELS[i];
+    S = M.start(L);
+    sel = drag = null;
+    pops = hints = seconds = 0;
+    won = over = false;
+    closePop();
+    $$('.node', world).forEach(n => n.remove());
+    Object.keys(nodes).forEach(k => delete nodes[k]);
+    paths.forEach(g => g.remove());
+    paths.clear();
+    for (const id of L.nodes) {
+      const [name, color] = NODES[id];
+      const el = document.createElement('section');
+      el.className = `node ${id}${['mon', 'pal', 'par'].includes(id) ? ' speaker' : ''}`;
+      el.dataset.node = id;
+      el.style.cssText = `--c:${color}`;
+      el.setAttribute('aria-label', name);
+      el.innerHTML = `<header><h2>${name}</h2>${['desk', 'amp', 'mon'].includes(id) ? power(id) : ''}</header><div class="body">${BODY[id]()}</div>`;
+      world.appendChild(el);
+      nodes[id] = el;
+    }
+    $('#level-name').textContent = `${i + 1}. ${L.name}`;
+    $('#say').textContent = L.brief;
+    const song = Au.SONGS[i];
+    $('#now').textContent = `${song.style}: ${song.title}`;
+    Au.song(i);
+    screen.hidden = true;
+    update();
+    arrange();
+    fit();
+    clock();
+  }
+
+  // ---------- Cámara ----------
+  const apply = () => {
+    world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
+    stage.style.backgroundPosition = `${cam.x}px ${cam.y}px`;
+    stage.style.backgroundSize = `${24 * cam.z}px ${24 * cam.z}px`;
+  };
+  function fit() {
+    const all = Object.values(nodes);
+    if (!all.length) return;
+    const x0 = Math.min(...all.map(n => n.offsetLeft)), y0 = Math.min(...all.map(n => n.offsetTop));
+    const w = Math.max(...all.map(n => n.offsetLeft + n.offsetWidth)) - x0, h = Math.max(...all.map(n => n.offsetTop + n.offsetHeight)) - y0;
+    const W = stage.clientWidth, H = stage.clientHeight, pad = narrow() ? 12 : short() ? 8 : 26;
+    if (!W) return;
+    // En vertical manda el ancho y se baja arrastrando; en apaisado cabe todo
+    cam.z = narrow() ? Math.min((W - pad * 2) / w, 1.15) : Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.25);
+    cam.x = (W - w * cam.z) / 2 - x0 * cam.z;
+    cam.y = (narrow() ? pad : (H - h * cam.z) / 2) - y0 * cam.z;
+    apply();
+    drawWires();
+  }
+  function zoom(k, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) {
+    const z = Math.max(.3, Math.min(2, cam.z * k));
+    cam.x = cx - (cx - cam.x) * z / cam.z;
+    cam.y = cy - (cy - cam.y) * z / cam.z;
+    cam.z = z;
+    apply();
+  }
+
+  // ---------- Cables ----------
+  const center = p => {
+    const r = $(`[data-p="${p}"]`, world).getBoundingClientRect(), w = world.getBoundingClientRect();
+    return [(r.left + r.width / 2 - w.left) / cam.z, (r.top + r.height / 2 - w.top) / cam.z];
+  };
+  const curve = ([x1, y1], [x2, y2]) => {
+    const d = Math.max(60, Math.abs(x2 - x1) * .5);
+    return `M${x1} ${y1} C${x1 + d} ${y1} ${x2 - d} ${y2} ${x2} ${y2}`;
+  };
+  const el = (tag, cls) => { const e = document.createElementNS(NS, tag); if (cls) e.setAttribute('class', cls); return e; };
+  function drawWires() {
+    const seen = new Set();
+    for (const c of S.cables) {
+      const key = c.a + '>' + c.b;
+      seen.add(key);
+      let g = paths.get(key);
+      if (!g) {
+        g = el('g');
+        g.dataset.cable = key;
+        g.style.setProperty('--c', `var(--${M.PORTS[c.a][0]})`);
+        g.append(el('path', 'under'), el('path', 'line'), el('path', 'flow'), el('path', 'hitarea'), el('circle', 'mark'));
+        wires.appendChild(g);
+        paths.set(key, g);
+      }
+      const d = curve(center(c.a), center(c.b));
+      $$('path', g).forEach(p => p.setAttribute('d', d));
+      g.setAttribute('class', `${v?.port[c.a]?.length ? 'live' : ''}${c.tested && c.broken ? ' broken' : ''}`);
+      const mark = $('.mark', g);
+      if (c.tested) {
+        const line = $('.line', g), m = line.getPointAtLength(line.getTotalLength() / 2);
+        mark.setAttribute('cx', m.x);
+        mark.setAttribute('cy', m.y);
+        mark.setAttribute('r', 8);
+      } else mark.setAttribute('r', 0);
+    }
+    paths.forEach((g, key) => { if (!seen.has(key)) { g.remove(); paths.delete(key); } });
+  }
+  function tempWire(p, x, y) {
+    let t = $('.temp', wires);
+    if (!t) { t = el('path', 'temp'); wires.appendChild(t); }
+    t.style.setProperty('--c', `var(--${M.PORTS[p][0]})`);
+    const w = world.getBoundingClientRect(), to = [(x - w.left) / cam.z, (y - w.top) / cam.z];
+    t.setAttribute('d', M.PORTS[p][1] ? curve(center(p), to) : curve(to, center(p)));
+  }
+  const dropTemp = () => $('.temp', wires)?.remove();
+
+  // ---------- Acciones ----------
+  function hit(danger, why) {
+    if (!danger) return false;
+    pops++;
+    Au.sfx('pop');
+    stage.classList.remove('hit');
+    void stage.offsetWidth;
+    stage.classList.add('hit');
+    say('¡Chasquido en los altavoces! ' + why);
+    return true;
+  }
+  const MUTE_FIRST = 'Antes de tocar cables o phantom, silencia el canal o apaga los amplificadores.';
+  function link(p, q) {
+    sel = null;
+    const r = M.connect(S, p, q);
+    if (r.error !== undefined) {
+      if (r.error) { say(r.error); Au.sfx('no'); }
+      return update();
+    }
+    const danger = M.plugDanger(S, r.cable);
+    S.cables.push(r.cable);
+    Au.sfx('plug');
+    say(r.note || `Conectado: ${M.PORTS[r.cable.a][3]} con ${M.PORTS[r.cable.b][3]}.`);
+    hit(danger, MUTE_FIRST);
+    update();
+  }
+  function openPop(cable, x, y) {
+    popCable = cable;
+    const r = stage.getBoundingClientRect();
+    $('#pop-title').textContent = `${M.PORTS[cable.a][3]} → ${M.PORTS[cable.b][3]}`;
+    pop.hidden = false;
+    pop.style.left = Math.max(8, Math.min(r.width - 228, x - r.left - 110)) + 'px';
+    pop.style.top = Math.max(8, Math.min(r.height - pop.offsetHeight - 8, y - r.top + 12)) + 'px';
+    $('[data-cable=test]', pop).focus({ preventScroll: true });
+  }
+  function closePop() { pop.hidden = true; popCable = null; }
+  pop.addEventListener('click', e => {
+    const b = e.target.closest('[data-cable]');
+    if (!b || !popCable) return;
+    const c = popCable;
+    closePop();
+    if (b.dataset.cable === 'test') {
+      c.tested = true;
+      Au.sfx(c.broken ? 'no' : 'plug');
+      say(c.broken ? 'El tester dice que ese cable está cortado. Quítalo y pon otro.' : 'Ese cable tiene continuidad: está bien.');
+    } else {
+      const danger = M.plugDanger(S, c);
+      S.cables.splice(S.cables.indexOf(c), 1);
+      Au.sfx('unplug');
+      say(`Cable quitado: ${M.PORTS[c.a][3]} y ${M.PORTS[c.b][3]} ya no están unidos.`);
+      hit(danger, MUTE_FIRST);
+    }
+    update();
+  });
+  const cableAt = p => S.cables.find(c => c.a === p || c.b === p);
+  function tapPort(p, x, y) {
+    if (sel && sel !== p) return link(sel, p);
+    if (sel === p) { sel = null; return update(); }
+    const c = cableAt(p);
+    if (c) return openPop(c, x, y);
+    sel = p;
+    say(`${M.PORTS[p][3]}: ahora toca el otro extremo.`);
+    update();
+  }
+
+  function setKnob(n, k, value) {
+    value = Math.max(0, Math.min(10, Math.round(value)));
+    if (S.ch[n][k] === value) return;
+    S.ch[n][k] = value;
+    Au.sfx('tick');
+    update();
+  }
+
+  // ---------- Ratón y dedos ----------
+  const pointers = new Map();
+  let pan = null, mover = null, turning = null, pinch = 0;
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('.pop, .zoom')) return;
+    closePop();
+    const kn = e.target.closest('.knob');
+    if (kn) {
+      turning = { id: e.pointerId, n: kn.dataset.ch, k: kn.dataset.k, y: e.clientY, from: S.ch[kn.dataset.ch][kn.dataset.k] };
+      kn.focus({ preventScroll: true });
+      stage.setPointerCapture(e.pointerId);
+      return e.preventDefault();
+    }
+    const po = e.target.closest('.port');
+    if (po) {
+      drag = { id: e.pointerId, p: po.dataset.p, x: e.clientX, y: e.clientY, moved: false };
+      stage.setPointerCapture(e.pointerId);
+      return e.preventDefault();
+    }
+    // Sobre un cable se abre su menú al soltar
+    const g = e.target.closest('g[data-cable]');
+    if (g) { pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cable: g.dataset.cable, moved: false, cx: cam.x, cy: cam.y }; return; }
+    if (e.target.closest('button, input')) return;
+    pointers.set(e.pointerId, e);
+    stage.setPointerCapture(e.pointerId);
+    const head = e.target.closest('.node > header');
+    if (head && pointers.size === 1) {
+      const n = head.parentElement;
+      mover = { id: e.pointerId, n, x: e.clientX, y: e.clientY, l: n.offsetLeft, t: n.offsetTop };
+    } else if (pointers.size === 1) {
+      pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+      stage.classList.add('panning');
+    } else { pan = mover = null; pinch = 0; }
+  });
+  stage.addEventListener('pointermove', e => {
+    if (turning?.id === e.pointerId) return setKnob(turning.n, turning.k, turning.from + (turning.y - e.clientY) / 9);
+    if (drag?.id === e.pointerId) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      if (!drag.moved) { drag.moved = true; if (!cableAt(drag.p)) { sel = drag.p; update(); } }
+      if (sel === drag.p) tempWire(drag.p, e.clientX, e.clientY);
+      return;
+    }
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()], r = stage.getBoundingClientRect();
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) zoom(d / pinch, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+      pinch = d;
+      return;
+    }
+    if (mover?.id === e.pointerId) {
+      mover.n.style.left = mover.l + (e.clientX - mover.x) / cam.z + 'px';
+      mover.n.style.top = mover.t + (e.clientY - mover.y) / cam.z + 'px';
+      return drawWires();
+    }
+    if (pan?.id === e.pointerId) {
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+      if (Math.hypot(dx, dy) > 5) pan.moved = true;
+      if (!pan.cable) { cam.x = pan.cx + dx; cam.y = pan.cy + dy; apply(); }
+    }
+  });
+  function release(e) {
+    pointers.delete(e.pointerId);
+    pinch = 0;
+    stage.classList.remove('panning');
+    if (turning?.id === e.pointerId) turning = null;
+    if (mover?.id === e.pointerId) mover = null;
+    if (drag?.id === e.pointerId) {
+      const { p, moved } = drag;
+      drag = null;
+      dropTemp();
+      if (e.type === 'pointercancel') { sel = null; return update(); }
+      if (!moved) return tapPort(p, e.clientX, e.clientY);
+      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.port');
+      if (target && target.dataset.p !== p) return link(p, target.dataset.p);
+      if (cableAt(p)) say(`${M.PORTS[p][3]} ya tiene un cable. Tócalo para quitarlo.`);
+      sel = null;
+      return update();
+    }
+    if (pan?.id === e.pointerId) {
+      const was = pan;
+      pan = null;
+      if (was.moved || e.type === 'pointercancel') return;
+      if (was.cable) {
+        const c = S.cables.find(c => c.a + '>' + c.b === was.cable);
+        if (c) openPop(c, e.clientX, e.clientY);
+      } else if (sel) { sel = null; update(); }
+    }
+  }
+  stage.addEventListener('animationend', e => { if (e.animationName === 'hit') stage.classList.remove('hit'); });
+  stage.addEventListener('pointerup', release);
+  stage.addEventListener('pointercancel', release);
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY * .0012), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  $$('[data-zoom]').forEach(b => b.addEventListener('click', () => b.dataset.zoom === 'fit' ? fit() : zoom(b.dataset.zoom === 'in' ? 1.2 : 1 / 1.2)));
+
+  // ---------- Botones de los nodos ----------
+  world.addEventListener('click', e => {
+    const po = e.target.closest('.port');
+    // Con teclado no hay pointerdown: el conector se elige con Intro
+    if (po && e.detail === 0) { const r = po.getBoundingClientRect(); return tapPort(po.dataset.p, r.left, r.bottom); }
+    const t = e.target.closest('.tog');
+    if (t) {
+      const n = t.dataset.ch, k = t.dataset.t;
+      const danger = k === 'p48' && M.phantomDanger(S, n);
+      S.ch[n][k] = !S.ch[n][k];
+      Au.sfx('tick');
+      say(k === 'p48' ? `Phantom del canal ${n.slice(2)} ${S.ch[n][k] ? 'activada' : 'quitada'}.` : `Canal ${n.slice(2)} ${S.ch[n][k] ? 'silenciado' : 'abierto'}.`);
+      hit(danger, MUTE_FIRST);
+      return update();
+    }
+    const pw = e.target.closest('[data-power]');
+    if (pw) {
+      const k = pw.dataset.power, danger = M.powerDanger(S, k);
+      S.power[k] = !S.power[k];
+      Au.sfx('power');
+      say(`${NODES[k][0]}: ${S.power[k] ? 'encendido' : 'apagado'}.`);
+      hit(danger, 'La mesa se enciende antes que los amplificadores y se apaga después.');
+      update();
+    }
+  });
+  world.addEventListener('input', e => {
+    if (e.target.matches('[data-main]')) S.main = Number(e.target.value);
+    else if (e.target.matches('input[data-ch]')) S.ch[e.target.dataset.ch][e.target.dataset.k] = Number(e.target.value);
+    else return;
+    update();
+  });
+  world.addEventListener('keydown', e => {
+    const kn = e.target.closest('.knob');
+    if (!kn) return;
+    const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 3, PageDown: -3 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    setKnob(kn.dataset.ch, kn.dataset.k, S.ch[kn.dataset.ch][kn.dataset.k] + d);
+  });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    closePop();
+    if (sel) { sel = null; update(); }
+  });
+
+  // ---------- Pintar el estado ----------
+  function update() {
+    v = M.evaluate(S);
+    stage.classList.toggle('wiring', !!sel);
+    $$('.port', world).forEach(b => {
+      const p = b.dataset.p, c = cableAt(p), other = c && (c.a === p ? c.b : c.a);
+      b.classList.toggle('on', !!c);
+      b.classList.toggle('sel', sel === p);
+      b.classList.toggle('can', !!sel && sel !== p && M.connect(S, sel, p).error === undefined);
+      b.setAttribute('aria-label', `${M.PORTS[p][3]}, ${M.CABLES[M.PORTS[p][0]]}${other ? ', conectado a ' + M.PORTS[other][3] : ', libre'}`);
+      b.title = M.PORTS[p][3];
+    });
+    $$('.knob', world).forEach(k => {
+      const value = S.ch[k.dataset.ch][k.dataset.k];
+      k.style.setProperty('--v', value / 10);
+      k.setAttribute('aria-valuenow', value);
+      $('b', k).textContent = value;
+    });
+    $$('input[data-ch]', world).forEach(i => { i.value = S.ch[i.dataset.ch][i.dataset.k]; });
+    const main = $('[data-main]', world);
+    if (main) main.value = S.main;
+    $$('.tog', world).forEach(t => t.setAttribute('aria-pressed', S.ch[t.dataset.ch][t.dataset.t]));
+    $$('[data-power]', world).forEach(b => {
+      const on = S.power[b.dataset.power];
+      b.setAttribute('aria-pressed', on);
+      b.textContent = on ? 'ON' : 'OFF';
+      b.setAttribute('aria-label', `${NODES[b.dataset.power][0]}, ${on ? 'encendido' : 'apagado'}`);
+    });
+    $$('[data-chips]', world).forEach(box => {
+      const spk = box.dataset.chips, list = v[spk];
+      // Lo que falta en este altavoz: en el móvil tumbado sustituye a la lista de objetivos
+      const todo = L.goals.filter(([s, id]) => s === spk && !list.some(x => x.id === id));
+      box.innerHTML = (list.length
+        ? list.map(x => `<span class="chip${x.clip ? ' bad' : ''}">${M.SRC[x.id]}${x.clip ? ' distorsiona' : ''}</span>`).join('')
+        : '<span class="quiet">en silencio</span>') + todo.map(([, id]) => `<span class="chip todo">${M.SRC[id]}</span>`).join('');
+    });
+    $('#goals').innerHTML = L.goals.map(g => `<li class="${M.met(v, g) ? 'on' : ''}">${M.goalName(g)}</li>`).join('');
+    const lives = Math.max(0, LIVES - pops);
+    $$('#health i').forEach((i, k) => i.classList.toggle('off', k >= lives));
+    $('#health').setAttribute('aria-label', `Salud de los altavoces: ${lives} de ${LIVES}`);
+    $('#damage').style.opacity = 1 - lives / LIVES;
+    drawWires();
+    Au.set(v);
+    paint(performance.now() / 1000);
+    if (!over && !won && lives === 0) lose('Altavoces dañados', 'Cinco chasquidos han acabado con ellos. Silencia o apaga los amplificadores antes de tocar la señal.');
+    else if (!over && !won && L.goals.every(g => M.met(v, g))) win();
+  }
+
+  // ---------- Visores: la forma de onda de cada nodo y las ondas de los altavoces ----------
+  const WAVE = {
+    mic: t => (Math.sin(t * 29) * .6 + Math.sin(t * 61) * .25) * (.55 + .45 * Math.sin(t * 4.3)),
+    con: t => Math.sin(t * 190) * Math.exp(-((t * 2.2) % 1) * 7) + Math.sin(t * 310) * .12,
+    bass: t => Math.sin(t * 13) * (.45 + .45 * Math.exp(-((t * 1.8) % 1) * 3))
+  };
+  const sample = (list, t) => {
+    let y = 0;
+    for (const x of list) y += WAVE[x.id](t) * (x.clip ? 2.4 : 1);
+    y /= Math.sqrt(list.length || 1);
+    return list.some(x => x.clip) ? Math.max(-.55, Math.min(.55, y)) : Math.max(-1, Math.min(1, y));
+  };
+  function trace(g, list, t, x, w, h) {
+    g.beginPath();
+    for (let i = 0; i <= w; i += 3) {
+      const y = h / 2 - sample(list, t + i / w * 1.4) * h * .4;
+      i ? g.lineTo(x + i, y) : g.moveTo(x, y);
+    }
+    g.lineWidth = 3;
+    g.strokeStyle = list.some(x => x.clip) ? '#ff6b6b' : list.length ? '#a6e35f' : '#555b6b';
+    g.stroke();
+  }
+  function paint(t) {
+    if (!v) return;
+    if (still) t = 0;
+    $$('canvas[data-view]', world).forEach(c => {
+      const g = c.getContext('2d'), id = c.dataset.view, W = c.width, H = c.height;
+      g.clearRect(0, 0, W, H);
+      if (id.includes('.')) return trace(g, v.port[id] || [], t, 0, W, H);
+      const list = v[id], on = list.length > 0;
+      const push = on ? Math.abs(sample(list, t)) * 7 : 0;
+      g.fillStyle = '#343946';
+      g.beginPath(); g.arc(70, H / 2, 58, 0, 7); g.fill();
+      g.fillStyle = on ? '#c9cede' : '#6b7183';
+      g.beginPath(); g.arc(70, H / 2, 34 + push, 0, 7); g.fill();
+      g.fillStyle = '#20232c';
+      g.beginPath(); g.arc(70, H / 2, 13 + push / 2, 0, 7); g.fill();
+      if (!on) return;
+      g.strokeStyle = list.some(x => x.clip) ? '#ff6b6b' : '#a6e35f';
+      g.lineWidth = 6;
+      for (let i = 0; i < 4; i++) {
+        const k = (t * 1.6 + i / 4) % 1;
+        g.globalAlpha = 1 - k;
+        g.beginPath(); g.arc(70, H / 2, 72 + k * 200, -.6, .6); g.stroke();
+      }
+      g.globalAlpha = 1;
+    });
+    $$('[data-meter]', world).forEach(m => {
+      const n = m.dataset.meter;
+      const list = n === 'main' ? v.main : v.meter[n] ? [{ id: v.src[n], clip: v.meter[n] === 'hot' }] : [];
+      const size = n === 'main' ? S.main / 10 : S.ch[n].gain / 10;
+      let lv = list.length ? 28 + size * 55 + Math.abs(sample(list, t)) * 22 - 12 : 0;
+      if (list.some(x => x.clip)) lv = 92 + Math.random() * 8;
+      m.style.setProperty('--lv', Math.min(100, lv).toFixed(0));
+    });
+  }
+  let frame = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (still || document.hidden || now - frame < 33) return;
+    frame = now;
+    if (screen.hidden) paint(now / 1000);
+  }
+
+  // ---------- Partida ----------
+  function clock() {
+    const left = L?.time ? Math.max(0, L.time - seconds) : seconds;
+    $('#clock').textContent = L ? mmss(left) : '';
+    $('#clock').classList.toggle('late', !!L?.time && left <= 20);
+  }
+  setInterval(() => {
+    if (!L || won || over || !screen.hidden || document.hidden || !stage.clientWidth) return;
+    seconds++;
+    clock();
+    if (L.time && seconds >= L.time) lose('Se acabó el tiempo', 'El concierto ha empezado con el sistema a medias. Sigue la señal de la fuente al altavoz.');
+  }, 1000);
+
+  function show(html, cls = '') {
+    screen.className = 'screen ' + cls;
+    screen.innerHTML = `<div class="sheet">${html}</div>`;
+    screen.hidden = false;
+    screen.scrollTop = 0;
+    $('button', screen)?.focus({ preventScroll: true });
+  }
+  function win() {
+    won = true;
+    closePop();
+    const n = pops === 0 && hints === 0 ? 3 : pops + hints <= 2 ? 2 : 1;
+    store.set(li, n);
+    const plural = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
+    const how = `En ${mmss(seconds)}, con ${plural(pops, 'chasquido')} y ${plural(hints, 'pista')}.`;
+    // Un momento para oírlo antes de tapar el sistema
+    setTimeout(() => {
+      if (!won) return;
+      Au.sfx('win');
+      show(`<h2>¡Suena!</h2>${stars(n, true)}<p>${how}</p>
+        ${S.faults.length ? `<h3>Lo que pasaba</h3><ul class="found">${S.faults.map(f => `<li>${f.text}.</li>`).join('')}</ul>` : ''}
+        <div class="row-btns">${li < M.LEVELS.length - 1 ? `<button type="button" class="btn main" data-go="${li + 1}">Siguiente nivel</button>` : ''}
+          <button type="button" class="btn" data-act="listen">Seguir escuchando</button>
+          <button type="button" class="btn" data-go="${li}">Repetir</button>
+          <button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
+    }, 1100);
+  }
+  function lose(title, text) {
+    over = true;
+    closePop();
+    Au.sfx('lose');
+    Au.set({ pal: [], par: [], mon: [] });
+    show(`<h2>${title}</h2><p>${text}</p>
+      <div class="row-btns"><button type="button" class="btn main" data-go="${li}">Repetir nivel</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`, 'lost');
+  }
+  function menu() {
+    closePop();
+    const best = store.get();
+    const card = (l, i) => `<button type="button" class="level" data-go="${i}"><b>${i + 1}</b><div><span>${l.name}</span><small>${Au.SONGS[i].style}</small>${stars(best[i] || 0)}</div></button>`;
+    // La frase en inglés es la que pide Telefunken para poder usar sus grabaciones
+    const credits = `<div class="credits"><h3>La música</h3><ul>${Au.SONGS.map(s => `<li>${s.title}</li>`).join('')}</ul>
+      <p lang="en">All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.</p>
+      <p>Grabaciones de <a href="https://www.telefunken-elektroakustik.com/pages/livefromthelab" target="_blank" rel="noopener">Live From The Lab</a>, con los derechos de sus autores e intérpretes.</p></div>`;
+    const group = faults => M.LEVELS.map((l, i) => !!l.faults === faults ? card(l, i) : '').join('');
+    Au.set({ pal: [], par: [], mon: [] });
+    show(`<h2>Banco de montaje</h2>
+      <p class="turn-hint">Con el móvil en horizontal se ve todo el sistema a la vez.</p>${canFull ? '<button type="button" class="btn main turn" data-act="full">Jugar en horizontal</button>' : ''}
+      <p>Arrastra cables de las salidas a las entradas, enciende, ajusta la mesa y haz que suene. Cada chasquido castiga a los altavoces.</p>
+      <h3>Montar</h3><div class="levels">${group(false)}</div>
+      <h3>Encontrar averías</h3><div class="levels">${group(true)}</div>
+      <div class="row-btns">${seconds && !won && !over ? '<button type="button" class="btn" data-act="listen">Volver a la partida</button>' : ''}<button type="button" class="btn" data-act="sound">${Au.on ? 'Sonido activado' : 'Sonido desactivado'}</button></div>${credits}`);
+  }
+  const soundLabel = () => {
+    $('#sound').textContent = Au.on ? 'Sonido: sí' : 'Sonido: no';
+    $('#sound').setAttribute('aria-pressed', Au.on);
+  };
+  screen.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    Au.unlock();
+    if (b.dataset.go !== undefined) return load(Number(b.dataset.go));
+    if (b.dataset.act === 'menu') return menu();
+    if (b.dataset.act === 'full') return toggleFull();
+    if (b.dataset.act === 'sound') { Au.toggle(); soundLabel(); b.textContent = Au.on ? 'Sonido activado' : 'Sonido desactivado'; return; }
+    screen.hidden = true;
+    if (v) Au.set(v);
+  });
+  $('#menu-btn').addEventListener('click', menu);
+
+  // ---------- Pantalla completa y salida ----------
+  function toggleFull() {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => window.screen.orientation?.lock?.('landscape'))
+      .catch(() => { /* hay móviles que no dejan girar la pantalla: se juega igual */ });
+  }
+  $('#full').hidden = !canFull;
+  $('#full').addEventListener('click', toggleFull);
+  document.addEventListener('fullscreenchange', () => { $('#full').textContent = document.fullscreenElement ? 'Reducir' : 'Ampliar'; });
+  // Dentro del escritorio del módulo se cierra la ventana; abierto solo, se vuelve al módulo
+  const holder = window.frameElement;
+  document.documentElement.classList.toggle('solo', !holder);
+  $('#exit').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    if (holder) holder.closest('.win')?.querySelector('[data-win="close"]')?.click();
+    else location.href = '../index.html';
+  });
+  $('#reset').addEventListener('click', () => { Au.unlock(); load(li); });
+  $('#sound').addEventListener('click', () => { Au.unlock(); Au.toggle(); soundLabel(); });
+  $('#hint').addEventListener('click', () => {
+    if (won || over) return;
+    hints++;
+    say(M.hint(S, L));
+  });
+  stage.addEventListener('pointerdown', () => Au.unlock(), true);
+
+  // Solo se reencuadra si cambia de verdad el hueco: un mensaje de dos líneas no debe mover la vista
+  let size = [0, 0, mode()];
+  new ResizeObserver(() => {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    if (!L || !W || (W === size[0] && Math.abs(H - size[1]) < 70)) return;
+    // Al girar el móvil los nodos cambian de sitio
+    if (mode() !== size[2] || short()) arrange();
+    size = [W, H, mode()];
+    fit();
+  }).observe(stage);
+  soundLabel();
+  // Debajo del menú ya está montado el primer nivel
+  load(0);
+  menu();
+  requestAnimationFrame(loop);
+  // El escritorio para el sonido al cerrar la ventana y lo recupera al volver a abrirla
+  window.pausaBanco = Au.pause;
+  window.reanudaBanco = Au.resume;
+})();
