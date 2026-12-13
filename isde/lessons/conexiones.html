@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cableado y conexiones | ISDE</title>
+<meta name="description" content="Niveles de señal, cables balanceados y no balanceados, conectores, cajas de inyección, alimentación phantom y manguera.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Crect%20x%3D'-1'%20y%3D'-1'%20width%3D'26'%20height%3D'26'%20rx%3D'5'%20fill%3D'%23191919'%2F%3E%3Cg%20fill%3D'none'%20stroke%3D'%233ec5ff'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%202.5h11v3H3zM3%205.5l2.75-3%202.75%203%202.75-3%202.75%203'%2F%3E%3Cpath%20d%3D'M8.5%205.5v1.5'%2F%3E%3Cg%20transform%3D'translate(4.5%207.2)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-7%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-12%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-17%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3Cpath%20d%3D'M16%2011q1.4%202%200%204M19%209.5q2.6%203.5%200%207'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<!-- Contenido de la lección. Se lee dentro de la app Apuntes del escritorio del módulo (../index.html), que le da el estilo.
+     Si se abre este archivo directamente, lleva al escritorio con la lección abierta en el mismo apartado. -->
+<script>location.replace('../index.html#apuntes/conexiones' + (location.hash ? '/' + location.hash.slice(1) : ''));</script>
+</head>
+<body>
+<main>
+  <section class="hero small">
+    <h1>Cableado y conexiones</h1>
+    <p class="lead">Qué señal va por cada cable, qué conector le corresponde y cómo llega todo del escenario a la mesa sin ruidos.</p>
+  </section>
+
+  <div class="adeck"></div>
+
+  <section class="sec doc" id="niveles">
+    <h2 class="section-title">01 · Niveles de señal</h2>
+    <p class="def">No todas las señales de audio tienen la misma fuerza. Cada entrada espera un nivel concreto, y conectar el que no toca da ruido, distorsión o una avería.</p>
+    <div class="table"><table>
+      <thead><tr><th>Nivel</th><th>Valor orientativo</th><th>De dónde sale</th></tr></thead>
+      <tbody>
+        <tr><td>Micrófono</td><td>Muy débil, unos pocos milivoltios</td><td>Micrófonos y cajas de inyección. Necesita previo.</td></tr>
+        <tr><td>Instrumento</td><td>Débil y de alta impedancia</td><td>Guitarra o bajo con pastillas pasivas.</td></tr>
+        <tr><td>Línea doméstica</td><td>−10 dBV (unos 0,3 V)</td><td>Reproductores, muchos equipos de consumo y de DJ.</td></tr>
+        <tr><td>Línea profesional</td><td>+4 dBu (unos 1,23 V)</td><td>Salidas de mesa, procesadores y entradas de etapa.</td></tr>
+        <tr><td>Altavoz</td><td>Decenas de voltios y varios amperios</td><td>Salida de la etapa de potencia hacia altavoces pasivos.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><strong>Cuidado:</strong> la salida de una etapa de potencia solo se conecta a altavoces. Si entra en una mesa, en un previo o en un altavoz activo, puede destruirlo.</p>
+  </section>
+
+  <section class="sec doc" id="balanceado">
+    <h2 class="section-title">02 · Balanceado y no balanceado</h2>
+    <p class="def">Un cable balanceado usa dos conductores de señal y una malla. El receptor resta uno del otro: el ruido que se ha colado por igual en los dos desaparece.</p>
+    <div data-fig="balanceado"></div>
+    <div class="table"><table>
+      <thead><tr><th>Tipo</th><th>Conductores</th><th>Uso</th></tr></thead>
+      <tbody>
+        <tr><td>Balanceado (XLR, jack TRS)</td><td>Positivo, negativo y malla</td><td>Micrófonos y tiradas largas.</td></tr>
+        <tr><td>No balanceado (jack TS, RCA)</td><td>Señal y malla</td><td>Instrumentos y tiradas cortas, de pocos metros.</td></tr>
+      </tbody>
+    </table></div>
+    <p>En un XLR, el pin 1 es la malla, el pin 2 el positivo y el pin 3 el negativo. En un jack TRS balanceado, la punta es el positivo, el anillo el negativo y el cuerpo la malla.</p>
+    <p class="note"><strong>Fíjate:</strong> un jack con dos anillos no siempre es balanceado. En unos auriculares, el mismo TRS lleva canal izquierdo, canal derecho y masa: es estéreo.</p>
+  </section>
+
+  <section class="sec doc" id="conectores">
+    <h2 class="section-title">03 · Conectores</h2>
+    <div class="table"><table>
+      <thead><tr><th>Conector</th><th>Qué lleva</th><th>Dónde se ve</th></tr></thead>
+      <tbody>
+        <tr><td>XLR de 3 pines</td><td>Micro o línea balanceada</td><td>Micrófonos, mesas, etapas y altavoces activos.</td></tr>
+        <tr><td>Jack 6,35 mm TS</td><td>Instrumento o línea no balanceada</td><td>Guitarras, bajos, teclados.</td></tr>
+        <tr><td>Jack 6,35 mm TRS</td><td>Línea balanceada o estéreo</td><td>Entradas de línea, inserciones, auriculares.</td></tr>
+        <tr><td>RCA</td><td>Línea no balanceada</td><td>Equipos de DJ y domésticos.</td></tr>
+        <tr><td>Speakon</td><td>Señal de altavoz, con bloqueo</td><td>De la etapa a las cajas pasivas.</td></tr>
+        <tr><td>powerCON</td><td>Corriente, con bloqueo</td><td>Altavoces activos y equipos de directo.</td></tr>
+        <tr><td>IEC (tipo ordenador)</td><td>Corriente</td><td>Mesas, etapas, periféricos.</td></tr>
+        <tr><td>RJ45 reforzado (EtherCON)</td><td>Audio digital por red</td><td>Mesa digital y cajetín de escenario.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><strong>Cuidado:</strong> un cable de instrumento no es un cable de altavoz aunque el conector sea igual. El de altavoz tiene conductores gruesos y sin malla; el de instrumento se calienta y pierde potencia.</p>
+  </section>
+
+  <section class="sec doc" id="di">
+    <h2 class="section-title">04 · Caja de inyección y alimentación phantom</h2>
+    <p class="def">La caja de inyección directa (DI) convierte una señal no balanceada y de alta impedancia en una balanceada de nivel de micrófono, para poder llevarla lejos hasta la mesa.</p>
+    <div class="table"><table>
+      <thead><tr><th>Elemento</th><th>Para qué sirve</th></tr></thead>
+      <tbody>
+        <tr><td>DI pasiva</td><td>Usa un transformador y no necesita alimentación. Va bien con señales fuertes, como un teclado.</td></tr>
+        <tr><td>DI activa</td><td>Lleva electrónica y se alimenta con pila o phantom. Va bien con fuentes débiles, como un bajo pasivo.</td></tr>
+        <tr><td>Ground lift</td><td>Interruptor que desconecta la masa de la señal para cortar un zumbido por bucle de masa.</td></tr>
+        <tr><td>Phantom (+48 V)</td><td>Tensión que la mesa envía por el XLR a micrófonos de condensador y DI activas.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><strong>Aviso:</strong> activa o quita la phantom con el canal silenciado, para evitar golpes en los altavoces. Los micrófonos de cinta antiguos y algunos equipos pueden dañarse con ella.</p>
+  </section>
+
+  <section class="sec doc" id="manguera">
+    <h2 class="section-title">05 · Del escenario a la mesa</h2>
+    <p>Para no tirar un cable largo por cada micrófono se agrupan todos en una <strong>manguera</strong> analógica o en un <strong>cajetín de escenario</strong> (stagebox) digital.</p>
+    <div class="table"><table>
+      <thead><tr><th>Sistema</th><th>Cómo funciona</th></tr></thead>
+      <tbody>
+        <tr><td>Manguera analógica</td><td>Muchos pares balanceados en una sola funda, con una caja de conexiones en el escenario.</td></tr>
+        <tr><td>Stagebox digital</td><td>Convierte la señal en el escenario y la envía por un cable de red. En las X32 se usa AES50: 48 canales en cada sentido con un cable Cat5e apantallado de hasta 100 m.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><strong>Recuerda:</strong> apunta qué va en cada entrada del cajetín. Sin esa lista de conexiones, buscar un canal en silencio se convierte en un juego de adivinanzas.</p>
+  </section>
+
+  <section class="sec doc" id="tendido">
+    <h2 class="section-title">06 · Tendido y cuidado del cable</h2>
+    <ul>
+      <li>Separa los cables de audio de los de corriente y, si tienen que cruzarse, hazlo en ángulo recto.</li>
+      <li>Enrolla siguiendo la torsión natural del cable, alternando vueltas, sin nudos ni tirones.</li>
+      <li>Etiqueta los dos extremos con el número de canal.</li>
+      <li>Deja una reserva de cable enrollada junto a cada músico, para poder mover el micrófono.</li>
+      <li>En zonas de paso, usa pasacables o cinta.</li>
+      <li>Antes de guardar, comprueba el cable con un tester y aparta los dañados.</li>
+    </ul>
+  </section>
+
+  <section class="sec doc" id="test">
+    <h2 class="section-title">07 · Test de repaso</h2>
+    <ol class="repaso" data-key="conexiones">
+      <li><p>¿Qué ventaja tiene un cable balanceado?</p>
+        <ul><li data-ok>Cancela el ruido que se cuela en el recorrido</li><li>Da más potencia a los altavoces</li><li>Permite conectar sin previo</li><li>Envía audio digital</li></ul>
+        <p class="why">El ruido entra por igual en los dos conductores y desaparece cuando el receptor los resta.</p></li>
+      <li><p>¿Qué conexión sirve para llevar la señal de una etapa de potencia a una caja pasiva?</p>
+        <ul><li data-ok>Cable de altavoz con Speakon</li><li>Cable de instrumento con jack TS</li><li>Cable RCA</li><li>Cable de red Cat5e</li></ul>
+        <p class="why">La señal de altavoz lleva mucha corriente: necesita conductores gruesos y un conector que bloquee.</p></li>
+      <li><p>¿Qué equipo necesita alimentación phantom?</p>
+        <ul><li data-ok>Un micrófono de condensador</li><li>Un micrófono dinámico</li><li>Un altavoz pasivo</li><li>Un cable XLR</li></ul>
+        <p class="why">El condensador necesita tensión para funcionar. El dinámico genera señal por sí mismo.</p></li>
+      <li><p>Un bajo pasivo tiene que llegar a una mesa situada a 30 m. ¿Qué usas?</p>
+        <ul><li data-ok>Una caja de inyección junto al bajo y cable XLR hasta la mesa</li><li>Un cable jack TS de 30 m</li><li>Un cable de altavoz hasta la mesa</li><li>Un adaptador de jack a RCA</li></ul>
+        <p class="why">La DI balancea la señal y permite recorrer la distancia sin ruido ni pérdida de agudos.</p></li>
+      <li><p>¿Cuál es el pin positivo en un XLR?</p>
+        <ul><li data-ok>El 2</li><li>El 1</li><li>El 3</li></ul>
+        <p class="why">Pin 1 malla, pin 2 positivo, pin 3 negativo.</p></li>
+      <li><p>Si un cable de audio tiene que cruzar uno de corriente, ¿cómo conviene hacerlo?</p>
+        <ul><li data-ok>En ángulo recto</li><li>En paralelo y pegados</li><li>Enrollando uno sobre otro</li></ul>
+        <p class="why">Cuanto menos recorrido compartan, menos zumbido se induce en el audio.</p></li>
+    </ol>
+  </section>
+</main>
+<noscript><p><a href="../index.html">Abrir el escritorio de ISDE</a></p></noscript>
+</body>
+</html>

@@ -21,6 +21,8 @@ En PRTV, las herramientas interactivas de la UT2 están en `realizacion-tv/asset
 
 El material es atemporal y vale para cualquier centro: sin horas, calendario, normativa autonómica ni criterios de calificación. Todo eso vive aparte, en `normativa/`.
 
+Los tests de repaso van en la propia lección, como una lista `<ol class="repaso" data-key="tema">` (formato explicado en `assets/escritorio/repaso.js`); el módulo carga ese archivo y llama a `Repaso.mount` desde `onLesson`. El banco de montaje de ISDE (`isde/lessons/banco.html`) es una página aparte que el escritorio abre como programa.
+
 ## Normativa
 
 `normativa/` es la consulta de leyes para el alumnado: por módulo y por comunidad, con enlaces al BOE y al boletín autonómico, las dudas habituales y, marcado aparte como ejemplo (no es normativa), los criterios de una programación. Los datos están en `normativa/datos.js`; para añadir una comunidad basta otra entrada en `comunidades`. La misma consulta se abre como programa dentro de los módulos que son escritorio. Las normas cambian: al revisar los enlaces hay que actualizar la fecha `revisado`.

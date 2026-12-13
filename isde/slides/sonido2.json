@@ -1,0 +1,20 @@
+{
+  "title": "ISDE · Previo, EQ y dinámica",
+  "slides": [
+    { "type": "cover", "k": "ISDE · Tema 02", "title": "Previo, EQ, compresor y puerta", "fig": "portada-procesado", "text": "Lo que hay que controlar en cada canal de una mesa de mezclas" },
+    { "k": "01 · Preamp", "title": "El primer control de cada canal",
+      "items": ["El previo lleva una señal muy débil a **nivel de línea**.", "En la X32 es el control **Gain**: se ajusta lo primero.", "Ganancia **baja**: ruido.", "Ganancia **alta**: saturación."] },
+    { "k": "02 · Ecualización", "title": "El espectro por bandas", "head": ["Banda", "Rango aproximado"],
+      "rows": [["Subgraves", "20 – 60 Hz"], ["Graves", "60 – 250 Hz"], ["Medios", "250 – 1.500 Hz"], ["Medios altos", "1.500 – 6.600 Hz"], ["Agudos", "6.600 – 20.000 Hz"]] },
+    { "k": "02 · Filtros", "title": "Seis formas de filtro", "fig": "filtros", "side": 1000,
+      "items": ["**Frecuencia**: dónde actúa.", "**Ganancia**: cuánto sube o baja.", "**Q**: lo ancho que es.", "El **notch** sirve contra acoples."] },
+    { "k": "03 · Compresor", "title": "Controlar la dinámica", "fig": "compresor", "side": 800,
+      "items": ["**Threshold**: desde dónde actúa.", "**Ratio**: cuánto reduce.", "**Attack**: lo que tarda en actuar.", "**Release**: lo que tarda en soltar.", "**Make-up**: recupera el nivel."] },
+    { "k": "04 · Puerta de ruido", "title": "Silenciar las pausas", "cols": 2, "fig": "puerta",
+      "items": ["**Threshold**: cuándo se abre.", "**Attack**: lo rápido que abre.", "**Hold**: cuánto aguanta abierta.", "**Release**: lo rápido que cierra."] },
+    { "k": "05 · En la mesa", "title": "Un orden de trabajo", "ordered": true,
+      "items": ["**Gain** y, si hace falta, **low cut**.", "**Gate**, para limpiar las pausas.", "**EQ**, para dar forma al timbre.", "**Compresor**, para controlar los picos."] },
+    { "type": "big", "k": "06 · Para recordar", "title": "Lo que tienes que saber",
+      "items": ["Ajustar la **ganancia** antes que nada.", "Reconocer cada **tipo de filtro**.", "Explicar **umbral y ratio**.", "No arreglar con EQ lo que se arregla moviendo el micrófono."] }
+  ]
+}

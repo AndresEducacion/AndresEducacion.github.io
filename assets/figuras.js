@@ -186,6 +186,172 @@
       T(832, 178, 'La señal va siempre en este sentido: si no suena, se revisa eslabón a eslabón.', { color: p.soft })
     ] }),
 
+    // ---- ISDE: apuntes y presentaciones por tema ----
+    'balanceado': p => {
+      // Una señal y su copia invertida; el ruido entra igual en las dos y al restarlas desaparece
+      const wave = (x0, y0, amp, color, noise) => {
+        const pts = Array.from({ length: 61 }, (_, i) => {
+          const t = i / 60;
+          const bump = noise && t > .55 && t < .7 ? (i % 2 ? -34 : 6) : 0;
+          return [x0 + t * 200, y0 - amp * Math.sin(t * Math.PI * 4) + bump];
+        });
+        return P(pts, { stroke: color, sw: 4 });
+      };
+      return { w: 800, h: 430, el: [
+        T(100, 24, 'Sale', { bold: true, color: p.fg, size: 28 }), T(400, 24, 'En el cable', { bold: true, color: p.fg, size: 28 }), T(700, 24, 'Se restan', { bold: true, color: p.fg, size: 28 }),
+        wave(0, 130, 40, p.v), wave(0, 270, -40, p.am),
+        wave(300, 130, 40, p.v, true), wave(300, 270, -40, p.am, true),
+        wave(600, 200, 80, p.acc),
+        arrow(222, 200, 278, 200, p.soft), arrow(522, 200, 578, 200, p.soft),
+        T(100, 70, 'positivo', { color: p.soft, size: 23 }), T(100, 335, 'negativo (invertido)', { color: p.soft, size: 23 }),
+        T(400, 335, 'mismo ruido en los dos', { color: p.soft, size: 23 }), T(700, 335, 'señal limpia', { color: p.soft, size: 23 }),
+        T(400, 400, 'El receptor resta: la señal se suma y el ruido se anula', { color: p.fg, size: 26, bold: true })
+      ] };
+    },
+    'paralelo-ohm': p => ({ w: 800, h: 390, el: [
+      box(p, 0, 110, 230, 160, 'Etapa', 'un canal'),
+      L(230, 190, 370, 190, p.acc, { sw: 6 }), L(370, 90, 370, 290, p.acc, { sw: 6 }),
+      L(370, 90, 510, 90, p.acc, { sw: 6 }), L(370, 290, 510, 290, p.acc, { sw: 6 }), C(370, 190, 12, p.acc),
+      box(p, 510, 30, 290, 120, 'Caja de 8 Ω'), box(p, 510, 230, 290, 120, 'Caja de 8 Ω'),
+      T(115, 320, 've 4 Ω', { bold: true, size: 36, color: p.acc }),
+      T(400, 370, 'En paralelo: 8 Ω ÷ 2 cajas = 4 Ω', { color: p.soft, size: 26 })
+    ] }),
+    'distancia': p => {
+      const arc = (r, color) => {
+        const a = Math.min(.5, Math.asin(Math.min(1, 125 / r)));
+        return P(Array.from({ length: 21 }, (_, i) => { const t = -a + i * a / 10; return [40 + r * Math.cos(t), 190 + r * Math.sin(t)]; }), { stroke: color, sw: 6 });
+      };
+      return { w: 800, h: 410, el: [
+        R(0, 135, 64, 110, p.v, { rx: 10 }), C(32, 165, 14, '#FFFFFF'), C(32, 213, 22, '#FFFFFF'),
+        [[130, '1 m', '100 dB'], [270, '2 m', '94 dB'], [440, '4 m', '88 dB'], [710, '8 m', '82 dB']].map(([r, m, db], i) => [
+          arc(r, [p.acc, p.v, p.am, p.soft][i]),
+          T(40 + r, 36, db, { bold: true, size: 30, color: p.fg }), T(40 + r, 345, m, { color: p.soft, size: 26 })]),
+        T(400, 392, 'Al doblar la distancia: −6 dB (caja convencional, al aire libre)', { color: p.soft, size: 24 })
+      ] };
+    },
+    'plano-escenario': p => {
+      const wedge = x => [P([[x, 372], [x + 26, 334], [x + 94, 334], [x + 120, 372]], { fill: p.sl, stroke: p.edge, sw: 2, close: true }), T(x + 60, 354, 'monitor', { size: 20, color: p.fg })];
+      return { w: 800, h: 540, el: [
+        R(40, 0, 720, 396, p.card, { stroke: p.edge, sw: 3, rx: 16 }),
+        C(400, 82, 62, p.sl), T(400, 82, 'Batería', { bold: true, size: 25, color: p.fg }),
+        clip(70, 28, 180, 56, p.am, 'Cajetín', { color: INK, size: 24 }),
+        clip(550, 40, 180, 60, p.v, 'Teclado', { size: 25 }), clip(90, 170, 180, 60, p.v, 'Bajo', { size: 25 }), clip(530, 170, 180, 60, p.v, 'Guitarra', { size: 25 }),
+        C(400, 270, 40, p.am), T(400, 270, 'Voz', { bold: true, color: INK, size: 25 }),
+        wedge(120), wedge(340), wedge(560),
+        clip(0, 420, 150, 70, '#3A3F58', 'PA izq.', { size: 25 }), clip(650, 420, 150, 70, '#3A3F58', 'PA dcha.', { size: 25 }),
+        T(400, 455, 'PÚBLICO', { bold: true, size: 30, color: p.soft }),
+        T(400, 522, 'La mesa, enfrente del escenario y entre el público', { color: p.soft, size: 23 })
+      ] };
+    },
+    'mitades': p => ({ w: 800, h: 350, el: [
+      ['Fuente', 'Cable', 'Mesa', 'Etapa', 'Altavoz'].map((t, i) => [
+        box(p, i * 167.5, 20, 130, 100, t, null, { size: 27, ...(i === 2 ? { fill: p.v, stroke: p.v, color: '#FFFFFF' } : {}) }),
+        i ? arrow(i * 167.5 - 33, 70, i * 167.5 - 4, 70, p.acc) : []]),
+      arrow(400, 172, 400, 126, p.acc),
+      T(400, 196, '¿Se mueve el medidor?', { bold: true, size: 30, color: p.fg }),
+      arrow(300, 224, 220, 256, p.soft), arrow(500, 224, 580, 256, p.soft),
+      box(p, 10, 260, 370, 86, 'No', 'busca hacia la fuente'), box(p, 420, 260, 370, 86, 'Sí', 'busca hacia el altavoz')
+    ] }),
+    'fase': p => {
+      const wave = (x0, y0, amp, color) => P(Array.from({ length: 41 }, (_, i) => [x0 + i * 5.5, y0 - amp * Math.sin(i / 40 * Math.PI * 4)]), { stroke: color, sw: 5 });
+      const row = (y, title, sign, sum, note) => [
+        T(0, y, title, { anchor: 'start', bold: true, size: 28, color: p.fg }),
+        wave(0, y + 82, 30, p.v), T(255, y + 82, '+', { size: 44, color: p.soft }),
+        wave(290, y + 82, 30 * sign, p.am), T(545, y + 82, '=', { size: 44, color: p.soft }),
+        wave(580, y + 82, sum, p.acc), T(690, y + 165, note, { color: p.soft, size: 25 })
+      ];
+      return { w: 800, h: 400, el: [row(16, 'En fase', 1, 60, 'se refuerzan'), row(216, 'En contrafase', -1, 0, 'se cancelan')] };
+    },
+    'rt60': p => ({ w: 800, h: 390, el: [
+      L(90, 20, 90, 320, p.soft, { sw: 3 }), L(90, 320, 790, 320, p.soft, { sw: 3 }),
+      L(90, 60, 790, 60, p.edge, { sw: 2, dash: true }), L(90, 280, 790, 280, p.edge, { sw: 2, dash: true }),
+      T(78, 60, '0 dB', { anchor: 'end', size: 24, color: p.soft }), T(78, 280, '−60 dB', { anchor: 'end', size: 24, color: p.soft }),
+      P([[90, 60], [240, 60], ...Array.from({ length: 21 }, (_, i) => [240 + i * 20, 60 + i * 11 + (i % 2 && i < 20 ? 9 : 0)]), [720, 296]], { stroke: p.acc, sw: 5 }),
+      L(240, 60, 240, 320, p.am, { sw: 3, dash: true }), L(640, 280, 640, 320, p.am, { sw: 3, dash: true }),
+      T(254, 32, 'la fuente se apaga', { anchor: 'start', size: 25, color: p.fg }),
+      arrow(440, 348, 244, 348, p.am), arrow(440, 348, 636, 348, p.am),
+      T(440, 376, 'RT60', { bold: true, size: 30, color: p.fg }),
+      T(770, 344, 'tiempo', { anchor: 'end', size: 23, color: p.soft })
+    ] }),
+    'filtros': p => {
+      const sig = x => 1 / (1 + Math.exp(-x));
+      const curves = [
+        ['Paso alto (HPF)', t => t < .4 ? -55 * Math.pow(1 - t / .4, 1.4) : 0],
+        ['Paso bajo (LPF)', t => t > .6 ? -55 * Math.pow((t - .6) / .4, 1.4) : 0],
+        ['Campana (bell)', t => 45 * Math.exp(-Math.pow((t - .5) / .13, 2))],
+        ['Notch', t => -55 * Math.exp(-Math.pow((t - .5) / .03, 2))],
+        ['Low shelf', t => 40 * sig((.35 - t) * 25)],
+        ['High shelf', t => 40 * sig((t - .65) * 25)]
+      ];
+      return { w: 800, h: 510, el: curves.map(([name, f], i) => {
+        const x = (i % 2) * 410, y = Math.floor(i / 2) * 175;
+        return [R(x, y, 390, 160, p.card, { stroke: p.edge, sw: 2, rx: 14 }),
+          T(x + 195, y + 26, name, { bold: true, size: 25, color: p.fg }),
+          L(x + 20, y + 98, x + 370, y + 98, p.edge, { sw: 2, dash: true }),
+          P(Array.from({ length: 101 }, (_, k) => [x + 20 + k * 3.5, y + 98 - f(k / 100)]), { stroke: p.acc, sw: 5 })];
+      }) };
+    },
+    'compresor': p => ({ w: 800, h: 500, el: [
+      L(110, 30, 110, 430, p.soft, { sw: 3 }), L(110, 430, 510, 430, p.soft, { sw: 3 }),
+      L(110, 430, 510, 30, p.edge, { sw: 3, dash: true }),
+      L(110, 430, 330, 210, p.fg, { sw: 6 }),
+      L(330, 210, 510, 120, p.v, { sw: 6 }), L(330, 210, 510, 165, p.acc, { sw: 6 }), L(330, 210, 510, 210, p.am, { sw: 6 }),
+      L(330, 210, 330, 430, p.am, { sw: 3, dash: true }), C(330, 210, 10, p.am),
+      T(525, 36, 'sin comprimir', { anchor: 'start', size: 25, color: p.soft }), T(525, 120, 'ratio 2:1', { anchor: 'start', size: 25, bold: true, color: p.fg }),
+      T(525, 165, 'ratio 4:1', { anchor: 'start', size: 25, bold: true, color: p.fg }), T(525, 212, 'limitador', { anchor: 'start', size: 25, bold: true, color: p.fg }),
+      T(330, 462, 'umbral', { size: 25, color: p.fg }), T(510, 462, 'entrada', { anchor: 'end', size: 23, color: p.soft }),
+      T(96, 40, 'salida', { anchor: 'end', size: 23, color: p.soft })
+    ] }),
+    'puerta': p => {
+      const lv = [22, 30, 18, 26, 150, 190, 165, 120, 24, 20, 32, 22, 28, 140, 200, 175, 150, 110, 26, 18, 30, 24];
+      return { w: 800, h: 340, el: [
+        lv.map((h, i) => R(i * 36.5, 250 - h, 28, h, h > 60 ? p.v : p.sl, { rx: 5 })),
+        L(0, 190, 800, 190, p.am, { sw: 4, dash: true }), T(800, 168, 'umbral', { anchor: 'end', size: 24, color: p.fg }),
+        [[0, 4, 'cerrada'], [4, 8, 'abierta'], [8, 13, 'cerrada'], [13, 18, 'abierta'], [18, 22, 'cerrada']].map(([a, b, t]) => {
+          const open = t === 'abierta';
+          return clip(a * 36.5, 272, (b - a) * 36.5 - 8, 52, open ? p.v : p.card, t, { size: 22, color: open ? '#FFFFFF' : p.soft, ...(open ? {} : { stroke: p.edge, sw: 2 }) });
+        })
+      ] };
+    },
+
+    // Portadas de los temas (820 × 560)
+    'portada-acustica': () => ({ w: 820, h: 560, el: [
+      R(0, 180, 110, 200, V, { rx: 16 }), C(55, 232, 24, '#FFFFFF'), C(55, 320, 40, '#FFFFFF'),
+      [110, 200, 290, 380].map((r, i) => P(Array.from({ length: 25 }, (_, k) => { const a = -.72 + k * .06; return [90 + r * Math.cos(a), 280 + r * Math.sin(a)]; }), { stroke: i % 2 ? AM : '#8E8DF5', sw: 10 })),
+      P(Array.from({ length: 81 }, (_, k) => [500 + k * 4, 280 - 70 * Math.sin(k / 80 * Math.PI * 6) * (1 - k / 110)]), { stroke: '#FFFFFF', sw: 7 })
+    ] }),
+    'portada-procesado': () => ({ w: 820, h: 560, el: [
+      R(20, 20, 780, 240, '#1E2029', { stroke: SL, sw: 3, rx: 20 }),
+      L(50, 140, 770, 140, SL, { sw: 3, dash: true }),
+      P(Array.from({ length: 101 }, (_, k) => { const t = k / 100; const y = (t < .18 ? -80 * (1 - t / .18) : 0) + 70 * Math.exp(-Math.pow((t - .42) / .08, 2)) - 60 * Math.exp(-Math.pow((t - .68) / .04, 2)); return [50 + t * 720, 140 - y]; }), { stroke: '#8E8DF5', sw: 8 }),
+      [0, 1, 2, 3, 4, 5].map(i => { const x = 70 + i * 128, y = [380, 440, 360, 410, 470, 395][i];
+        return [R(x + 26, 300, 10, 240, SL, { rx: 5 }), R(x, y, 62, 46, i === 2 ? AM : V, { rx: 10 }), L(x + 10, y + 23, x + 52, y + 23, '#FFFFFF', { sw: 4 })]; })
+    ] }),
+    'portada-conexiones': () => ({ w: 820, h: 560, el: [
+      P(Array.from({ length: 61 }, (_, i) => { const t = i / 60; return [150 + t * 520, 280 + 190 * Math.sin(t * Math.PI * 2)]; }), { stroke: '#8E8DF5', sw: 22 }),
+      [[150, 280], [670, 280]].map(([x, y], k) => [C(x, y, 140, '#1E2029', { stroke: k ? AM : V, sw: 14 }),
+        [[-52, -30], [52, -30], [0, 56]].map(([dx, dy]) => C(x + dx, y + dy, 24, k ? AM : '#FFFFFF'))])
+    ] }),
+    'portada-altavoces': () => ({ w: 820, h: 560, el: [
+      [0, 1, 2, 3].map(i => { const x = 90 + i * i * 9, y = 20 + i * 92;
+        return [P([[x, y], [x + 190, y + i * 10], [x + 190, y + 80 + i * 10], [x, y + 80]], { fill: '#1E2029', stroke: '#8E8DF5', sw: 4, close: true }), C(x + 70, y + 42 + i * 3, 26, V), C(x + 145, y + 46 + i * 6, 14, AM)]; }),
+      R(70, 420, 300, 130, '#1E2029', { stroke: V, sw: 4, rx: 14 }), C(220, 485, 50, SL, { stroke: '#8E8DF5', sw: 6 }),
+      [130, 220, 310, 400].map((r, i) => P(Array.from({ length: 21 }, (_, k) => { const a = -.45 + k * .05; return [330 + r * Math.cos(a), 220 + r * Math.sin(a)]; }), { stroke: i % 2 ? AM : '#8E8DF5', sw: 9 }))
+    ] }),
+    'portada-montaje': () => ({ w: 820, h: 560, el: [
+      R(150, 10, 520, 540, '#1E2029', { stroke: SL, sw: 3, rx: 24 }),
+      R(310, -4, 200, 46, AM, { rx: 12 }),
+      [0, 1, 2, 3, 4].map(i => { const y = 100 + i * 88, ok = i < 3;
+        return [R(200, y, 52, 52, ok ? V : 'none', { rx: 12, stroke: ok ? V : SL, sw: 4 }), ok ? P([[212, y + 28], [224, y + 40], [242, y + 16]], { stroke: '#FFFFFF', sw: 7 }) : [],
+          R(290, y + 8, [320, 260, 300, 230, 280][i], 14, ok ? '#8E8DF5' : SL, { rx: 7 }), R(290, y + 34, [200, 240, 170, 210, 150][i], 10, SL, { rx: 5 })]; })
+    ] }),
+    'portada-averias': () => ({ w: 820, h: 560, el: [
+      P([[410, 20], [640, 400], [180, 400]], { fill: AM, close: true }),
+      R(388, 160, 44, 140, INK, { rx: 20 }), C(410, 344, 26, INK),
+      P([[0, 480], [120, 440], [240, 520], [360, 480]], { stroke: V, sw: 22 }), P([[460, 480], [580, 520], [700, 440], [820, 480]], { stroke: V, sw: 22 }),
+      [[372, 480, -40, -30], [372, 480, -30, 34], [448, 480, 40, -30], [448, 480, 30, 34]].map(([x, y, dx, dy]) => L(x, y, x + dx, y + dy, '#FFFFFF', { sw: 7 }))
+    ] }),
+
     // ================= PRTV =================
     'escaleta-tv': p => {
       const seg = [['Cabecera', 130], ['Saludo', 130], ['Sumario', 160], ['Portada', 220], ['Bloques temáticos', 520], ['Noticia final', 200], ['Despedida', 160], ['Salida', 130]];

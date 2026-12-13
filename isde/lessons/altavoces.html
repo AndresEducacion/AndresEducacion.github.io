@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Altavoces y potencia | ISDE</title>
+<meta name="description" content="Tipos de altavoz, vías y filtro divisor, activos y pasivos, impedancia, potencia, sensibilidad y cobertura.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Crect%20x%3D'-1'%20y%3D'-1'%20width%3D'26'%20height%3D'26'%20rx%3D'5'%20fill%3D'%23191919'%2F%3E%3Cg%20fill%3D'none'%20stroke%3D'%233ec5ff'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%202.5h11v3H3zM3%205.5l2.75-3%202.75%203%202.75-3%202.75%203'%2F%3E%3Cpath%20d%3D'M8.5%205.5v1.5'%2F%3E%3Cg%20transform%3D'translate(4.5%207.2)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-7%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-12%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-17%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3Cpath%20d%3D'M16%2011q1.4%202%200%204M19%209.5q2.6%203.5%200%207'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<!-- Contenido de la lección. Se lee dentro de la app Apuntes del escritorio del módulo (../index.html), que le da el estilo.
+     Si se abre este archivo directamente, lleva al escritorio con la lección abierta en el mismo apartado. -->
+<script>location.replace('../index.html#apuntes/altavoces' + (location.hash ? '/' + location.hash.slice(1) : ''));</script>
+</head>
+<body>
+<main>
+  <section class="hero small">
+    <h1>Altavoces y potencia</h1>
+    <p class="lead">Qué caja va en cada sitio, cuánta potencia necesita y cómo conectar varias sin dañar la etapa.</p>
+  </section>
+
+  <div class="adeck"></div>
+
+  <section class="sec doc" id="tipos">
+    <h2 class="section-title">01 · Altavoces de un evento</h2>
+    <div class="table"><table>
+      <thead><tr><th>Sistema</th><th>Para qué sirve</th></tr></thead>
+      <tbody>
+        <tr><td>PA (sistema principal)</td><td>Lo que escucha el público. Normalmente, una caja o un grupo a cada lado del escenario.</td></tr>
+        <tr><td>Subgrave</td><td>Reproduce solo las frecuencias más bajas. Suele ir en el suelo.</td></tr>
+        <tr><td>Monitor de suelo (cuña)</td><td>Para que los artistas se oigan en el escenario.</td></tr>
+        <tr><td>Monitor intraauricular (in-ear)</td><td>La mezcla del artista va a unos auriculares: menos volumen en escenario y menos acoples.</td></tr>
+        <tr><td>Line array</td><td>Varias cajas apiladas en vertical que llegan lejos con un reparto controlado.</td></tr>
+        <tr><td>Columna</td><td>Sistema estrecho y ligero para charlas y eventos pequeños.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="sec doc" id="vias">
+    <h2 class="section-title">02 · Vías y filtro divisor</h2>
+    <p class="def">Un solo altavoz no reproduce bien todo el espectro. Por eso las cajas reparten el trabajo en vías y un filtro divisor (crossover) manda a cada una sus frecuencias.</p>
+    <div class="table"><table>
+      <thead><tr><th>Componente</th><th>Reproduce</th></tr></thead>
+      <tbody>
+        <tr><td>Woofer</td><td>Graves y medios graves.</td></tr>
+        <tr><td>Altavoz de medios</td><td>Medios, donde están la voz y muchos instrumentos.</td></tr>
+        <tr><td>Tweeter o motor de compresión</td><td>Agudos.</td></tr>
+      </tbody>
+    </table></div>
+    <p>El filtro divisor es <strong>pasivo</strong> cuando va dentro de la caja, después de la amplificación, y <strong>activo</strong> cuando separa las frecuencias antes, con una etapa para cada vía.</p>
+  </section>
+
+  <section class="sec doc" id="activos">
+    <h2 class="section-title">03 · Activos y pasivos</h2>
+    <div class="table"><table>
+      <thead><tr><th></th><th>Activo</th><th>Pasivo</th></tr></thead>
+      <tbody>
+        <tr><td>Amplificador</td><td>Dentro de la caja</td><td>Etapa de potencia aparte</td></tr>
+        <tr><td>Qué le llega</td><td>Señal de línea (XLR) y corriente</td><td>Señal de altavoz (Speakon)</td></tr>
+        <tr><td>Montaje</td><td>Rápido, pero hace falta corriente en cada caja</td><td>Un solo punto de corriente, junto a las etapas</td></tr>
+        <tr><td>Si falla el amplificador</td><td>Cae esa caja</td><td>Caen todas las cajas de esa etapa o canal</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="sec doc" id="impedancia">
+    <h2 class="section-title">04 · Impedancia y varias cajas</h2>
+    <p class="def">La impedancia, en ohmios (Ω), es la oposición que ofrece el altavoz al paso de la señal. Cuanto más baja, más corriente tiene que entregar la etapa.</p>
+    <div data-fig="paralelo-ohm"></div>
+    <p>Al conectar cajas <strong>en paralelo</strong> (lo habitual con los conectores de enlace), la impedancia total baja. Con cajas iguales basta dividir la impedancia de una entre el número de cajas.</p>
+    <div class="table"><table>
+      <thead><tr><th>En paralelo</th><th>Impedancia total</th></tr></thead>
+      <tbody>
+        <tr><td>1 caja de 8 Ω</td><td>8 Ω</td></tr>
+        <tr><td>2 cajas de 8 Ω</td><td>4 Ω</td></tr>
+        <tr><td>4 cajas de 8 Ω</td><td>2 Ω</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><strong>Cuidado:</strong> no bajes nunca de la impedancia mínima que indica la etapa. Si lo haces, se calienta, se protege o se avería.</p>
+  </section>
+
+  <section class="sec doc" id="potencia">
+    <h2 class="section-title">05 · Potencia y sensibilidad</h2>
+    <div class="table"><table>
+      <thead><tr><th>Dato de la ficha</th><th>Qué significa</th></tr></thead>
+      <tbody>
+        <tr><td>Potencia continua (RMS)</td><td>La que aguanta de forma sostenida. Es la referencia fiable.</td></tr>
+        <tr><td>Potencia de programa</td><td>Con música real; suele ser el doble de la continua.</td></tr>
+        <tr><td>Potencia de pico</td><td>Solo en instantes muy breves.</td></tr>
+        <tr><td>Sensibilidad</td><td>Nivel en dB SPL que da con 1 W medido a 1 m.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Doblar la potencia solo suma <strong>3 dB</strong>. Para que algo suene subjetivamente el doble de fuerte hacen falta unos 10 dB, es decir, diez veces más potencia. Por eso importa tanto la sensibilidad.</p>
+    <p>Ejemplo: una caja de 95 dB de sensibilidad alimentada con 500 W da, en teoría, 95 + 10·log₁₀(500) ≈ <strong>122 dB a 1 m</strong>.</p>
+    <p class="note"><strong>Buenas prácticas:</strong> se suele elegir una etapa capaz de dar entre 1,5 y 2 veces la potencia continua de la caja, y ajustar el limitador. Una etapa pequeña que satura también rompe altavoces.</p>
+  </section>
+
+  <section class="sec doc" id="cobertura">
+    <h2 class="section-title">06 · Distancia y cobertura</h2>
+    <p class="def">Al aire libre, con una caja convencional, el nivel baja unos 6 dB cada vez que se dobla la distancia. Con un line array, en la zona cercana, baja unos 3 dB.</p>
+    <div data-fig="distancia"></div>
+    <ul>
+      <li>Coloca los altavoces principales por encima de las cabezas: si no, las primeras filas tapan el sonido.</li>
+      <li>Apunta al público, no a las paredes ni al techo: se evitan reflexiones.</li>
+      <li>Deja los micrófonos por detrás de la línea de la PA.</li>
+      <li>En recintos largos, añade altavoces de refuerzo con <strong>retardo</strong> (delay): 1 ms por cada 34 cm de separación, unos 100 ms a 34 m.</li>
+    </ul>
+  </section>
+
+  <section class="sec doc" id="eleccion">
+    <h2 class="section-title">07 · Elegir equipo según el evento</h2>
+    <p>Antes de elegir hay que saber cuánta gente habrá, el tamaño del espacio, si es interior o exterior, qué se va a reproducir y cuánta corriente hay.</p>
+    <div class="table"><table>
+      <thead><tr><th>Evento</th><th>Configuración de partida</th></tr></thead>
+      <tbody>
+        <tr><td>Charla en una sala</td><td>Dos cajas pequeñas o columnas, un par de micrófonos y una mesa compacta.</td></tr>
+        <tr><td>Concierto pequeño o sesión de DJ</td><td>Cajas de PA con subgraves, monitores de suelo y mesa con previos suficientes.</td></tr>
+        <tr><td>Evento al aire libre</td><td>Más potencia (no hay paredes que refuercen), subgraves, protección frente al clima y quizá altavoces con retardo.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="sec doc" id="test">
+    <h2 class="section-title">08 · Test de repaso</h2>
+    <ol class="repaso" data-key="altavoces">
+      <li><p>Conectas en paralelo dos cajas de 8 Ω a un canal de la etapa. ¿Qué impedancia ve?</p>
+        <ul><li data-ok>4 Ω</li><li>8 Ω</li><li>16 Ω</li><li>2 Ω</li></ul>
+        <p class="why">Con cajas iguales en paralelo se divide: 8 / 2 = 4 Ω.</p></li>
+      <li><p>Si doblas la potencia que entregas a una caja, ¿cuánto sube el nivel?</p>
+        <ul><li data-ok>3 dB</li><li>6 dB</li><li>10 dB</li><li>El doble de dB</li></ul>
+        <p class="why">El decibelio es logarítmico: el doble de potencia son 3 dB.</p></li>
+      <li><p>Con una caja convencional al aire libre, a 4 m mides 100 dB. ¿Cuánto habrá aproximadamente a 8 m?</p>
+        <ul><li data-ok>94 dB</li><li>97 dB</li><li>50 dB</li><li>100 dB</li></ul>
+        <p class="why">Al doblar la distancia el nivel baja unos 6 dB.</p></li>
+      <li><p>¿Qué le llega a un altavoz activo?</p>
+        <ul><li data-ok>Señal de línea y corriente</li><li>La salida de una etapa de potencia</li><li>Solo un cable Speakon</li></ul>
+        <p class="why">Lleva el amplificador dentro: necesita señal de línea y alimentación.</p></li>
+      <li><p>¿Qué hace un filtro divisor o crossover?</p>
+        <ul><li data-ok>Reparte las frecuencias entre los altavoces de cada vía</li><li>Sube el volumen de la PA</li><li>Elimina los acoples</li><li>Convierte la señal en digital</li></ul>
+        <p class="why">Cada componente recibe solo el rango que puede reproducir bien.</p></li>
+      <li><p>¿Qué dato de potencia es la referencia más fiable para comparar cajas?</p>
+        <ul><li data-ok>La continua (RMS)</li><li>La de pico</li><li>La que figura más grande en la caja</li></ul>
+        <p class="why">Es la que la caja soporta de forma sostenida.</p></li>
+    </ol>
+  </section>
+</main>
+<noscript><p><a href="../index.html">Abrir el escritorio de ISDE</a></p></noscript>
+</body>
+</html>

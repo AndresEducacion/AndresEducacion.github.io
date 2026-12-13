@@ -1,0 +1,26 @@
+{
+  "title": "ISDE · Fundamentos de acústica",
+  "slides": [
+    { "type": "cover", "k": "ISDE · Tema 01", "title": "Fundamentos de acústica", "fig": "portada-acustica", "text": "Qué forma un sistema de sonido, cómo se comporta el sonido y cómo se mide" },
+    { "k": "01 · Elementos", "title": "Qué forma un sistema de sonido", "cols": 2, "fig": "cadena-sonido",
+      "items": ["**Previos**: suben la señal a un nivel de trabajo.", "**Micrófonos**: convierten el sonido en electricidad.", "**Procesadores**: ecualizan, comprimen, limpian.", "**Amplificadores**: dan la potencia.", "**Altavoces**: devuelven el sonido al aire.", "**Cableado**: une todo lo anterior."] },
+    { "k": "02 · La onda", "title": "Cuatro ideas sobre una onda", "head": ["Concepto", "Qué es"],
+      "rows": [["Frecuencia", "Ciclos por segundo, en hercios. La oímos como tono."], ["Longitud de onda", "Distancia entre dos puntos equivalentes. A más frecuencia, más corta."], ["Fase", "Momento del ciclo en que está la onda."], ["Velocidad", "Unos 343 m/s en el aire a 20 °C."]] },
+    { "k": "02 · Fase", "title": "Sumar o cancelar", "fig": "fase", "side": 780,
+      "items": ["Dos ondas **en fase** se suman.", "En **contrafase** se cancelan, del todo o en parte.", "Ojo con dos micrófonos a distinta distancia de la misma fuente."] },
+    { "k": "03 · Decibelios", "title": "Tres maneras de medir",
+      "groups": [
+        { "h": "dB", "items": ["Unidad logarítmica.", "Compara dos niveles, no es una cantidad absoluta."] },
+        { "h": "dB SPL", "items": ["Presión acústica.", "La referencia es el umbral de audición."] },
+        { "h": "LUFS", "items": ["Sonoridad percibida.", "Spotify: en torno a −14.", "Televisión europea (EBU R128): −23."] }
+      ] },
+    { "k": "04 · El recinto", "title": "Qué le pasa al sonido en una sala", "head": ["Fenómeno", "Qué ocurre"],
+      "rows": [["Reflexión", "El sonido rebota en una superficie."], ["Absorción", "Un material se queda parte de la energía."], ["Reverberación", "El sonido persiste por las múltiples reflexiones."], ["Resonancia", "Se refuerzan las frecuencias propias del espacio."]] },
+    { "k": "05 · RT60", "title": "Tiempo de reverberación", "fig": "rt60", "side": 800,
+      "items": ["Lo que tarda el nivel en **bajar 60 dB** al apagarse la fuente.", "Muy largo: se pierde claridad.", "Muy corto: la sala suena «muerta».", "El valor adecuado depende del uso."] },
+    { "k": "06 · Al aire libre", "title": "Temperatura y humedad",
+      "items": ["Con **más temperatura** el sonido viaja más rápido.", "El **aire húmedo** absorbe menos: los agudos llegan más lejos.", "Las capas de aire a distinta temperatura **curvan** el sonido hacia arriba o hacia el suelo."] },
+    { "type": "big", "k": "07 · Para recordar", "title": "Lo que tienes que saber",
+      "items": ["Explicar qué hace cada **elemento** de la cadena.", "Relacionar **frecuencia** con tono y **dB** con nivel.", "Reconocer una **cancelación de fase**.", "Saber qué le hace la **sala** al sonido."] }
+  ]
+}

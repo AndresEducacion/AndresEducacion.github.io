@@ -1,0 +1,30 @@
+{
+  "title": "ISDE · Cableado y conexiones",
+  "slides": [
+    { "type": "cover", "k": "ISDE · Tema 03", "title": "Cableado y conexiones", "fig": "portada-conexiones", "text": "Qué señal va por cada cable y cómo llega del escenario a la mesa" },
+    { "k": "01 · Niveles", "title": "No todas las señales son iguales", "head": ["Nivel", "Valor orientativo"],
+      "rows": [["Micrófono", "Unos pocos milivoltios: necesita previo"], ["Instrumento", "Débil y de alta impedancia"], ["Línea doméstica", "−10 dBV (unos 0,3 V)"], ["Línea profesional", "+4 dBu (unos 1,23 V)"], ["Altavoz", "Decenas de voltios: solo va a altavoces"]] },
+    { "k": "02 · Balanceado", "title": "Cómo se elimina el ruido", "fig": "balanceado", "side": 820,
+      "items": ["**Balanceado** (XLR, TRS): positivo, negativo y malla.", "**No balanceado** (TS, RCA): señal y malla.", "Tiradas largas: siempre balanceado.", "XLR: pin 1 malla, 2 positivo, 3 negativo."] },
+    { "k": "03 · Conectores", "title": "Cada uno para lo suyo",
+      "groups": [
+        { "h": "Señal", "items": ["**XLR**: micro y línea.", "**Jack TS**: instrumento.", "**Jack TRS**: línea o estéreo.", "**RCA**: DJ y doméstico."] },
+        { "h": "Altavoz", "items": ["**Speakon**, con bloqueo.", "Conductores gruesos y sin malla.", "Nunca un cable de instrumento."] },
+        { "h": "Corriente y red", "items": ["**powerCON** e **IEC**: corriente.", "**EtherCON**: audio digital por cable de red."] }
+      ] },
+    { "k": "04 · DI y phantom", "title": "Preparar la señal",
+      "groups": [
+        { "h": "Caja de inyección", "items": ["Convierte a balanceado y nivel de micro.", "**Pasiva**: transformador, sin alimentación.", "**Activa**: pila o phantom.", "**Ground lift**: corta zumbidos."] },
+        { "h": "Phantom +48 V", "items": ["Para micrófonos de **condensador** y DI activas.", "Se activa con el canal **silenciado**.", "Cuidado con micrófonos de cinta antiguos."] }
+      ] },
+    { "k": "05 · Manguera", "title": "Del escenario a la mesa",
+      "groups": [
+        { "h": "Manguera analógica", "items": ["Muchos pares balanceados en una funda.", "Caja de conexiones en el escenario."] },
+        { "h": "Stagebox digital", "items": ["Convierte en el escenario.", "X32: **AES50**, 48 canales por sentido.", "Cable Cat5e apantallado, hasta 100 m."] }
+      ], "note": "Apunta qué va en cada entrada: sin esa lista, buscar un canal es adivinar." },
+    { "k": "06 · Tendido", "title": "Un escenario ordenado", "cols": 2,
+      "items": ["Audio separado de la corriente.", "Cruces en ángulo recto.", "Enrollar sin nudos ni tirones.", "Etiquetar los dos extremos.", "Pasacables en zonas de paso.", "Probar y apartar lo dañado."] },
+    { "type": "big", "k": "07 · Para recordar", "title": "Antes de enchufar",
+      "items": ["¿Qué **nivel** sale y qué nivel espera la entrada?", "¿**Balanceado** o no?", "¿Es un cable de **señal** o de **altavoz**?", "¿Necesita **phantom**? Canal en silencio."] }
+  ]
+}

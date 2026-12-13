@@ -1,0 +1,26 @@
+{
+  "title": "ISDE · Altavoces y potencia",
+  "slides": [
+    { "type": "cover", "k": "ISDE · Tema 04", "title": "Altavoces y potencia", "fig": "portada-altavoces", "text": "Qué caja va en cada sitio, cuánta potencia necesita y cómo conectar varias" },
+    { "k": "01 · Tipos", "title": "Altavoces de un evento", "head": ["Sistema", "Para qué"],
+      "rows": [["PA", "Lo que escucha el público."], ["Subgrave", "Solo las frecuencias más bajas."], ["Monitor de suelo", "Para que los artistas se oigan."], ["In-ear", "Monitor por auriculares: menos volumen y menos acoples."], ["Line array", "Cajas apiladas que llegan lejos."]] },
+    { "k": "02 · Vías y amplificación", "title": "Cómo están hechas las cajas",
+      "groups": [
+        { "h": "Vías", "items": ["**Woofer**: graves.", "**Medios**: voz e instrumentos.", "**Tweeter**: agudos.", "El **crossover** reparte las frecuencias."] },
+        { "h": "Activa", "items": ["Amplificador dentro.", "Le llega **línea** y corriente."] },
+        { "h": "Pasiva", "items": ["Necesita una **etapa** aparte.", "Le llega señal de **altavoz** por Speakon."] }
+      ] },
+    { "k": "03 · Impedancia", "title": "Varias cajas en una etapa", "fig": "paralelo-ohm", "side": 780,
+      "items": ["Se mide en **ohmios** (Ω).", "En paralelo, la impedancia **baja**.", "Dos de 8 Ω = 4 Ω. Cuatro = 2 Ω.", "No bajes del **mínimo** de la etapa."] },
+    { "k": "04 · Potencia", "title": "Potencia y sensibilidad",
+      "stats": [{ "v": "+3 dB", "l": "al doblar la potencia" }, { "v": "+10 dB", "l": "para que parezca el doble de fuerte" }, { "v": "122 dB", "l": "95 dB de sensibilidad con 500 W, a 1 m" }],
+      "items": ["La referencia fiable es la potencia **continua (RMS)**.", "Etapa de 1,5 a 2 veces la continua de la caja, con **limitador**."] },
+    { "k": "05 · Cobertura", "title": "La distancia resta", "fig": "distancia", "side": 820,
+      "items": ["Altavoces **por encima** de las cabezas.", "Apuntar al público, no a las paredes.", "Micrófonos **detrás** de la PA.", "Refuerzos con **retardo**: unos 100 ms a 34 m."] },
+    { "k": "06 · Elegir", "title": "Según el evento", "head": ["Evento", "Punto de partida"],
+      "rows": [["Charla en sala", "Dos cajas pequeñas o columnas y una mesa compacta."], ["Concierto pequeño o DJ", "PA con subgraves, monitores y previos suficientes."], ["Al aire libre", "Más potencia, subgraves, protección y quizá retardos."]],
+      "note": "Pregunta antes: público, espacio, qué suena y cuánta corriente hay." },
+    { "type": "big", "k": "07 · Para recordar", "title": "Lo que tienes que saber",
+      "items": ["Distinguir caja **activa** de **pasiva**.", "Calcular la **impedancia** en paralelo.", "Saber lo que suman **3 dB**.", "Colocar la PA para que llegue al **público**."] }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "title": "ISDE · Planos, rider y prueba de sonido",
+  "slides": [
+    { "type": "cover", "k": "ISDE · Tema 05", "title": "Planos, rider y prueba de sonido", "fig": "portada-montaje", "text": "De lo que pide el artista a un sistema comprobado y listo" },
+    { "k": "01 · Rider", "title": "Lo que necesita la actuación", "head": ["Apartado", "Qué dice"],
+      "rows": [["Lista de canales", "Cada fuente, con su micrófono o DI."], ["Monitores", "Cuántas mezclas y qué quiere oír cada uno."], ["Plano de escenario", "Dónde va cada persona y equipo."], ["Corriente", "Qué enchufes hacen falta."], ["Contacto y horarios", "A quién preguntar y cuándo se prueba."]] },
+    { "k": "02 · Canales", "title": "Lista de canales de un grupo", "head": ["Canal · fuente", "Captación"],
+      "rows": [["1 · Bombo", "Dinámico de bombo, pie corto"], ["2 · Caja", "Dinámico con pinza"], ["3 · Aéreo", "Condensador (phantom)"], ["4 · Bajo", "DI activa (phantom)"], ["5 · Guitarra", "Dinámico en el amplificador"], ["6–7 · Teclado", "Dos cajas de inyección"], ["8 · Voz", "Dinámico cardioide"]] },
+    { "k": "03 · Planos", "title": "El escenario en un dibujo", "fig": "plano-escenario", "side": 800,
+      "items": ["**Planta** del recinto, a escala.", "**Plano de escenario**: músicos, monitores y enchufes.", "**Esquema** de conexiones.", "**Presupuesto** con material de repuesto.", "**Replantear**: medir y marcar en el sitio."] },
+    { "k": "04 · Montaje", "title": "Por este orden", "ordered": true,
+      "items": ["Reconocer el espacio y la corriente.", "Colocar altavoces, mesa y etapas.", "Cablear señal con todo apagado.", "Conectar la corriente.", "Encender: fuentes, mesa y, al final, amplificadores."],
+      "note": "Los amplificadores son lo último que se enciende y lo primero que se apaga." },
+    { "k": "05 · Prueba", "title": "La prueba de sonido", "ordered": true,
+      "items": ["**Líneas**: cada fuente en su canal.", "**Ganancia**: tocando fuerte, en torno a −18 dBFS.", "**Limpieza**: filtro paso alto y puerta.", "**Monitores**, subiendo poco a poco.", "**Sala**, desde la zona del público.", "**Guardar** la escena."] },
+    { "k": "06 · Acoples", "title": "Cuando pita",
+      "items": ["El micrófono recoge su propio altavoz y el ciclo crece.", "Micrófono **cerca** de la fuente: menos ganancia.", "Monitor **detrás** del cardioide (180°); a unos 125° con supercardioide.", "Cortar la frecuencia que pita con un filtro **estrecho**.", "**Silenciar** los micrófonos sin usar."] },
+    { "type": "big", "k": "07 · Para recordar", "title": "Antes de abrir puertas",
+      "items": ["Cables de paso **cubiertos** y trípodes estables.", "Todos los canales **comprobados**.", "Monitores **sin acoples**.", "**Repuestos** a mano y salidas despejadas."] }
+  ]
+}

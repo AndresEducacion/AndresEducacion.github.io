@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Averías y seguridad | ISDE</title>
+<meta name="description" content="Método para localizar averías, síntomas habituales, electricidad, cargas, protección auditiva y medio ambiente.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Crect%20x%3D'-1'%20y%3D'-1'%20width%3D'26'%20height%3D'26'%20rx%3D'5'%20fill%3D'%23191919'%2F%3E%3Cg%20fill%3D'none'%20stroke%3D'%233ec5ff'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%202.5h11v3H3zM3%205.5l2.75-3%202.75%203%202.75-3%202.75%203'%2F%3E%3Cpath%20d%3D'M8.5%205.5v1.5'%2F%3E%3Cg%20transform%3D'translate(4.5%207.2)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-7%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-12%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3Cg%20transform%3D'translate(0%203.4)%20rotate(-17%207.5%200)'%3E%3Cpath%20d%3D'M0%20.4L7.5%200v3L0%202.6z'%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3Cpath%20d%3D'M16%2011q1.4%202%200%204M19%209.5q2.6%203.5%200%207'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<!-- Contenido de la lección. Se lee dentro de la app Apuntes del escritorio del módulo (../index.html), que le da el estilo.
+     Si se abre este archivo directamente, lleva al escritorio con la lección abierta en el mismo apartado. -->
+<script>location.replace('../index.html#apuntes/averias' + (location.hash ? '/' + location.hash.slice(1) : ''));</script>
+</head>
+<body>
+<main>
+  <section class="hero small">
+    <h1>Averías y seguridad</h1>
+    <p class="lead">Cómo encontrar por qué algo no suena y cómo trabajar sin hacerse daño ni hacérselo a otros.</p>
+  </section>
+
+  <div class="adeck"></div>
+
+  <section class="sec doc" id="metodo">
+    <h2 class="section-title">01 · Cómo buscar una avería</h2>
+    <p class="def">La señal recorre una cadena. Buscar una avería es averiguar en qué eslabón se corta o se estropea, sin cambiar cosas al azar.</p>
+    <div data-fig="mitades"></div>
+    <ol>
+      <li><strong>Define el síntoma:</strong> qué no funciona, desde cuándo y qué sí funciona.</li>
+      <li><strong>Mira lo evidente:</strong> encendido, silencios (mute), faders, ganancia, phantom y asignación de salidas.</li>
+      <li><strong>Divide la cadena:</strong> si el medidor de la mesa se mueve, el fallo está después de ella; si no, antes.</li>
+      <li><strong>Cambia una sola cosa cada vez</strong> y comprueba. Intercambiar un cable o un canal por otro que funciona localiza el culpable.</li>
+      <li><strong>Apunta la avería</strong> y aparta el material dañado para repararlo.</li>
+    </ol>
+    <p><button type="button" class="app-link" data-open="banco"><span><b>Practicar en el banco de montaje</b><small>Sistemas con averías escondidas</small></span></button></p>
+  </section>
+
+  <section class="sec doc" id="sintomas">
+    <h2 class="section-title">02 · Síntomas y causas habituales</h2>
+    <div class="table"><table>
+      <thead><tr><th>Síntoma</th><th>Qué revisar</th></tr></thead>
+      <tbody>
+        <tr><td>No suena nada</td><td>Corriente, etapas o altavoces encendidos, fader principal y cable de la mesa a las etapas.</td></tr>
+        <tr><td>No suena un canal</td><td>Mute, fader, ganancia, cable, entrada del cajetín y asignación.</td></tr>
+        <tr><td>Micrófono de condensador o DI activa en silencio</td><td>Phantom.</td></tr>
+        <tr><td>Chasquidos o cortes al mover el cable</td><td>Cable o conector dañado.</td></tr>
+        <tr><td>Distorsión</td><td>Ganancia demasiado alta, recorte en la mesa o en la etapa.</td></tr>
+        <tr><td>Pitido creciente</td><td>Acople: posición de micrófonos y monitores, ganancia y EQ.</td></tr>
+        <tr><td>Zumbido grave constante</td><td>Bucle de masa o cable sin malla.</td></tr>
+        <tr><td>Siseo</td><td>Ganancia mal repartida: previo bajo y amplificación alta.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="sec doc" id="zumbidos">
+    <h2 class="section-title">03 · Zumbidos y bucles de masa</h2>
+    <p class="def">Un bucle de masa aparece cuando dos equipos quedan unidos a tierra por dos caminos. Por ese bucle circula corriente y se oye un zumbido a la frecuencia de la red (50 Hz en Europa) y sus armónicos.</p>
+    <ul>
+      <li>Alimenta los equipos de audio desde el mismo punto o cuadro cuando sea posible.</li>
+      <li>Usa conexiones balanceadas.</li>
+      <li>Activa el <strong>ground lift</strong> de la caja de inyección.</li>
+      <li>Intercala un aislador con transformador.</li>
+    </ul>
+    <p class="note"><strong>Importante:</strong> nunca anules la toma de tierra del enchufe para quitar un zumbido. La tierra es la protección contra una descarga mortal.</p>
+  </section>
+
+  <section class="sec doc" id="electricidad">
+    <h2 class="section-title">04 · Electricidad</h2>
+    <p>La potencia que se consume es tensión por corriente (P = V · I). Un circuito de 230 V protegido a 16 A admite como mucho unos <strong>3.680 W</strong>: conviene dejar margen y repartir las etapas entre varios circuitos.</p>
+    <ul>
+      <li>La instalación debe tener magnetotérmicos, diferencial y toma de tierra.</li>
+      <li>Revisa que los cables no tengan cortes, empalmes ni enchufes rotos.</li>
+      <li>Desenrolla del todo los alargadores de carrete: enrollados se calientan.</li>
+      <li>Mantén bebidas y líquidos lejos de equipos y regletas.</li>
+      <li>En exteriores, usa conectores y protecciones aptos para intemperie y corta ante la lluvia si el equipo no lo es.</li>
+      <li>No abras equipos: dentro puede haber tensión incluso desenchufados. Eso lo hace el servicio técnico.</li>
+    </ul>
+  </section>
+
+  <section class="sec doc" id="cargas">
+    <h2 class="section-title">05 · Cargas, alturas y tropiezos</h2>
+    <ul>
+      <li>Levanta con las piernas, con la carga pegada al cuerpo, y pide ayuda con cajas pesadas.</li>
+      <li>Usa calzado de seguridad y guantes en carga y descarga.</li>
+      <li>Abre del todo los trípodes, respeta su peso máximo y pon el pasador.</li>
+      <li>Fija o cubre los cables que cruzan zonas de paso.</li>
+      <li>Colgar altavoces o estructuras (rigging) solo lo hace personal cualificado, con elementos certificados y eslinga de seguridad.</li>
+    </ul>
+  </section>
+
+  <section class="sec doc" id="oido">
+    <h2 class="section-title">06 · Protección del oído</h2>
+    <p class="def">En España, el <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2006-4414">Real Decreto 286/2006</a> protege a quien trabaja expuesto al ruido. Mira la media de la jornada y los picos.</p>
+    <div class="table"><table>
+      <thead><tr><th>Nivel</th><th>Media diaria</th><th>Pico</th><th>Qué implica</th></tr></thead>
+      <tbody>
+        <tr><td>Inferior de acción</td><td>80 dB(A)</td><td>135 dB(C)</td><td>Informar y ofrecer protectores.</td></tr>
+        <tr><td>Superior de acción</td><td>85 dB(A)</td><td>137 dB(C)</td><td>Protectores obligatorios y medidas para reducir el ruido.</td></tr>
+        <tr><td>Límite</td><td>87 dB(A)</td><td>140 dB(C)</td><td>No se puede superar, contando ya los protectores.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Cada 3 dB más, la energía se dobla y el tiempo para recibir la misma dosis se reduce a la mitad: 85 dB durante 8 horas equivalen a 100 dB durante solo 15 minutos.</p>
+    <p class="note"><strong>Consejo:</strong> lleva tapones con filtro para música, descansa lejos de los altavoces y no te pongas delante de la PA mientras esté sonando. El daño en el oído no se recupera.</p>
+  </section>
+
+  <section class="sec doc" id="ambiente">
+    <h2 class="section-title">07 · Medio ambiente</h2>
+    <ul>
+      <li>Cables, equipos y lámparas viejos son residuos eléctricos y electrónicos: van a un punto limpio o a un gestor.</li>
+      <li>Usa pilas recargables y recicla las agotadas.</li>
+      <li>Repara antes de tirar.</li>
+      <li>Apaga lo que no se use.</li>
+      <li>Cuida el ruido hacia el vecindario y respeta los límites y horarios que fije cada municipio.</li>
+    </ul>
+  </section>
+
+  <section class="sec doc" id="test">
+    <h2 class="section-title">08 · Test de repaso</h2>
+    <ol class="repaso" data-key="averias">
+      <li><p>El medidor del canal se mueve en la mesa, pero no se oye. ¿Dónde está el fallo?</p>
+        <ul><li data-ok>Después de la entrada: faders, asignación, salida, etapa o altavoz</li><li>En el micrófono</li><li>En el cable del micrófono</li></ul>
+        <p class="why">Si hay señal en la mesa, todo lo anterior funciona.</p></li>
+      <li><p>Hay un zumbido grave constante al conectar un teclado. ¿Qué pruebas primero?</p>
+        <ul><li data-ok>El ground lift de la caja de inyección</li><li>Quitar la toma de tierra del enchufe</li><li>Subir la ganancia</li><li>Activar un filtro paso bajo</li></ul>
+        <p class="why">Corta el bucle en el cable de señal sin tocar la protección eléctrica.</p></li>
+      <li><p>¿Cuánta potencia admite como máximo un circuito de 230 V y 16 A?</p>
+        <ul><li data-ok>Unos 3.680 W</li><li>Unos 16.000 W</li><li>Unos 1.600 W</li></ul>
+        <p class="why">P = V · I = 230 × 16.</p></li>
+      <li><p>Según el RD 286/2006, ¿a partir de qué media diaria es obligatorio usar protectores?</p>
+        <ul><li data-ok>85 dB(A)</li><li>70 dB(A)</li><li>100 dB(A)</li></ul>
+        <p class="why">Es el valor superior de exposición que da lugar a una acción.</p></li>
+      <li><p>¿Qué regla seguir al probar para localizar una avería?</p>
+        <ul><li data-ok>Cambiar una sola cosa cada vez</li><li>Cambiar todos los cables a la vez</li><li>Reiniciar la mesa antes de mirar nada</li></ul>
+        <p class="why">Si cambias varias cosas, no sabrás cuál era la causa.</p></li>
+      <li><p>¿Qué se hace con un cable dañado?</p>
+        <ul><li data-ok>Apartarlo, marcarlo y repararlo o reciclarlo</li><li>Devolverlo a la caja con los demás</li><li>Tirarlo a la basura general</li></ul>
+        <p class="why">Si vuelve con los demás, la avería se repite en el siguiente montaje.</p></li>
+    </ol>
+  </section>
+</main>
+<noscript><p><a href="../index.html">Abrir el escritorio de ISDE</a></p></noscript>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "title": "ISDE · Averías y seguridad",
+  "slides": [
+    { "type": "cover", "k": "ISDE · Tema 06", "title": "Averías y seguridad", "fig": "portada-averias", "text": "Encontrar por qué no suena y trabajar sin hacer daño" },
+    { "k": "01 · Método", "title": "Dividir la cadena", "fig": "mitades", "side": 820, "ordered": true,
+      "items": ["Definir el **síntoma**.", "Mirar lo **evidente**.", "**Dividir** la cadena.", "Cambiar **una sola cosa**.", "**Apuntar** y apartar lo roto."] },
+    { "k": "02 · Síntomas", "title": "Qué revisar", "head": ["Síntoma", "Revisar"],
+      "rows": [["No suena nada", "Corriente, etapas, fader general y cable a las etapas."], ["No suena un canal", "Mute, fader, ganancia, cable y entrada."], ["Condensador en silencio", "Phantom."], ["Cortes al mover", "Cable o conector."], ["Distorsión", "Ganancia o recorte en la etapa."], ["Pitido", "Acople."], ["Zumbido grave", "Bucle de masa."]] },
+    { "k": "03 · Zumbidos", "title": "Bucles de masa",
+      "items": ["Dos caminos a tierra: se oye la red, **50 Hz**.", "Alimentar el audio desde el **mismo punto**.", "Usar conexiones **balanceadas**.", "**Ground lift** de la DI o aislador con transformador."],
+      "note": "Nunca anules la toma de tierra del enchufe: protege de una descarga mortal." },
+    { "k": "04 · Electricidad", "title": "Sin sobrecargar",
+      "stats": [{ "v": "3.680 W", "l": "máximo de un circuito de 230 V y 16 A" }],
+      "items": ["Magnetotérmico, **diferencial** y tierra.", "Alargadores de carrete **desenrollados**.", "Líquidos lejos; en exteriores, material de intemperie.", "**No abrir** equipos."] },
+    { "k": "05 · Cargas", "title": "Cuerpo y alturas",
+      "items": ["Levantar con las **piernas** y pedir ayuda.", "Calzado de seguridad y guantes.", "Trípodes abiertos, con **pasador** y sin pasar su peso.", "Colgar equipos: solo **personal cualificado**."] },
+    { "k": "06 · Oído", "title": "Ruido en el trabajo (RD 286/2006)", "head": ["Nivel", "Media diaria y pico", "Qué implica"],
+      "rows": [["Inferior", "80 dB(A) · 135 dB(C)", "Informar y ofrecer protectores."], ["Superior", "85 dB(A) · 137 dB(C)", "Protectores obligatorios."], ["Límite", "87 dB(A) · 140 dB(C)", "No se puede superar."]],
+      "note": "Cada 3 dB más, la mitad de tiempo: 85 dB en 8 horas equivalen a 100 dB en 15 minutos." },
+    { "k": "07 · Medio ambiente", "title": "Lo que dejas",
+      "items": ["Cables y equipos viejos: **punto limpio**.", "Pilas **recargables** y recicladas.", "**Reparar** antes de tirar.", "Apagar lo que no se use.", "Respetar el ruido hacia el **vecindario**."] },
+    { "type": "big", "k": "08 · Para recordar", "title": "Lo que tienes que saber",
+      "items": ["Seguir la señal **paso a paso**.", "Cambiar **una cosa** cada vez.", "La **tierra** no se toca.", "El **oído** no se recupera."] }
+  ]
+}
