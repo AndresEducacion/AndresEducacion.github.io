@@ -35,14 +35,21 @@ const ch = (n, gain, fader) => [`gain ${n} ${gain}`, `fader ${n} ${fader}`];
 const PA = ['main.o amp.i', 'amp.a pal.i', 'amp.b par.i'];
 const BAND = [...cab(['mic.o ch1.i', 'con.o ch2.i', 'bass.o di.i', 'di.o ch3.i', ...PA, 'aux.o mon.i']), ...ON, 'p48 ch2', 'p48 ch3', ...ch('ch1', 5, 7), ...ch('ch2', 4, 6), ...ch('ch3', 5, 6), 'send ch1 6', 'on mon', 'on amp'];
 // Una solución por cada parte del nivel, en orden
+const fx = (ch, values) => Object.entries(values).map(([k, v]) => `${k} ${ch} ${v}`);
 const SOL = {
+  contacto: [['fader ch1 7'], ['gain ch1 5'], ['main 7'], ['open ch1'], ['on desk', 'on amp']],
   voz: [
+    ['plug mic.o ch1.i', 'fader ch1 7'],
+    ['plug main.o amp.i', 'plug amp.a pal.i', 'on amp'],
     [...cab(['mic.o ch1.i', 'main.o amp.i', 'amp.a pal.i']), ...ON, ...ch('ch1', 5, 7), 'on amp'],
     ['off amp', 'plug amp.b par.i', 'on amp']],
   phantom: [
+    ['p48 ch2', 'fader ch2 6'],
+    ['plug bass.o di.i', 'plug di.o ch3.i', 'fader ch3 6'],
     [...cab(['mic.o ch1.i', 'con.o ch2.i', ...PA]), ...ON, 'p48 ch2', ...ch('ch1', 5, 7), ...ch('ch2', 4, 6), 'on amp'],
     [...cab(['di.o ch3.i', 'bass.o di.i']), 'p48 ch3', ...ch('ch3', 5, 6)]],
   monitores: [
+    ['send ch1 6'], ['on mon'],
     [...cab(['mic.o ch1.i', ...PA, 'aux.o mon.i']), ...ON, ...ch('ch1', 5, 7), 'send ch1 6', 'on mon', 'on amp'],
     ['plug con.o ch2.i', 'p48 ch2', ...ch('ch2', 4, 6)]],
   completo: [BAND, ['off amp', 'off mon', 'p48 ch2', 'p48 ch3', 'off desk']],
@@ -56,7 +63,17 @@ const SOL = {
     ['off amp', 'off mon', 'unplug amp.i', 'unplug mon.i', 'plug main.o amp.i', 'plug aux.o mon.i', 'on mon', 'on amp']],
   antes: [
     ['mute ch2', 'unplug ch2.i', 'plug con.o ch2.i', 'open ch2', 'gain ch3 5', 'open ch1'],
-    ['off amp', 'unplug amp.i', 'plug main.o amp.i', 'on amp', 'mute ch2', 'p48 ch2', 'open ch2', 'fader ch3 6', 'gain ch1 5']]
+    ['off amp', 'unplug amp.i', 'plug main.o amp.i', 'on amp', 'mute ch2', 'p48 ch2', 'open ch2', 'fader ch3 6', 'gain ch1 5']],
+  graves: [fx('ch1', { hpf: 100 }), fx('ch2', { hpf: 100 })],
+  frecuencia: [fx('ch1', { hpf: 100 }), fx('ch1', { hpf: 125 })],
+  decidir: [fx('ch1', { hpf: 100 }), [...fx('ch1', { hpf: 100 }), ...fx('ch3', { hpf: 0 })]],
+  agudos: [fx('ch1', { lpf: 10000 }), fx('ch1', { lpf: 12500 })],
+  juntos: [
+    fx('ch1', { hpf: 100, lpf: 12500 }),
+    [...fx('ch1', { hpf: 100 }), ...fx('ch2', { hpf: 100 }), ...fx('ch3', { lpf: 5000 })],
+    fx('ch2', { slope: 24, hpf: 100 })],
+  directofil: [fx('ch1', { hpf: 100 }), fx('ch2', { slope: 24, hpf: 125 })],
+  avfil: [fx('ch3', { hpf: 0 }), fx('ch1', { hpf: 100, lpf: 0 }), [...fx('ch2', { lpf: 0 }), ...fx('ch1', { lpf: 12500 })]]
 };
 
 const ids = new Set();
@@ -71,7 +88,7 @@ for (const L of M.LEVELS) {
     s = M.next(L, i, s);
     if (M.solved(s, P)) bad(at + ' ya viene resuelta');
     if (JSON.stringify(M.start(L, i)) !== JSON.stringify(M.start(L, i))) bad(at + ' no arranca siempre igual');
-    for (const g of P.goals) if (g[0] !== 'off' && (!L.nodes.includes(g[0]) || !L.nodes.includes(g[1]))) bad(at + ' objetivo sin aparato ' + g);
+    for (const g of P.goals) if (!['off', 'sin', 'entero'].includes(g[0]) && (!L.nodes.includes(g[0]) || !L.nodes.includes(g[1]))) bad(at + ' objetivo sin aparato ' + g);
     for (const k of ['brief', 'lesson']) if (!P[k]) bad(at + ' sin ' + k);
     if (L.parts.length > 1 && !P.name) bad(at + ' sin name');
     const h = M.hint(s, P);

@@ -99,13 +99,43 @@ ul{list-style:none}
 .knob{--v:0;position:relative;width:38px;height:38px;border-radius:50%;cursor:ns-resize;touch-action:none;
   background:conic-gradient(from 225deg,var(--xlr) calc(var(--v) * 270deg),var(--well) 0 270deg,transparent 0)}
 .knob::before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--node);box-shadow:inset 0 0 0 1px var(--edge)}
-.knob i{position:absolute;left:18px;top:6px;width:2px;height:9px;background:#fff;transform-origin:1px 13px;rotate:calc(var(--v) * 270deg - 135deg)}
-.knob b{position:absolute;inset:0;display:grid;place-items:center;padding-top:8px;font:600 11px/1 var(--display);color:var(--mut)}
-.strip{display:flex;flex-direction:column;gap:3px;min-width:0}
-.meter{position:relative;height:8px;border-radius:2px;background:var(--well);overflow:hidden}
+/* La posición se marca con un punto en el aro: dentro queda libre para el número */
+.knob i{position:absolute;left:17px;top:.5px;width:4px;height:4px;border-radius:50%;background:#fff;transform-origin:2px 18.5px;rotate:calc(var(--v) * 270deg - 135deg)}
+.knob b{position:absolute;inset:0;display:grid;place-items:center;font:600 13px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--fg)}
+.strip{display:flex;flex-direction:column;gap:4px;min-width:0}
+/* El medidor va por segmentos, como los de una mesa, para que no se confunda con un fader */
+.meter{position:relative;height:6px;overflow:hidden;background:#3a4050;-webkit-mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px);mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px)}
 .meter::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--ok) 0 70%,var(--jack) 70% 85%,var(--bad) 85%);clip-path:inset(0 calc(100% - var(--lv,0) * 1%) 0 0)}
-input[type=range]{width:100%;height:18px;margin:0;accent-color:#fff;touch-action:none}
+/* Faders: un carril fino que se llena y un tirador grande con su marca */
+input[type=range]{--v:0;-webkit-appearance:none;appearance:none;width:100%;height:24px;margin:0;background:none;cursor:pointer;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--xlr) calc(var(--v) * 1%),var(--well) 0);box-shadow:inset 0 0 0 1px var(--edge)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;margin-top:-8px;border:0;border-radius:4px;background:linear-gradient(90deg,#e9eaf0 7px,#2c303c 7px 9px,#e9eaf0 9px);box-shadow:0 2px 6px rgba(0,0,0,.55)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--well);box-shadow:inset 0 0 0 1px var(--edge)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--xlr)}
+input[type=range]::-moz-range-thumb{width:16px;height:22px;border:0;border-radius:4px;background:linear-gradient(90deg,#e9eaf0 7px,#2c303c 7px 9px,#e9eaf0 9px);box-shadow:0 2px 6px rgba(0,0,0,.55)}
 .master{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:8px;padding:8px 12px 2px;border-top:1px solid var(--edge);color:var(--mut)}
+
+/* Panel de filtros */
+.node.fil{width:440px}
+.node.fil canvas{height:98px}
+.pick{display:flex;gap:6px;padding:0 10px}
+.ft{flex:1;min-height:30px;padding:2px 6px;border:1px solid var(--edge);border-radius:5px;background:var(--well);font:600 12px/1.2 var(--display);color:var(--mut)}
+.ft[aria-pressed=true]{background:var(--xlr);border-color:var(--xlr);color:#07222e}
+.flt{display:grid;grid-template-columns:118px 70px minmax(0,1fr);align-items:center;gap:8px;padding:0 10px}
+.flt .ft{width:100%}
+.flt output{font:600 13px/1 var(--display);font-variant-numeric:tabular-nums;text-align:right}
+input[type=range]:disabled{opacity:.3;cursor:default}
+
+/* El mando que toca en el tutorial */
+.coach{animation:coach .7s ease-in-out infinite alternate}
+input.coach{border-radius:6px}
+@keyframes coach{from{box-shadow:0 0 0 2px var(--ok)}to{box-shadow:0 0 0 6px rgba(166,227,95,.35),0 0 18px var(--ok)}}
+#say em{display:block;font-style:normal;font-size:13px;color:var(--ok)}
+/* El botón de seguir no ocupa sitio: si la barra creciera, taparía parte del sistema */
+.mission{position:relative}
+#go{position:absolute;right:12px;bottom:12px;padding:9px 16px;animation:coach .7s ease-in-out infinite alternate}
+.mission:has(#go:not([hidden])) #say{padding-right:180px}
+@media (max-height:520px) and (orientation:landscape){#go{position:static;padding:5px 10px}.mission:has(#go:not([hidden])) #say{padding-right:0}.mission:has(#go:not([hidden])) .now{display:none}}
 
 .chips{display:flex;flex-wrap:wrap;gap:4px;min-height:20px;padding:0 10px}
 .chip{padding:1px 8px;border-radius:4px;background:rgba(166,227,95,.18);color:var(--ok)}
@@ -133,12 +163,20 @@ input[type=range]{width:100%;height:18px;margin:0;accent-color:#fff;touch-action
 .report .topic{font-size:13.5px;color:var(--mut)}
 .report .bar{display:block;height:6px;border-radius:3px;background:var(--well);overflow:hidden}
 .report .bar i{display:block;height:100%;background:var(--ok)}
-.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
-.level{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:9px;background:var(--node);text-align:left}
-.level:hover{border-color:var(--ok)}
-.level>b{font:700 26px/1 var(--display);color:var(--mut);min-width:20px}
-.level span{display:block;font:600 15px/1.25 var(--display)}
-.level small{display:block;font-size:13px;color:var(--mut)}
+/* El mapa: nodos como los del sistema, unidos por cables */
+.map{position:relative;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:30px 34px}
+.map svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.map path{fill:none;stroke:var(--edge);stroke-width:4;stroke-dasharray:6 7;stroke-linecap:round}
+.map circle{fill:var(--well);stroke:var(--edge);stroke-width:3}
+.map .live path{stroke:var(--xlr);stroke-dasharray:none;filter:drop-shadow(0 0 5px var(--xlr))}
+.map .live circle{fill:var(--xlr);stroke:var(--xlr)}
+.level{display:flex;flex-direction:column;align-items:stretch;padding:0 0 8px;border:0;border-radius:9px;background:var(--node);box-shadow:0 0 0 1px var(--edge),0 10px 20px rgba(0,0,0,.35);text-align:left}
+.level em{display:flex;align-items:center;gap:9px;padding:4px 10px;border-radius:9px 9px 0 0;background:var(--c);font:600 12px/1.6 var(--display);font-style:normal;color:#fff}
+.level em b{font-size:16px}
+.level span{display:block;padding:7px 10px 0;font:600 15px/1.25 var(--display)}
+.level small{display:block;padding:0 10px;font-size:13px;color:var(--mut)}
+.level:hover{box-shadow:0 0 0 2px var(--mut)}
+.level.ahead em{opacity:.55}
 .sheet .row-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .sheet .row-btns .btn{padding:10px 18px;font-size:15px}
 .sheet .found{margin-top:16px}
@@ -147,7 +185,7 @@ input[type=range]{width:100%;height:18px;margin:0;accent-color:#fff;touch-action
 .sheet .total{align-self:center;color:var(--mut)}
 .brief-goals{display:flex;flex-wrap:wrap;gap:6px}
 .brief-goals li{padding:4px 11px;border:1px solid var(--edge);border-radius:999px;background:var(--node);font-size:15px}
-.level.next{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.level.next{box-shadow:0 0 0 3px var(--ok),0 0 18px rgba(166,227,95,.35)}
 .credits{max-width:64ch;margin-top:8px;font-size:14px;color:var(--mut)}
 .credits ul{columns:2 240px;list-style:none;margin:0;padding:0}
 .credits p{margin-top:8px}
@@ -167,6 +205,7 @@ input[type=range]{width:100%;height:18px;margin:0;accent-color:#fff;touch-action
   #say{font-size:13.5px}
   .node{width:170px}
   .node.desk{width:370px}
+  .node.fil{width:340px}
   .row{grid-template-columns:18px 38px 32px 32px minmax(0,1fr) 38px;gap:6px}
   .zoom{right:6px;bottom:6px}
   .zoom [data-zoom=in],.zoom [data-zoom=out]{display:none}
@@ -228,10 +267,15 @@ button,.knob{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .sheet h2{font-size:24px}
   .sheet>p{max-width:none;margin-top:4px;font-size:13.5px}
   .sheet h3{margin:10px 0 6px;font-size:14px}
-  .levels{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .level{gap:10px;padding:6px 10px}
-  .level>b{min-width:14px;font-size:20px}
-  .level span{font-size:13px}
+  .map{gap:16px 22px}
+  .level{padding-bottom:5px}
+  .level span{padding-top:4px;font-size:13px}
   .level small{font-size:12px}
   .sheet .row-btns{margin-top:12px}
+  .node.fil{width:236px}
+  .node.fil canvas{display:block;height:52px}
+  .flt{grid-template-columns:86px minmax(0,1fr);gap:2px 6px;padding:0 6px}
+  .flt input{grid-column:1/-1}
+  .pick{gap:4px;padding:0 6px}
+  .ft{font-size:11px}
 }

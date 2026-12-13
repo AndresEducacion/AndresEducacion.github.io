@@ -23,7 +23,25 @@ window.Sonido = (() => {
   const SPEAKERS = { pal: [-.75, 1], par: [.75, 1], mon: [0, .55] };
   const Ctx = window.AudioContext || window.webkitAudioContext;
   let ctx, master, fx, on = true, last = null, wanted = 0, playing = null, turn = 0, sources = [];
-  const gains = {}, inputs = {}, buffers = new Map();
+  const gains = {}, inputs = {}, filters = {}, hiss = {}, buffers = new Map();
+  // Los ruidos que hay que filtrar, en bucles de dos segundos. Llevan armónicos para que se oigan en un portátil
+  const NOISES = {
+    golpes: (t) => {
+      const k = t % .66;
+      return (Math.sin(k * 2 * Math.PI * 55) * Math.exp(-k * 14) + Math.sin(k * 2 * Math.PI * 110) * Math.exp(-k * 22)) * .7;
+    },
+    retumbe: (t, state) => (state.low = state.low * .985 + (Math.random() - .5) * .09) * 1.4 + Math.sin(t * 2 * Math.PI * 63) * .2,
+    soplido: (t, state) => {
+      const white = Math.random() - .5, high = white - state.last;
+      state.last = white;
+      return high * .09;
+    }
+  };
+  function bed(kind) {
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0), state = { low: 0, last: 0 };
+    for (let i = 0; i < data.length; i++) data[i] = NOISES[kind](i / ctx.sampleRate, state);
+    return buffer;
+  }
   try { on = localStorage.getItem('isde-banco-sonido') !== 'no'; } catch {}
 
   const gain = (value, to) => { const g = ctx.createGain(); g.gain.value = value; g.connect(to); return g; };
@@ -44,13 +62,34 @@ window.Sonido = (() => {
     const curve = Float32Array.from({ length: 1024 }, (_, i) => Math.max(-.35, Math.min(.35, (i / 512 - 1) * 6)));
     for (const id of SOURCES) {
       const input = inputs[id] = ctx.createGain();
+      // Los filtros del canal: dos etapas de cada tipo para poder llegar a 24 dB por octava
+      const post = ctx.createGain();
+      const chain = ['highpass', 'highpass', 'lowpass', 'lowpass'].map(type => {
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = type === 'highpass' ? 10 : ctx.sampleRate / 2;
+        f.Q.value = -3;
+        return f;
+      });
+      [input, ...chain, post].reduce((a, b) => (a.connect(b), b));
+      filters[id] = chain;
+      // Los ruidos entran después: el motor decide si el filtro los ha quitado
+      hiss[id] = {};
+      for (const kind in NOISES) {
+        const src = ctx.createBufferSource(), level = gain(0, post);
+        src.buffer = bed(kind);
+        src.loop = true;
+        src.connect(level);
+        src.start();
+        hiss[id][kind] = level;
+      }
       const dist = ctx.createWaveShaper();
       dist.curve = curve;
-      input.connect(dist);
+      post.connect(dist);
       gains[id] = {};
       for (const spk in SPEAKERS) {
         const clean = gain(0, buses[spk]), dirty = gain(0, buses[spk]);
-        input.connect(clean);
+        post.connect(clean);
         dist.connect(dirty);
         gains[id][spk] = [clean, dirty];
       }
@@ -105,6 +144,19 @@ window.Sonido = (() => {
   function set(v) {
     last = v;
     if (!ctx) return;
+    const to = (param, value) => param.setTargetAtTime(value, ctx.currentTime, .05);
+    for (const id in filters) {
+      const { hpf, lpf, slope } = v.fil?.[id] || { hpf: 0, lpf: 0, slope: 12 };
+      const top = ctx.sampleRate / 2, [hp1, hp2, lp1, lp2] = filters[id], steep = slope === 24;
+      // El Q de estos filtros va en decibelios: estos valores dan la curva de Butterworth de 12 y de 24
+      for (const [a, b, freq, off] of [[hp1, hp2, hpf, 10], [lp1, lp2, lpf, top]]) {
+        to(a.frequency, freq ? Math.min(freq, top) : off);
+        to(b.frequency, freq && steep ? Math.min(freq, top) : off);
+        to(a.Q, steep ? -5.3 : -3);
+        to(b.Q, steep ? 2.3 : -3);
+      }
+      for (const kind in hiss[id]) to(hiss[id][kind].gain, v.noise?.[id]?.includes(kind) ? 1 : 0);
+    }
     for (const id in gains) for (const spk in SPEAKERS) {
       const x = v[spk].find(x => x.id === id);
       const [clean, dirty] = gains[id][spk];

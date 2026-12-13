@@ -11,7 +11,8 @@
     conexion: ['Elegir bien cada conexión', 'Sigue la señal: sale de una salida, entra en una entrada y los conectores coinciden. Un micro pasa por la mesa antes de llegar a un amplificador.', 'Cableado y conexiones'],
     ganancia: ['Ajustar la ganancia sin saturar', 'Sube la ganancia mirando el medidor y para antes del rojo. El volumen de la sala se da con los faders.', 'Preamp, EQ, compresor y puerta de ruido'],
     acople: ['Evitar el acople', 'Sube el envío a monitor poco a poco. Si pita, baja ese envío o la ganancia, y no mandes al monitor micros que no hagan falta.', 'Fundamentos de acústica'],
-    directo: ['Mantener la sala sonando', 'En directo, silencia solo el canal que vayas a tocar y deja lo demás como está.', 'Averías y seguridad']
+    directo: ['Mantener la sala sonando', 'En directo, silencia solo el canal que vayas a tocar y deja lo demás como está.', 'Averías y seguridad'],
+    filtro: ['Filtrar sin estropear la fuente', 'Mueve el filtro hasta que desaparezca el ruido y para ahí. Si la fuente pierde cuerpo o brillo, te has pasado: compara con y sin filtro.', 'Preamp, EQ, compresor y puerta de ruido']
   };
   const KEY = 'isde-banco-progreso';
 

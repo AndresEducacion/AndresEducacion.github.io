@@ -15,15 +15,16 @@
   const NODES = {
     mic: ['Micro de voz', 'var(--src)'], con: ['Micro aéreo', 'var(--src)'], bass: ['Bajo', 'var(--src)'],
     di: ['Caja de inyección', 'var(--di)'], desk: ['Mesa', 'var(--desk)'], amp: ['Etapa', 'var(--amp)'],
-    mon: ['Monitor activo', 'var(--spk)'], pal: ['PA izquierda', 'var(--spk)'], par: ['PA derecha', 'var(--spk)']
+    mon: ['Monitor activo', 'var(--spk)'], pal: ['PA izquierda', 'var(--spk)'], par: ['PA derecha', 'var(--spk)'],
+    fil: ['Filtros del canal', 'var(--desk)']
   };
   // Dónde sale cada nodo: en apaisado, de izquierda a derecha; en vertical, de arriba abajo
   const AT = {
-    wide: { mic: [170, 0], con: [170, 155], bass: [0, 310], di: [210, 310], desk: [450, 20], amp: [970, 10], mon: [970, 270], pal: [1220, 0], par: [1220, 210] },
-    tall: { mic: [0, 0], con: [200, 0], bass: [0, 160], di: [200, 160], desk: [0, 340], amp: [0, 750], mon: [200, 750], pal: [0, 990], par: [200, 990] }
+    wide: { fil: [450, 440], mic: [170, 0],con: [170, 155], bass: [0, 310], di: [210, 310], desk: [450, 20], amp: [970, 10], mon: [970, 270], pal: [1220, 0], par: [1220, 210] },
+    tall: { mic: [0, 0], con: [200, 0], bass: [0, 160], di: [200, 160], desk: [0, 340], fil: [15, 0], amp: [0, 750], mon: [200, 750], pal: [0, 990], par: [200, 990] }
   };
   // En vertical, las filas que el nivel no usa no dejan hueco
-  const ROWS = [[['mic', 'con'], 160], [['bass', 'di'], 185], [['desk'], 385], [['amp', 'mon'], 240], [['pal', 'par'], 240]];
+  const ROWS = [[['fil'], 350], [['mic', 'con'], 160], [['bass', 'di'], 185], [['desk'], 385], [['amp', 'mon'], 240], [['pal', 'par'], 240]];
   const places = ids => {
     if (!narrow()) return AT.wide;
     const out = {};
@@ -42,6 +43,9 @@
   const view = id => `<canvas data-view="${id}" width="340" height="104" aria-hidden="true"></canvas>`;
   const speakerView = id => `<canvas data-view="${id}" width="340" height="152" aria-hidden="true"></canvas><div class="chips" data-chips="${id}"></div>`;
 
+  const strip = (key, name, label, steps) => `<div class="flt" data-row="${key}"><button type="button" class="ft" data-f="${key}">${label}</button><output data-out="${name}"></output>
+    <input type="range" min="0" max="${steps.length - 1}" data-f="${name}" aria-label="Frecuencia del ${label.toLowerCase()}"></div>`;
+
   const BODY = {
     mic: () => view('mic.o') + io('mic.o'),
     con: () => view('con.o') + io('con.o'),
@@ -58,7 +62,11 @@
       }).join('') +
       `<div class="master"><span>General</span><div class="strip"><div class="meter" data-meter="main"></div><input type="range" min="0" max="10" data-main aria-label="Fader general"></div></div>` +
       io('main.o') + io('aux.o'),
-    amp: () => io('amp.i') + view('amp.a') + io('amp.a') + io('amp.b'),
+    fil: () => `<div class="pick">${M.CH.map(n => `<button type="button" class="ft" data-sel="${n}"></button>`).join('')}</div>
+      <canvas data-eq width="640" height="150" aria-hidden="true"></canvas>
+      ${strip('hpf', 'hfreq', 'Corta graves', M.HPF)}${strip('lpf', 'lfreq', 'Corta agudos', M.LPF)}
+      <div class="pick"><button type="button" class="ft" data-f="slope"></button><button type="button" class="ft" data-f="cmp">Comparar sin filtros</button></div>`,
+    amp: () =>io('amp.i') + view('amp.a') + io('amp.a') + io('amp.b'),
     mon: () => io('mon.i') + speakerView('mon'),
     pal: () => io('pal.i') + speakerView('pal'),
     par: () => io('par.i') + speakerView('par')
@@ -67,6 +75,8 @@
   let li = 0, L, pi = 0, P, S, v, sel = null, drag = null, won = false, started = false, popCable = null;
   // Mientras se pasa de una parte a otra
   let between = false, later = 0;
+  // Oyendo sin filtros para comparar
+  let compare = false;
   let was = { howl: false, silent: false, clip: false };
   // El registro del intento y, de la parte en curso, qué se ha fallado y qué mandos se han movido
   let T, failed, touched;
@@ -74,8 +84,10 @@
   const nodes = {}, paths = new Map();
 
   const say = t => { if (t) $('#say').textContent = t; };
-  // Si hay más niveles que canciones, se van repitiendo en orden
-  const songOf = i => i % Au.SONGS.length;
+  // Si hay más niveles que canciones, se repiten en orden. La primera no tiene bajo: los niveles con bajo la saltan
+  const songOf = i => M.LEVELS[i].nodes.includes('bass') ? 1 + i % (Au.SONGS.length - 1) : i % Au.SONGS.length;
+  // Cada fase numera sus niveles desde el uno
+  const num = i => M.LEVELS.slice(0, i + 1).filter(l => l.phase === M.LEVELS[i].phase).length;
   // Una maniobra: sin motivo estaba bien hecha; con él, va al informe
   function record(skill, why = '') {
     if (won || !skill) return;
@@ -93,11 +105,110 @@
     if (P.keep && !failed.has('directo')) record('directo');
     if (touched.has('gain') && !failed.has('ganancia') && !was.clip) record('ganancia');
     if (L.nodes.includes('mon') && (touched.has('gain') || touched.has('send')) && !failed.has('acople')) record('acople');
+    if (touched.has('filtro') && !P.free && !failed.has('filtro')) record('filtro');
+  }
+
+  // ---------- Panel de filtros y guía del tutorial ----------
+  const ART = { mic: 'la voz', con: 'el ambiente', bass: 'el bajo' };
+  const hz = f => f >= 1000 ? `${String(f / 1000).replace('.', ',')} kHz` : `${f} Hz`;
+  const BANDS = { golpes: [30, 90], retumbe: [30, 130], soplido: [11000, 19000] };
+  // El mando que toca en las partes de tutorial
+  function mark() {
+    $$('.coach', world).forEach(e => e.classList.remove('coach'));
+    const c = typeof P.coach === 'function' ? P.coach(S) : P.coach;
+    if (c && !won) $$(c, world).forEach(e => e.classList.add('coach'));
+  }
+  // Solo los mandos que ya se han presentado
+  function showFilters() {
+    const box = nodes.fil;
+    if (!box) return;
+    const has = k => !!P.fx?.includes(k);
+    $('[data-row="hpf"]', box).hidden = !has('hpf');
+    $('[data-row="lpf"]', box).hidden = !has('lpf');
+    $$('input, output', box).forEach(e => { e.hidden = !has('freq'); });
+    $('[data-f="slope"]', box).hidden = !has('slope');
+  }
+  function paintFilters() {
+    const box = nodes.fil;
+    if (!box) return;
+    const c = S.ch[S.sel];
+    $$('[data-sel]', box).forEach(b => {
+      const id = v.src[b.dataset.sel];
+      b.textContent = `${b.dataset.sel.slice(2)} · ${id ? M.SRC[id] : 'libre'}`;
+      b.setAttribute('aria-pressed', b.dataset.sel === S.sel);
+    });
+    for (const [name, key, steps, rest] of [['hfreq', 'hpf', M.HPF, 100], ['lfreq', 'lpf', M.LPF, 12500]]) {
+      const input = $(`input[data-f="${name}"]`, box), on = c[key] > 0;
+      input.value = steps.indexOf(on ? c[key] : c['last' + key] || rest);
+      input.disabled = !on;
+      $(`[data-out="${name}"]`, box).textContent = on ? hz(c[key]) : 'apagado';
+      $(`[data-f="${key}"]`, box).setAttribute('aria-pressed', on);
+    }
+    const slope = $('[data-f="slope"]', box);
+    slope.textContent = `Pendiente: ${c.slope} dB`;
+    slope.setAttribute('aria-pressed', c.slope === 24);
+    $('[data-f="cmp"]', box).setAttribute('aria-pressed', compare);
+    drawCurve($('canvas[data-eq]', box), c, v.src[S.sel]);
+  }
+  // Qué deja pasar el canal: la zona útil de su fuente en verde, los ruidos en rojo y la curva del filtro
+  function drawCurve(canvas, c, id) {
+    const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+    const x = f => Math.log10(f / 20) / 3 * W;
+    g.clearRect(0, 0, W, H);
+    g.font = '600 22px "Chakra Petch",sans-serif';
+    if (id) {
+      g.fillStyle = 'rgba(166,227,95,.13)';
+      g.fillRect(x(M.KEEP[id].hpf), 0, x(M.KEEP[id].lpf) - x(M.KEEP[id].hpf), H);
+      for (const kind of S.noise[id] || []) {
+        const [a, b] = BANDS[kind], left = v.noise[id].includes(kind);
+        g.fillStyle = left ? 'rgba(255,107,107,.35)' : 'rgba(255,255,255,.08)';
+        g.fillRect(x(a), 0, x(b) - x(a), H);
+        g.fillStyle = left ? '#ff9b9b' : '#a2a8b8';
+        g.fillText(kind, Math.min(x(a) + 4, W - g.measureText(kind).width - 4), 26);
+      }
+    }
+    g.fillStyle = '#6b7183';
+    for (const f of [100, 1000, 10000]) { g.fillRect(x(f), 0, 1, H); g.fillText(hz(f), x(f) + 5, H - 8); }
+    const n = c.slope / 6, keep = (ratio) => 1 / Math.sqrt(1 + ratio ** (2 * n));
+    g.beginPath();
+    for (let i = 0; i <= W; i += 4) {
+      const f = 20 * 1000 ** (i / W);
+      const level = compare ? 1 : (c.hpf ? keep(c.hpf / f) : 1) * (c.lpf ? keep(f / c.lpf) : 1);
+      const y = H - 30 - level * (H - 66);
+      i ? g.lineTo(i, y) : g.moveTo(i, y);
+    }
+    g.strokeStyle = compare ? '#a2a8b8' : '#5fc9ee';
+    g.lineWidth = 5;
+    g.stroke();
+  }
+  // Se juzga al soltar (pasar por un valor mientras se busca no cuenta) y solo el filtro que se ha tocado:
+  // lo que ya venía mal puesto en el otro no es culpa de quien juega
+  function judgeFilter(k) {
+    const id = M.evaluate(S).src[S.sel], c = S.ch[S.sel];
+    if (!id || P.free) return;
+    if (k === 'hpf' && M.thin(c, id)) record('filtro', `El corta graves le quitó cuerpo a ${ART[id]}.`);
+    if (k === 'lpf' && M.dull(c, id)) record('filtro', `El corta agudos dejó ${ART[id]} sin brillo.`);
+  }
+  function filterButton(b) {
+    if (b.dataset.sel) S.sel = b.dataset.sel;
+    else if (b.dataset.f === 'cmp') compare = !compare;
+    else {
+      const c = S.ch[S.sel], k = b.dataset.f;
+      compare = false;
+      touched.add('filtro');
+      if (k === 'slope') c.slope = c.slope === 24 ? 12 : 24;
+      else if (c[k]) { c['last' + k] = c[k]; c[k] = 0; }
+      else c[k] = c['last' + k] || (k === 'hpf' ? 100 : 12500);
+      judgeFilter(k);
+    }
+    Au.sfx('tick');
+    update();
   }
 
   // ---------- Montar el nivel ----------
-  // En el móvil tumbado los nodos van en columnas centradas, según lo que miden
-  const COLS = [['bass'], ['mic', 'con', 'di'], ['desk'], ['amp', 'mon'], ['pal', 'par']];
+  // En el móvil tumbado los nodos van en columnas centradas, según lo que miden.
+  // El panel de filtros va al final, donde no tapa ningún cable
+  const COLS = [['bass'], ['mic', 'con', 'di'], ['desk'], ['amp', 'mon'], ['pal', 'par'], ['fil']];
   function columns() {
     const cols = COLS.map(c => c.filter(id => nodes[id])).filter(c => c.length);
     const height = c => c.reduce((h, id) => h + nodes[id].offsetHeight + 10, -10);
@@ -116,6 +227,15 @@
   function arrange() {
     const at = short() ? columns() : places(L.nodes);
     for (const [id, n] of Object.entries(nodes)) [n.style.left, n.style.top] = at[id].map(x => x + 'px');
+    hang();
+  }
+  // El panel de filtros crece según los mandos que tenga: en apaisado cuelga debajo de la mesa
+  // y en vertical apoya sobre la fila que le sigue, sin dejar hueco
+  function hang() {
+    const box = nodes.fil;
+    if (!box) return;
+    if (mode() === 'wide') box.style.top = nodes.desk.offsetTop + nodes.desk.offsetHeight + 14 + 'px';
+    else if (mode() === 'tall') box.style.top = 336 - box.offsetHeight + 'px';
   }
   function load(i) {
     li = i;
@@ -153,17 +273,22 @@
   }
   // Empieza la parte en curso
   function begin() {
-    $('#level-name').textContent = `${li + 1}. ${L.name}${L.parts.length > 1 ? ` · ${pi + 1}/${L.parts.length}` : ''}`;
+    $('#level-name').textContent = `${num(li)}. ${L.name}${L.parts.length > 1 ? ` · ${pi + 1}/${L.parts.length}` : ''}`;
     $('#say').textContent = P.brief;
+    S.sel ||= 'ch1';
+    compare = false;
+    showFilters();
     // Lo que ya venía roto de casa no cuenta como fallo de quien juega
     const first = M.evaluate(S);
     was = { howl: first.howl, silent: !!M.silenced(first, P), clip: Object.values(first.meter).includes('hot') };
     failed = new Set();
     touched = new Set();
     update();
+    // Entre partes pueden aparecer mandos nuevos y el panel cambia de alto
+    if (nodes.fil && nodes.fil.style.top) { hang(); fit(); }
   }
   // Resuelta una parte, un momento para oírlo y a la siguiente: el registro sigue siendo el mismo
-  function advance() {
+  function advance(wait = 1100) {
     between = true;
     closePop();
     Au.howl(false);
@@ -172,13 +297,18 @@
       const done = P;
       P = L.parts[++pi];
       S = M.next(L, pi, S);
-      sel = drag = null;
+      sel = drag = turning = null;
       between = false;
       Au.sfx('win');
-      card(done);
+      // Entre pasos de tutorial no se tapa el sistema: se dice lo aprendido y se sigue
+      const flow = done.quick && P.quick;
+      if (!flow) card(done);
       begin();
-    }, 1100);
+      if (flow) $('#say').prepend(Object.assign(document.createElement('em'), { textContent: done.lesson }));
+    }, wait);
   }
+  // Resuelta la parte. Con filtros se espera a que quien juega quiera seguir: así puede comparar de oído
+  const goOn = wait => pi < L.parts.length - 1 ? advance(wait) : win();
 
   // ---------- Cámara ----------
   const apply = () => {
@@ -433,6 +563,8 @@
 
   // ---------- Botones de los nodos ----------
   world.addEventListener('click', e => {
+    const ft = e.target.closest('.ft');
+    if (ft) return filterButton(ft);
     const po = e.target.closest('.port');
     // Con teclado no hay pointerdown: el conector se elige con Intro
     if (po && e.detail === 0) { const r = po.getBoundingClientRect(); return tapPort(po.dataset.p, r.left, r.bottom); }
@@ -462,9 +594,15 @@
   world.addEventListener('input', e => {
     if (e.target.matches('[data-main]')) S.main = Number(e.target.value);
     else if (e.target.matches('input[data-ch]')) { S.ch[e.target.dataset.ch][e.target.dataset.k] = Number(e.target.value); touched.add(e.target.dataset.k); }
-    else return;
+    else if (e.target.matches('input[data-f]')) {
+      const k = e.target.dataset.f === 'hfreq' ? 'hpf' : 'lpf';
+      S.ch[S.sel][k] = (k === 'hpf' ? M.HPF : M.LPF)[e.target.value];
+      compare = false;
+      touched.add('filtro');
+    } else return;
     update();
   });
+  world.addEventListener('change', e => { if (e.target.matches('input[data-f]')) judgeFilter(e.target.dataset.f === 'hfreq' ? 'hpf' : 'lpf'); });
   world.addEventListener('keydown', e => {
     const kn = e.target.closest('.knob');
     if (!kn) return;
@@ -500,6 +638,10 @@
     $$('input[data-ch]', world).forEach(i => { i.value = S.ch[i.dataset.ch][i.dataset.k]; });
     const main = $('[data-main]', world);
     if (main) main.value = S.main;
+    paintFilters();
+    // Lo que lleva recorrido cada fader, para pintar su carril
+    $$('input[type=range]', world).forEach(i => i.style.setProperty('--v', 100 * (i.value - i.min) / (i.max - i.min)));
+    mark();
     $$('.tog', world).forEach(t => t.setAttribute('aria-pressed', S.ch[t.dataset.ch][t.dataset.t]));
     $$('[data-power]', world).forEach(b => {
       const on = S.power[b.dataset.power];
@@ -511,13 +653,14 @@
       const spk = box.dataset.chips, list = v[spk];
       // Lo que falta en este altavoz: en el móvil tumbado sustituye a la lista de objetivos
       const todo = P.goals.filter(([s, id, want = true]) => s === spk && want && !list.some(x => x.id === id));
-      const fault = x => x.howl ? ' acopla' : x.clip ? ' distorsiona' : P.goals.some(([s, id, want]) => s === spk && id === x.id && want === false) ? ' sobra' : '';
+      const fil = x => v.noise[x.id].length ? ' con ' + v.noise[x.id].join(' y ') : M.thin(v.fil[x.id], x.id) ? ' sin cuerpo' : M.dull(v.fil[x.id], x.id) ? ' sin brillo' : '';
+      const fault = x => x.howl ? ' acopla' : x.clip ? ' distorsiona' : P.goals.some(([s, id, want]) => s === spk && id === x.id && want === false) ? ' sobra' : fil(x);
       box.innerHTML = (list.length
         ? list.map(x => `<span class="chip${fault(x) ? ' bad' : ''}">${M.SRC[x.id]}${fault(x)}</span>`).join('')
         : '<span class="quiet">en silencio</span>') + todo.map(([, id]) => `<span class="chip todo">${M.SRC[id]}</span>`).join('');
     });
     // Los marcados como «extra» no se ven en los altavoces: en el móvil tumbado se quedan en la lista
-    $('#goals').innerHTML = P.goals.map(g => `<li class="${M.met(v, g, S) ? 'on' : ''}${g[0] === 'off' || g[2] === false ? ' extra' : ''}">${M.goalName(g)}</li>`).join('');
+    $('#goals').innerHTML = P.goals.map(g => `<li class="${M.met(v, g, S) ? 'on' : ''}${['off', 'sin', 'entero'].includes(g[0]) || g[2] === false ? ' extra' : ''}">${M.goalName(g)}</li>`).join('');
     const silent = !!M.silenced(v, P);
     const clip = Object.values(v.meter).includes('hot');
     if (!won) {
@@ -537,9 +680,11 @@
     was = { howl: v.howl, silent, clip };
     Au.howl(v.howl && !won && screen.hidden);
     drawWires();
-    Au.set(v);
+    Au.set(compare ? M.evaluate(M.unfiltered(S)) : v);
     paint(performance.now() / 1000);
-    if (!won && !between && screen.hidden && M.solved(S, P)) pi < L.parts.length - 1 ? advance() : win();
+    const ready = !won && !between && screen.hidden && M.solved(S, P);
+    $('#go').hidden = !(ready && P.fx);
+    if (ready && !P.fx) goOn();
   }
 
   // ---------- Visores: la forma de onda de cada nodo y las ondas de los altavoces ----------
@@ -617,6 +762,10 @@
     closePart();
     won = true;
     closePop();
+    mark();
+    $('#go').hidden = true;
+    const after = M.LEVELS[li + 1];
+    const forward = !after ? '' : `<button type="button" class="btn main" data-go="${li + 1}">${after.phase === L.phase ? 'Siguiente nivel' : `Fase ${after.phase + 1}: ${M.PHASES[after.phase].name}`}</button>`;
     Au.howl(false);
     const before = Pr.save(L.id, T);
     // Un momento para oírlo antes de tapar el sistema
@@ -626,7 +775,7 @@
       show(`<h2>${P.goals.some(g => g[0] === 'off') ? 'Recogido' : '¡Suena!'}</h2>
         <p class="done">${P.found ? P.found.join('. ') + '. ' : ''}${P.lesson}</p>
         ${Pr.report(T, before)}
-        <div class="row-btns">${li < M.LEVELS.length - 1 ? `<button type="button" class="btn main" data-go="${li + 1}">Siguiente nivel</button>` : ''}
+        <div class="row-btns">${forward}
           <button type="button" class="btn" data-act="retry">Repetir</button>
           <button type="button" class="btn" data-act="stats">Mi progreso</button>
           <button type="button" class="btn" data-act="menu">Ver niveles</button>
@@ -638,7 +787,7 @@
     const n = L.parts.length;
     const extra = P.keep ? '<p>El concierto está en marcha: no dejes la sala en silencio.</p>' : '';
     const past = done ? `<p class="done">${done.found ? done.found.join('. ') + '. ' : ''}${done.lesson}</p>` : '';
-    show(`<h2>${li + 1}. ${L.name}</h2>${past}${n > 1 ? `<p class="step">Parte ${pi + 1} de ${n}: ${P.name}</p>` : ''}<p>${P.brief}</p>${extra}
+    show(`<h2>${num(li)}. ${L.name}</h2>${past}${n > 1 ? `<p class="step">Parte ${pi + 1} de ${n}: ${P.name}</p>` : ''}<p>${P.brief}</p>${extra}
       <h3>Para superarlo</h3><ul class="brief-goals">${P.goals.map(g => `<li>${M.goalName(g)}</li>`).join('')}</ul>
       <div class="row-btns"><button type="button" class="btn main" data-act="listen">${done ? 'Seguir' : 'Empezar'}</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
     Au.howl(false);
@@ -647,33 +796,59 @@
     load(i);
     card();
   }
-  const CHAPTERS = {
-    'Montar': 'Desde cero hasta el bolo completo.',
-    'En directo': 'Con el sistema sonando y sin poder pararlo.',
-    'Averías': 'Algo falla: sigue la señal.'
-  };
+  // ---------- El mapa: un nodo por nivel, unidos por un cable que se enciende al terminarlos ----------
+  const KIND = { 'Tutorial': 'var(--src)', 'Montar': 'var(--desk)', 'En directo': 'var(--amp)', 'Averías': '#b8474a' };
+  // Los nodos van en zigzag: cada fila se recorre en sentido contrario a la anterior
+  function drawMap() {
+    $$('.map', screen).forEach(map => {
+      const list = $$('.level', map), svg = $('svg', map);
+      const cols = Math.max(1, Math.floor(map.clientWidth / 210));
+      map.style.setProperty('--cols', cols);
+      list.forEach((n, i) => {
+        const row = Math.floor(i / cols), col = i % cols;
+        n.style.gridArea = `${row + 1} / ${(row % 2 ? cols - 1 - col : col) + 1}`;
+      });
+      const box = map.getBoundingClientRect();
+      const at = list.map(n => {
+        const r = n.getBoundingClientRect();
+        return { l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top, x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
+      });
+      svg.innerHTML = at.slice(1).map((b, i) => {
+        const a = at[i], same = Math.abs(a.y - b.y) < 4, right = b.x > a.x;
+        const from = same ? [right ? a.r : a.l, a.y] : [a.x, a.b];
+        const to = same ? [right ? b.l : b.r, b.y] : [b.x, b.t];
+        const d = `M${from} C${same ? [(from[0] + to[0]) / 2, from[1]] : [from[0], from[1] + 26]} ${same ? [(from[0] + to[0]) / 2, to[1]] : [to[0], to[1] - 26]} ${to}`;
+        return `<g class="${list[i].dataset.done ? 'live' : ''}"><path d="${d}"/><circle cx="${from[0]}" cy="${from[1]}" r="5"/><circle cx="${to[0]}" cy="${to[1]}" r="5"/></g>`;
+      }).join('');
+    });
+  }
+  addEventListener('resize', () => { if (!screen.hidden) drawMap(); });
   function menu() {
     closePop();
     const data = Pr.read();
     const next = M.LEVELS.findIndex(l => !data[l.id]);
     const playing = started && !won;
     const state = e => !e ? '' : Pr.failed(e) ? Pr.things(Pr.failed(e)) : 'Sin errores';
-    const card = (l, i) => `<button type="button" class="level${i === next ? ' next' : ''}" data-go="${i}"><b>${i + 1}</b><div><span>${l.name}</span><small>${Au.SONGS[songOf(i)].style}${l.parts.length > 1 ? ` · ${l.parts.length} partes` : ''}</small><small class="state">${state(data[l.id])}</small></div></button>`;
+    const node = (l, i) => `<button type="button" class="level${data[l.id] ? ' done' : i === next ? ' next' : ' ahead'}" data-go="${i}"${data[l.id] ? ' data-done="1"' : ''} style="--c:${KIND[l.chapter]}">
+      <em><b>${num(i)}</b>${l.chapter}</em><span>${l.name}</span><small>${Au.SONGS[songOf(i)].style}${l.parts.length > 1 ? ` · ${l.parts.length} partes` : ''}</small><small class="state">${state(data[l.id])}</small></button>`;
     // La frase en inglés es la que pide Telefunken para poder usar sus grabaciones
     const credits = `<div class="credits"><h3>La música</h3><ul>${Au.SONGS.map(s => `<li>${s.title}</li>`).join('')}</ul>
       <p lang="en">All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.</p>
       <p>Grabaciones de <a href="https://www.telefunken-elektroakustik.com/pages/livefromthelab" target="_blank" rel="noopener">Live From The Lab</a>, con los derechos de sus autores e intérpretes.</p>
       <button type="button" class="btn" data-act="factory">Restablecer de fábrica</button></div>`;
-    const chapter = ([name, about]) => `<h3>${name} <small>${about}</small></h3><div class="levels">${M.LEVELS.map((l, i) => l.chapter === name ? card(l, i) : '').join('')}</div>`;
+    const phase = (p, n) => `<h3>Fase ${n + 1} · ${p.name} <small>${p.about}</small></h3><div class="map"><svg aria-hidden="true"></svg>${M.LEVELS.map((l, i) => l.phase === n ? node(l, i) : '').join('')}</div>`;
     const go = playing ? '<button type="button" class="btn main" data-act="listen">Volver a la partida</button>'
-      : next >= 0 ? `<button type="button" class="btn main" data-go="${next}">${next ? 'Seguir' : 'Empezar'}: nivel ${next + 1}</button>` : '';
+      : next >= 0 ? `<button type="button" class="btn main" data-go="${next}">${next ? 'Seguir' : 'Empezar'}: ${M.LEVELS[next].name}</button>` : '';
     Au.set({ pal: [], par: [], mon: [] });
     Au.howl(false);
     show(`<h2>Banco de montaje</h2>
       <p class="turn-hint">Con el móvil en horizontal se ve todo el sistema a la vez.</p>${canFull ? '<button type="button" class="btn main turn" data-act="full">Jugar en horizontal</button>' : ''}
       <p>Arrastra cables de las salidas a las entradas, enciende, ajusta la mesa y haz que suene, como en un bolo de verdad.</p>
       <div class="row-btns">${go}<button type="button" class="btn" data-act="stats">Mi progreso</button><button type="button" class="btn" data-act="sound">${Au.on ? 'Sonido activado' : 'Sonido desactivado'}</button></div>
-      ${Object.entries(CHAPTERS).map(chapter).join('')}${credits}`);
+      ${M.PHASES.map(phase).join('')}${credits}`);
+    drawMap();
+    // Las letras cambian el alto de los nodos: cuando llegan se vuelven a tirar los cables
+    document.fonts.ready.then(drawMap);
   }
   function stats() {
     closePop();
@@ -726,6 +901,7 @@
     else location.href = '../index.html';
   });
   $('#reset').addEventListener('click', () => { Au.unlock(); load(li); });
+  $('#go').addEventListener('click', () => { $('#go').hidden = true; if (M.solved(S, P)) goOn(250); });
   $('#sound').addEventListener('click', () => { Au.unlock(); Au.toggle(); soundLabel(); });
   $('#hint').addEventListener('click', () => {
     if (won) return;
