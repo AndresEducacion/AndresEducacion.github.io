@@ -530,6 +530,8 @@
     const t = tema(id)?.deck ? tema(id) : DECKS[0];
     $$('[data-deck]').forEach(b => b.setAttribute('aria-current', b.dataset.deck === t.id));
     setHash(`presentaciones/${t.id}`);
+    // Con el foco en la diapositiva las flechas funcionan sin hacer clic antes
+    stage.focus({ preventScroll: true, focusVisible: false });
     if (current === t && slides.length) return;
     let data;
     try { data = await ArtDeck.load(t.deck); } catch { canvas.innerHTML = ''; $('[data-vw-count]').textContent = 'Sin conexión'; return; }
@@ -606,7 +608,9 @@
     });
     $$('[data-go]', vwWin).forEach(b => b.addEventListener('click', () => show(i + Number(b.dataset.go))));
     $('[data-vw-notes]').addEventListener('click', () => { if (!current) return; setFs(false); openLesson(current.id); });
-    stage.addEventListener('keydown', e => {
+    vwWin.addEventListener('keydown', e => {
+      // En un botón, el espacio pulsa el botón
+      if (e.key === ' ' && e.target.closest('button, a')) return;
       if (e.key === 'f' || e.key === 'F') { if (!e.ctrlKey && !e.metaKey && !e.altKey) setFs(!vwWin.classList.contains('fs')); else return; }
       else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') show(i + 1);
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') show(i - 1);

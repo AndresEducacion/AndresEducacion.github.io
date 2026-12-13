@@ -65,15 +65,18 @@
     par: () => io('par.i') + speakerView('par')
   };
 
-  let li = 0, L, S, v, sel = null, drag = null, pops = 0, hints = 0, won = false, over = false, seconds = 0, popCable = null;
+  let li = 0, L, S, v, sel = null, drag = null, pops = 0, slips = 0, hints = 0, won = false, over = false, seconds = 0, popCable = null;
+  let was = { howl: false, silent: false };
   const cam = { x: 0, y: 0, z: 1 };
   const nodes = {}, paths = new Map();
 
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('isde-banco-estrellas')) || {}; } catch { return {}; } },
-    set(i, n) { const s = store.get(); if (n > (s[i] || 0)) { s[i] = n; try { localStorage.setItem('isde-banco-estrellas', JSON.stringify(s)); } catch {} } }
+    set(id, n) { const s = store.get(); if (n > (s[id] || 0)) { s[id] = n; try { localStorage.setItem('isde-banco-estrellas', JSON.stringify(s)); } catch {} } }
   };
   const say = t => { if (t) $('#say').textContent = t; };
+  // Hay más niveles que canciones: se van repitiendo en orden
+  const songOf = i => i % Au.SONGS.length;
   const stars = (n, big) => `<div class="stars${big ? ' big' : ''}" role="img" aria-label="${n} de 3 estrellas">${[1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : ''}"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7.1L12 17.700 5.8 21.300l1.400-7.100L2 9.400l7-.800z"/></svg>`).join('')}</div>`;
   const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -104,7 +107,7 @@
     L = M.LEVELS[i];
     S = M.start(L);
     sel = drag = null;
-    pops = hints = seconds = 0;
+    pops = slips = hints = seconds = 0;
     won = over = false;
     closePop();
     $$('.node', world).forEach(n => n.remove());
@@ -124,10 +127,13 @@
     }
     $('#level-name').textContent = `${i + 1}. ${L.name}`;
     $('#say').textContent = L.brief;
-    const song = Au.SONGS[i];
+    const song = Au.SONGS[songOf(i)];
     $('#now').textContent = `${song.style}: ${song.title}`;
-    Au.song(i);
+    Au.song(songOf(i));
     screen.hidden = true;
+    // Lo que ya venía roto de casa no cuenta como fallo de quien juega
+    const first = M.evaluate(S);
+    was = { howl: first.howl, silent: !!M.silenced(first, L) };
     update();
     arrange();
     fit();
@@ -209,17 +215,19 @@
   const dropTemp = () => $('.temp', wires)?.remove();
 
   // ---------- Acciones ----------
-  function hit(danger, why) {
-    if (!danger) return false;
-    pops++;
-    Au.sfx('pop');
+  function shake(sound, text) {
+    Au.sfx(sound);
     stage.classList.remove('hit');
     void stage.offsetWidth;
     stage.classList.add('hit');
-    say('¡Chasquido en los altavoces! ' + why);
-    return true;
+    say(text);
   }
-  const MUTE_FIRST = 'Antes de tocar cables o phantom, silencia el canal o apaga los amplificadores.';
+  // El motor dice por qué ha sonado; sin motivo, la maniobra era segura
+  function hit(why, head = '¡Chasquido en los altavoces!') {
+    if (!why) return;
+    pops++;
+    shake('pop', head + ' ' + why);
+  }
   function link(p, q) {
     sel = null;
     const r = M.connect(S, p, q);
@@ -227,11 +235,11 @@
       if (r.error) { say(r.error); Au.sfx('no'); }
       return update();
     }
-    const danger = M.plugDanger(S, r.cable);
+    const why = M.plugDanger(S, r.cable);
     S.cables.push(r.cable);
     Au.sfx('plug');
     say(r.note || `Conectado: ${M.PORTS[r.cable.a][3]} con ${M.PORTS[r.cable.b][3]}.`);
-    hit(danger, MUTE_FIRST);
+    hit(why);
     update();
   }
   function openPop(cable, x, y) {
@@ -254,11 +262,11 @@
       Au.sfx(c.broken ? 'no' : 'plug');
       say(c.broken ? 'El tester dice que ese cable está cortado. Quítalo y pon otro.' : 'Ese cable tiene continuidad: está bien.');
     } else {
-      const danger = M.plugDanger(S, c);
+      const why = M.plugDanger(S, c);
       S.cables.splice(S.cables.indexOf(c), 1);
       Au.sfx('unplug');
       say(`Cable quitado: ${M.PORTS[c.a][3]} y ${M.PORTS[c.b][3]} ya no están unidos.`);
-      hit(danger, MUTE_FIRST);
+      hit(why);
     }
     update();
   });
@@ -388,20 +396,20 @@
     const t = e.target.closest('.tog');
     if (t) {
       const n = t.dataset.ch, k = t.dataset.t;
-      const danger = k === 'p48' && M.phantomDanger(S, n);
+      const why = k === 'p48' ? M.phantomDanger(S, n) : '';
       S.ch[n][k] = !S.ch[n][k];
       Au.sfx('tick');
       say(k === 'p48' ? `Phantom del canal ${n.slice(2)} ${S.ch[n][k] ? 'activada' : 'quitada'}.` : `Canal ${n.slice(2)} ${S.ch[n][k] ? 'silenciado' : 'abierto'}.`);
-      hit(danger, MUTE_FIRST);
+      hit(why);
       return update();
     }
     const pw = e.target.closest('[data-power]');
     if (pw) {
-      const k = pw.dataset.power, danger = M.powerDanger(S, k);
+      const k = pw.dataset.power, why = M.powerDanger(S, k);
       S.power[k] = !S.power[k];
       Au.sfx('power');
       say(`${NODES[k][0]}: ${S.power[k] ? 'encendido' : 'apagado'}.`);
-      hit(danger, 'La mesa se enciende antes que los amplificadores y se apaga después.');
+      hit(why);
       update();
     }
   });
@@ -456,12 +464,21 @@
     $$('[data-chips]', world).forEach(box => {
       const spk = box.dataset.chips, list = v[spk];
       // Lo que falta en este altavoz: en el móvil tumbado sustituye a la lista de objetivos
-      const todo = L.goals.filter(([s, id]) => s === spk && !list.some(x => x.id === id));
+      const todo = L.goals.filter(([s, id, want = true]) => s === spk && want && !list.some(x => x.id === id));
+      const fault = x => x.howl ? ' acopla' : x.clip ? ' distorsiona' : L.goals.some(([s, id, want]) => s === spk && id === x.id && want === false) ? ' sobra' : '';
       box.innerHTML = (list.length
-        ? list.map(x => `<span class="chip${x.clip ? ' bad' : ''}">${M.SRC[x.id]}${x.clip ? ' distorsiona' : ''}</span>`).join('')
+        ? list.map(x => `<span class="chip${fault(x) ? ' bad' : ''}">${M.SRC[x.id]}${fault(x)}</span>`).join('')
         : '<span class="quiet">en silencio</span>') + todo.map(([, id]) => `<span class="chip todo">${M.SRC[id]}</span>`).join('');
     });
-    $('#goals').innerHTML = L.goals.map(g => `<li class="${M.met(v, g) ? 'on' : ''}">${M.goalName(g)}</li>`).join('');
+    // Los marcados como «extra» no se ven en los altavoces: en el móvil tumbado se quedan en la lista
+    $('#goals').innerHTML = L.goals.map(g => `<li class="${M.met(v, g, S) ? 'on' : ''}${g[0] === 'off' || g[2] === false ? ' extra' : ''}">${M.goalName(g)}</li>`).join('');
+    const silent = !!M.silenced(v, L);
+    if (!won && !over) {
+      if (v.howl && !was.howl) hit('El micro está recogiendo su propio monitor: baja el envío o la ganancia.', '¡Acople!');
+      if (silent && !was.silent) { slips++; shake('no', '¡La sala se ha quedado en silencio! En directo, silencia solo el canal que vayas a tocar.'); }
+    }
+    was = { howl: v.howl, silent };
+    Au.howl(v.howl && !won && !over && screen.hidden);
     const lives = Math.max(0, LIVES - pops);
     $$('#health i').forEach((i, k) => i.classList.toggle('off', k >= lives));
     $('#health').setAttribute('aria-label', `Salud de los altavoces: ${lives} de ${LIVES}`);
@@ -469,8 +486,8 @@
     drawWires();
     Au.set(v);
     paint(performance.now() / 1000);
-    if (!over && !won && lives === 0) lose('Altavoces dañados', 'Cinco chasquidos han acabado con ellos. Silencia o apaga los amplificadores antes de tocar la señal.');
-    else if (!over && !won && L.goals.every(g => M.met(v, g))) win();
+    if (!over && !won && lives === 0) lose('Altavoces dañados', 'Cinco golpes han acabado con ellos. Silencia o apaga los amplificadores antes de tocar la señal.');
+    else if (!over && !won && M.solved(S, L)) win();
   }
 
   // ---------- Visores: la forma de onda de cada nodo y las ondas de los altavoces ----------
@@ -492,7 +509,7 @@
       i ? g.lineTo(x + i, y) : g.moveTo(x, y);
     }
     g.lineWidth = 3;
-    g.strokeStyle = list.some(x => x.clip) ? '#ff6b6b' : list.length ? '#a6e35f' : '#555b6b';
+    g.strokeStyle = list.some(x => x.clip || x.howl) ? '#ff6b6b' : list.length ? '#a6e35f' : '#555b6b';
     g.stroke();
   }
   function paint(t) {
@@ -511,7 +528,7 @@
       g.fillStyle = '#20232c';
       g.beginPath(); g.arc(70, H / 2, 13 + push / 2, 0, 7); g.fill();
       if (!on) return;
-      g.strokeStyle = list.some(x => x.clip) ? '#ff6b6b' : '#a6e35f';
+      g.strokeStyle = list.some(x => x.clip || x.howl) ? '#ff6b6b' : '#a6e35f';
       g.lineWidth = 6;
       for (let i = 0; i < 4; i++) {
         const k = (t * 1.6 + i / 4) % 1;
@@ -560,19 +577,22 @@
   function win() {
     won = true;
     closePop();
-    const n = pops === 0 && hints === 0 ? 3 : pops + hints <= 2 ? 2 : 1;
-    store.set(li, n);
+    Au.howl(false);
+    const bad = pops + slips;
+    const n = bad === 0 && hints === 0 ? 3 : bad + hints <= 2 ? 2 : 1;
+    store.set(L.id, n);
     const plural = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
-    const how = `En ${mmss(seconds)}, con ${plural(pops, 'chasquido')} y ${plural(hints, 'pista')}.`;
+    const how = `En ${mmss(seconds)}, con ${plural(pops, 'chasquido')}${slips ? ', ' + plural(slips, 'corte') : ''} y ${plural(hints, 'pista')}.`;
     // Un momento para oírlo antes de tapar el sistema
     setTimeout(() => {
       if (!won) return;
       Au.sfx('win');
-      show(`<h2>¡Suena!</h2>${stars(n, true)}<p>${how}</p>
-        ${S.faults.length ? `<h3>Lo que pasaba</h3><ul class="found">${S.faults.map(f => `<li>${f.text}.</li>`).join('')}</ul>` : ''}
+      show(`<h2>${L.goals.some(g => g[0] === 'off') ? 'Recogido' : '¡Suena!'}</h2>${stars(n, true)}<p>${how}</p>
+        ${L.found ? `<h3>Lo que pasaba</h3><ul class="found">${L.found.map(f => `<li>${f}.</li>`).join('')}</ul>` : ''}
+        <h3>Para el próximo bolo</h3><p>${L.lesson}</p>
         <div class="row-btns">${li < M.LEVELS.length - 1 ? `<button type="button" class="btn main" data-go="${li + 1}">Siguiente nivel</button>` : ''}
           <button type="button" class="btn" data-act="listen">Seguir escuchando</button>
-          <button type="button" class="btn" data-go="${li}">Repetir</button>
+          <button type="button" class="btn" data-act="retry">Repetir</button>
           <button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
     }, 1100);
   }
@@ -580,26 +600,47 @@
     over = true;
     closePop();
     Au.sfx('lose');
+    Au.howl(false);
     Au.set({ pal: [], par: [], mon: [] });
     show(`<h2>${title}</h2><p>${text}</p>
-      <div class="row-btns"><button type="button" class="btn main" data-go="${li}">Repetir nivel</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`, 'lost');
+      <div class="row-btns"><button type="button" class="btn main" data-act="retry">Repetir nivel</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`, 'lost');
   }
+  // La ficha del caso, antes de empezar a tocar (y de que corra el reloj)
+  function intro(i) {
+    load(i);
+    const extra = L.time ? `<p>Tienes ${mmss(L.time)}.</p>` : L.keep ? '<p>El concierto está en marcha: no dejes la sala en silencio.</p>' : '';
+    show(`<h2>${i + 1}. ${L.name}</h2><p>${L.brief}</p>${extra}
+      <h3>Para superarlo</h3><ul class="brief-goals">${L.goals.map(g => `<li>${M.goalName(g)}</li>`).join('')}</ul>
+      <div class="row-btns"><button type="button" class="btn main" data-act="listen">Empezar</button><button type="button" class="btn" data-act="menu">Ver niveles</button></div>`);
+    Au.howl(false);
+  }
+  const CHAPTERS = {
+    'Montar': 'Desde cero hasta el bolo completo.',
+    'En directo': 'Con el sistema sonando y sin poder pararlo.',
+    'Averías': 'Algo falla: sigue la señal.',
+    'Contrarreloj': 'Varias averías y poco tiempo.'
+  };
   function menu() {
     closePop();
     const best = store.get();
-    const card = (l, i) => `<button type="button" class="level" data-go="${i}"><b>${i + 1}</b><div><span>${l.name}</span><small>${Au.SONGS[i].style}</small>${stars(best[i] || 0)}</div></button>`;
+    const next = M.LEVELS.findIndex(l => !best[l.id]);
+    const got = M.LEVELS.reduce((sum, l) => sum + (best[l.id] || 0), 0);
+    const playing = seconds > 0 && !won && !over;
+    const card = (l, i) => `<button type="button" class="level${i === next ? ' next' : ''}" data-go="${i}"><b>${i + 1}</b><div><span>${l.name}</span><small>${Au.SONGS[songOf(i)].style}</small>${stars(best[l.id] || 0)}</div></button>`;
     // La frase en inglés es la que pide Telefunken para poder usar sus grabaciones
     const credits = `<div class="credits"><h3>La música</h3><ul>${Au.SONGS.map(s => `<li>${s.title}</li>`).join('')}</ul>
       <p lang="en">All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.</p>
       <p>Grabaciones de <a href="https://www.telefunken-elektroakustik.com/pages/livefromthelab" target="_blank" rel="noopener">Live From The Lab</a>, con los derechos de sus autores e intérpretes.</p></div>`;
-    const group = faults => M.LEVELS.map((l, i) => !!l.faults === faults ? card(l, i) : '').join('');
+    const chapter = ([name, about]) => `<h3>${name} <small>${about}</small></h3><div class="levels">${M.LEVELS.map((l, i) => l.chapter === name ? card(l, i) : '').join('')}</div>`;
+    const go = playing ? '<button type="button" class="btn main" data-act="listen">Volver a la partida</button>'
+      : next >= 0 ? `<button type="button" class="btn main" data-go="${next}">${got ? 'Seguir' : 'Empezar'}: nivel ${next + 1}</button>` : '';
     Au.set({ pal: [], par: [], mon: [] });
+    Au.howl(false);
     show(`<h2>Banco de montaje</h2>
       <p class="turn-hint">Con el móvil en horizontal se ve todo el sistema a la vez.</p>${canFull ? '<button type="button" class="btn main turn" data-act="full">Jugar en horizontal</button>' : ''}
-      <p>Arrastra cables de las salidas a las entradas, enciende, ajusta la mesa y haz que suene. Cada chasquido castiga a los altavoces.</p>
-      <h3>Montar</h3><div class="levels">${group(false)}</div>
-      <h3>Encontrar averías</h3><div class="levels">${group(true)}</div>
-      <div class="row-btns">${seconds && !won && !over ? '<button type="button" class="btn" data-act="listen">Volver a la partida</button>' : ''}<button type="button" class="btn" data-act="sound">${Au.on ? 'Sonido activado' : 'Sonido desactivado'}</button></div>${credits}`);
+      <p>Arrastra cables de las salidas a las entradas, enciende, ajusta la mesa y haz que suene, como en un bolo de verdad.</p>
+      <div class="row-btns">${go}<button type="button" class="btn" data-act="sound">${Au.on ? 'Sonido activado' : 'Sonido desactivado'}</button><span class="total">${got} de ${M.LEVELS.length * 3} estrellas</span></div>
+      ${Object.entries(CHAPTERS).map(chapter).join('')}${credits}`);
   }
   const soundLabel = () => {
     $('#sound').textContent = Au.on ? 'Sonido: sí' : 'Sonido: no';
@@ -609,12 +650,13 @@
     const b = e.target.closest('button');
     if (!b) return;
     Au.unlock();
-    if (b.dataset.go !== undefined) return load(Number(b.dataset.go));
+    if (b.dataset.go !== undefined) return intro(Number(b.dataset.go));
+    if (b.dataset.act === 'retry') return load(li);
     if (b.dataset.act === 'menu') return menu();
     if (b.dataset.act === 'full') return toggleFull();
     if (b.dataset.act === 'sound') { Au.toggle(); soundLabel(); b.textContent = Au.on ? 'Sonido activado' : 'Sonido desactivado'; return; }
     screen.hidden = true;
-    if (v) Au.set(v);
+    if (v) { Au.set(v); Au.howl(v.howl && !won && !over); }
   });
   $('#menu-btn').addEventListener('click', menu);
 

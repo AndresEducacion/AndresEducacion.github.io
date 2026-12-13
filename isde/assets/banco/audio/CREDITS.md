@@ -12,11 +12,11 @@ autores e intérpretes. No están cubiertos por la licencia del resto del reposi
 | Carpeta | Estilo | Artista y canción |
 |---|---|---|
 | soul | Soul | Allen Stone, «Naturally» |
-| jazz | Jazz | Moorea Masa & Swatkins, «Honey» |
+| rnb | R&B | Moorea Masa & Swatkins, «Honey» |
 | rock | Rock | Jeffery John Band, «Pull Yourself Together» |
 | funk | Funk | Bernard Purdie & Friends, «It's Your Thing» (versión de The Isley Brothers) |
 | reggae | Reggae | Will Evans and Rising Tide, «Me and My Crew» |
 | hiphop | Hip hop | Dom McLennon, «First Offering» |
 | ska | Ska | Catbite, «Bad Influence» |
-| electronica | Electrónica | Escaper, «Galaxy» |
+| fusion | Fusión | Escaper, «Galaxy» |
 | folk | Folk | Mipso, «People Change» |

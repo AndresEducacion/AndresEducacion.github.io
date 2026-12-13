@@ -10,19 +10,19 @@ window.Sonido = (() => {
   });
   const SONGS = [
     tf('soul', 'Soul', 'Allen Stone, «Naturally»', false),
-    tf('jazz', 'Jazz', 'Moorea Masa & Swatkins, «Honey»'),
+    tf('rnb', 'R&B', 'Moorea Masa & Swatkins, «Honey»'),
     tf('rock', 'Rock', 'Jeffery John Band, «Pull Yourself Together»'),
     tf('funk', 'Funk', 'Bernard Purdie & Friends, «It’s Your Thing»'),
     tf('reggae', 'Reggae', 'Will Evans and Rising Tide, «Me and My Crew»'),
     tf('hiphop', 'Hip hop', 'Dom McLennon, «First Offering»'),
     tf('ska', 'Ska', 'Catbite, «Bad Influence»'),
-    tf('electronica', 'Electrónica', 'Escaper, «Galaxy»'),
+    tf('fusion', 'Fusión', 'Escaper, «Galaxy»'),
     tf('folk', 'Folk', 'Mipso, «People Change»')
   ];
   const SOURCES = ['mic', 'con', 'bass'];
   const SPEAKERS = { pal: [-.75, 1], par: [.75, 1], mon: [0, .55] };
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  let ctx, master, fx, on = true, last = null, wanted = 0, playing = null, sources = [];
+  let ctx, master, fx, on = true, last = null, wanted = 0, playing = null, turn = 0, sources = [];
   const gains = {}, inputs = {}, buffers = new Map();
   try { on = localStorage.getItem('isde-banco-sonido') !== 'no'; } catch {}
 
@@ -73,11 +73,13 @@ window.Sonido = (() => {
     wanted = i;
     if (!ctx || playing === i) return;
     playing = i;
+    // Si se cambia de nivel dos veces seguidas, solo arranca la última petición
+    const mine = ++turn;
     sources.forEach(s => s.stop());
     sources = [];
     const s = SONGS[i];
     Promise.all(SOURCES.map(id => s[id] && load(s[id][0]))).then(list => {
-      if (playing !== i) return;
+      if (turn !== mine) return;
       const at = ctx.currentTime + .05;
       SOURCES.forEach((id, k) => {
         if (!list[k]) return;
@@ -145,6 +147,20 @@ window.Sonido = (() => {
   };
   const sfx = name => { if (ctx && on) SFX[name]?.(); };
 
+  // El pitido del acople, que crece mientras dura
+  let ring = null;
+  function howl(want) {
+    if (!ctx || !!ring === !!want) return;
+    if (!want) { ring.stop(); ring = null; return; }
+    ring = ctx.createOscillator();
+    const g = ctx.createGain();
+    ring.frequency.value = 2400;
+    g.gain.setValueAtTime(.001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.06, ctx.currentTime + 1.2);
+    ring.connect(g).connect(fx);
+    ring.start();
+  }
+
   function toggle() {
     on = !on;
     try { localStorage.setItem('isde-banco-sonido', on ? 'si' : 'no'); } catch {}
@@ -155,5 +171,5 @@ window.Sonido = (() => {
   const resume = () => { if (ctx && !document.hidden) ctx.resume(); };
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
 
-  return { unlock, set, sfx, song, toggle, pause, resume, SONGS, get on() { return on; } };
+  return { unlock, set, sfx, song, howl, toggle, pause, resume, SONGS, get on() { return on; } };
 })();
