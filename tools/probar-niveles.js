@@ -55,15 +55,14 @@ const SOL = {
   completo: [BAND, ['off amp', 'off mon', 'p48 ch2', 'p48 ch3', 'off desk']],
   directo: [
     [...cab(['bass.o di.i', 'di.o ch3.i']), 'p48 ch3', ...ch('ch3', 5, 6)],
-    ['mute ch1', 'unplug ch1.i', 'plug mic.o ch1.i', 'open ch1'],
     ['main 0', 'unplug par.i', 'plug amp.b par.i', 'main 7']],
   sinsenal: [['mute ch3', 'p48 ch3', 'open ch3'], ['main 7', 'on amp'], ['send ch1 6', 'on mon']],
   ajustes: [
     ['gain ch1 5'], ['send ch1 6'],
     ['off amp', 'off mon', 'unplug amp.i', 'unplug mon.i', 'plug main.o amp.i', 'plug aux.o mon.i', 'on mon', 'on amp']],
   antes: [
-    ['mute ch2', 'unplug ch2.i', 'plug con.o ch2.i', 'open ch2', 'gain ch3 5', 'open ch1'],
-    ['off amp', 'unplug amp.i', 'plug main.o amp.i', 'on amp', 'mute ch2', 'p48 ch2', 'open ch2', 'fader ch3 6', 'gain ch1 5']],
+    ['gain ch3 5', 'open ch1'],
+    ['mute ch2', 'p48 ch2', 'open ch2', 'fader ch3 6', 'gain ch1 5']],
   graves: [fx('ch1', { hpf: 100 }), fx('ch2', { hpf: 100 })],
   frecuencia: [fx('ch1', { hpf: 100 }), fx('ch1', { hpf: 125 })],
   decidir: [fx('ch1', { hpf: 100 }), [...fx('ch1', { hpf: 100 }), ...fx('ch3', { hpf: 0 })]],

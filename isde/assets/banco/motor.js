@@ -299,10 +299,6 @@
         brief: 'El concierto ya ha empezado y falta el bajo. Súmalo sin cortar la voz y sin chasquidos.',
         setup: s => { pull(s, 'di.i'); pull(s, 'ch3.i'); s.ch.ch3 = blank().ch.ch3; },
         lesson: 'Un canal con el fader y el envío abajo no deja pasar golpes: se conecta, se ajusta y después se sube.' },
-      { name: 'Cambio de cable', goals: BAND, keep: ['bass'],
-        brief: 'La voz se ha cortado en mitad de una canción y el resto sigue tocando. Cambia lo que falle sin parar el concierto.',
-        setup: s => cut(s, 'ch1.i'), found: ['El cable de la voz estaba cortado'],
-        lesson: 'Antes de tocar un cable en directo, silencia su canal. Lo demás sigue sonando.' },
       { name: 'Un lado en silencio', goals: BAND,
         brief: 'La PA derecha no suena. Arréglalo sin dar un golpe a los altavoces.',
         setup: s => cut(s, 'par.i'), found: ['El cable Speakon de la PA derecha estaba cortado'],
@@ -339,13 +335,13 @@
     { id: 'antes', chapter: 'Averías', name: 'Antes de abrir puertas', nodes: ALL, parts: [
       { name: 'Prueba de sonido', goals: BAND,
         brief: 'En la prueba de sonido hay varios fallos a la vez. Sigue la señal canal por canal.',
-        setup: s => { cut(s, 'ch2.i'); s.ch.ch3.gain = 0; s.ch.ch1.mute = true; },
-        found: ['El cable del micro aéreo estaba cortado', 'La ganancia del canal 3 estaba a cero', 'El canal 1 estaba silenciado'],
-        lesson: 'Canal por canal: medidor, silencio, fader. Lo que no mueve el medidor falla antes de la mesa.' },
+        setup: s => { s.ch.ch3.gain = 0; s.ch.ch1.mute = true; },
+        found: ['La ganancia del canal 3 estaba a cero', 'El canal 1 estaba silenciado'],
+        lesson: 'Canal por canal: medidor, silencio, fader. Si el medidor no se mueve, mira la fuente y la ganancia.' },
       { name: 'Con el público dentro', goals: BAND,
         brief: 'La sala ya está llena y algo más ha fallado. Revisa todo el sistema antes de empezar.',
-        setup: s => { cut(s, 'amp.i'); s.ch.ch2.p48 = false; s.ch.ch3.fader = 0; s.ch.ch1.gain = 10; },
-        found: ['El cable de MAIN a la etapa estaba cortado', 'Faltaba la phantom del canal 2', 'El fader del canal 3 estaba abajo', 'La ganancia del canal 1 estaba tan alta que recortaba'],
+        setup: s => { s.ch.ch2.p48 = false; s.ch.ch3.fader = 0; s.ch.ch1.gain = 10; },
+        found: ['Faltaba la phantom del canal 2', 'El fader del canal 3 estaba abajo', 'La ganancia del canal 1 estaba tan alta que recortaba'],
         lesson: 'Con la sala llena cada golpe lo oye todo el mundo: revisa con calma y en orden.' } ] }
   ];
   LEVELS.forEach(l => { l.phase = 0; });
