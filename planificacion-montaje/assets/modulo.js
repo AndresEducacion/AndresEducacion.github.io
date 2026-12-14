@@ -5,6 +5,7 @@ window.MODULO = {
   titulo: 'Planificación del montaje y postproducción',
   cap: 'var(--cap-montaje)',
   boot: 'montaje_ok',
+  reels: true,
   // c: color de la carpeta (sacado de su presentación)
   temas: [
     { id: 'ut2', code: 'UT2', label: 'UT2 Planos y cortes', title: 'Planos, cortes y reglas del montaje', c: 'var(--cap)', span: 1120,

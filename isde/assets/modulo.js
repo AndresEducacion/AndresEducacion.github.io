@@ -5,6 +5,7 @@ window.MODULO = {
   titulo: 'Instalaciones de Sonorización de Eventos',
   cap: 'var(--cap-isde)',
   boot: 'isde_ok',
+  reels: true,
   temas: [
     { id: 'sonido1', code: '01', label: 'Acústica', title: 'Fundamentos de acústica', c: 'var(--cap)', lesson: 'lessons/sonido1.html', deck: 'slides/sonido1.json', pptx: 'slides/sonido1.pptx',
       desc: 'Elementos de un sistema de sonido, fundamentos físicos, decibelios, reverberación y efecto del ambiente.' },

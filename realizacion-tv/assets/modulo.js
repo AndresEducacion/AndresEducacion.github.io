@@ -5,6 +5,7 @@ window.MODULO = {
   titulo: 'Procesos de Realización de Televisión',
   cap: 'var(--cap-prtv)',
   boot: 'prtv_ok',
+  reels: true,
   temas: [
     { id: 'ut2', code: 'UT2', label: 'Informativos', title: 'Emisión de piezas de vídeo y fuentes en informativos', c: 'var(--cap)', lesson: 'lessons/ut2.html',
       span: 1120, deck: 'slides/ut2.json', pptx: 'slides/ut2.pptx',

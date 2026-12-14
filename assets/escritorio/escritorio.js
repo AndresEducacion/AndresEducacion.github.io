@@ -8,6 +8,7 @@
 //   temas     [{ id, code, label, title, desc, c, span, lesson, deck, pptx }]  (lesson, deck y pptx son opcionales)
 //   accesos   [{ title, go: [tema, apartado], icon, note }]
 //   apps      programas propios { nombre: { name, title, icon, c, style, body, hash, open(win, arg), close(win) } }
+//   reels     true para tener la app Reels (reels.html y feed.json del módulo)
 //   onLesson  se llama con el contenido de la lección ya puesto en Apuntes y la dirección de la lección
 //             (las piezas de programación de codigo.js se montan desde ahí)
 // No lleva datos de ningún centro ni fechas de ningún curso: sirve igual en cualquier sitio y cualquier año.
@@ -15,7 +16,20 @@
 // Lo que hace el alumno (diapositiva en la que se quedó, casillas marcadas) se guarda en localStorage.
 (() => {
   const CFG = window.MODULO;
-  const EXTRA = CFG.apps || {};
+  const EXTRA = { ...CFG.apps };
+  // Reels (../feed/feed.js) es una página aparte: se carga al abrirla y al cerrar la ventana se calla
+  if (CFG.reels) EXTRA.reels = {
+    name: 'Reels', title: 'Reels', icon: 'play', c: CFG.cap, hash: 'reels',
+    style: '--x:120px;--y:12px;--w:520px;--h:820px',
+    body: '<iframe data-src="reels.html" allow="autoplay; encrypted-media; fullscreen" title="Reels" style="display:block;width:100%;height:100%;border:0;background:#101114"></iframe>',
+    open: win => {
+      const f = win.querySelector('iframe');
+      if (f.getAttribute('src')) return f.contentWindow?.reanudaReels?.();
+      f.addEventListener('load', () => f.contentWindow.addEventListener('pointerdown', () => win.dispatchEvent(new Event('pointerdown'))));
+      f.src = f.dataset.src;
+    },
+    close: win => win.querySelector('iframe').contentWindow?.pausaReels?.()
+  };
   const TEMAS = CFG.temas;
   const LECCIONES = TEMAS.filter(t => t.lesson);
   const DECKS = TEMAS.filter(t => t.deck);

@@ -5,6 +5,7 @@ window.MODULO = {
   titulo: 'Desarrollo de Entornos Interactivos Multidispositivo',
   cap: 'var(--cap-deim)',
   boot: 'deim_ok',
+  reels: true,
   temas: [
     { id: 'codigo1', code: '01', label: 'p5.js', title: 'Fundamentos de programación en p5.js', c: 'var(--cap)', lesson: 'lessons/codigo1.html',
       span: 1120, deck: 'slides/ia-sketch.json', pptx: 'slides/ia-sketch.pptx',

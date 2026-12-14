@@ -23,6 +23,16 @@ El material es atemporal y vale para cualquier centro: sin horas, calendario, no
 
 Los tests de repaso van en la propia lección, como una lista `<ol class="repaso" data-key="tema">` (formato explicado en `assets/escritorio/repaso.js`); el módulo carga ese archivo y llama a `Repaso.mount` desde `onLesson`. El banco de montaje de ISDE (`isde/lessons/banco.html`) es un juego en una página aparte que el escritorio abre como programa: la lógica de señal y los niveles están en `isde/assets/banco/motor.js` (cada nivel es una entrada de `LEVELS` con sus aparatos, objetivos y, si arranca montado, su `setup` con las averías; `node tools/probar-niveles.js` comprueba que todos se pueden ganar), el editor de nodos en `juego.js` y el audio en `sonido.js` (canciones en `audio/`, que se van repartiendo entre los niveles, de Telefunken Live From The Lab, solo para uso educativo y no comercial; créditos en `audio/CREDITS.md`). Se juega en ordenador y en móvil.
 
+## Reels
+
+Cada módulo tiene su selección de vídeos cortos en `<módulo>/reels.html`, con un modo **Scroll** (un vídeo por pantalla) y un modo **Selección** (en rejilla). En el escritorio es la app «Reels» (`reels: true` en `assets/modulo.js`). El motor común es `assets/feed/` y la lista de cada módulo, `<módulo>/feed.json` (formato al principio de `assets/feed/feed.js`). Los reels de Instagram se tocan para verlos (algunos solo se abren en Instagram); los de YouTube y los vídeos propios arrancan solos, en silencio.
+
+Para añadir desde el organizador de Instagram: marca la publicación como útil, etiquétala con el módulo (`deim`, `isde`, `prtv`, `montaje`, o con tema, `isde:sonido2`) y ejecuta:
+
+```bash
+node tools/publicar-feed.js
+```
+
 ## Normativa
 
 `normativa/` es la consulta de leyes para el alumnado: por módulo y por comunidad, con enlaces al BOE y al boletín autonómico, las dudas habituales y, marcado aparte como ejemplo (no es normativa), los criterios de una programación. Los datos están en `normativa/datos.js`; para añadir una comunidad basta otra entrada en `comunidades`. La misma consulta se abre como programa dentro de los módulos que son escritorio. Las normas cambian: al revisar los enlaces hay que actualizar la fecha `revisado`.
