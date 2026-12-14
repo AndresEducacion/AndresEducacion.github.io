@@ -25,11 +25,13 @@ Los tests de repaso van en la propia lección, como una lista `<ol class="repaso
 
 ## Mesa de mezclas de ISDE
 
-Simulador de mesa digital inspirado en la X32 (`isde/lessons/mesa.html`), que el escritorio abre como el programa «Mesa» (`isde/index.html#mesa`). No es oficial ni usa marcas. La superficie, la pantalla con sus seis encoders y los botones siguen la distribución del manual de la X32 Compact, con el tema oscuro del sistema «consola» de la web (`assets/consola/tokens.css`). El código está en `isde/assets/mesa/`: `estado.js` (el modelo de la mesa, escenas y escala de faders), `practicas.js` (cada práctica con su escena de partida y los pasos que se comprueban solos), `fuentes.js` (instrumentos y voces generados por código, para cuando no hay grabación), `audio.js` y `procesos.js` (motor Web Audio; puerta y compresor en un AudioWorklet) e `interfaz.js` (la superficie). Al añadir una práctica, añade su solución a `tools/probar-mesa.js` y ejecuta `node tools/probar-mesa.js`.
+Simulador de mesa digital inspirado en la X32 (`isde/lessons/mesa.html`), que el escritorio abre como el programa «Mesa» (`isde/index.html#mesa`). No es oficial ni usa marcas. La superficie, la pantalla con sus seis encoders y los botones siguen la distribución del manual de la X32 Compact, con el tema oscuro del sistema «consola» de la web (`assets/consola/tokens.css`). El código está en `isde/assets/mesa/`: `estado.js` (el modelo de la mesa, escenas y escala de faders), `practicas.js` (la parte de aprender: el paso a paso y los casos reales, cada uno con su escena de partida), `fuentes.js` (instrumentos y voces generados por código, para cuando no hay grabación), `audio.js` y `procesos.js` (motor Web Audio; puerta y compresor en un AudioWorklet) e `interfaz.js` (la superficie). Al añadir un paso o un caso, añade su solución a `tools/probar-mesa.js` y ejecuta `node tools/probar-mesa.js`.
+
+El panel «Aprender» tiene dos partes. **Paso a paso**: 10 unidades desde cero (la mesa, faders y capas, Solo, previo, puerta, EQ, compresor, pan y Main, monitores y escenas); cada paso pide una sola acción, señala el control y se da por hecho solo. **Casos reales**: 11 problemas contados como pasan en un ensayo o un directo, sin decir qué tocar; se comprueban a petición, con pistas opcionales y una explicación al resolverlos. Están escritos para quien no ha estado en un directo: cada ficha dice quién habla, qué pasa, las metas que hay que cumplir, el camino del sonido y las palabras que hacen falta.
 
 La banda que suena es un tramo en bucle de un multipista de TELEFUNKEN (`isde/assets/mesa/audio/`, ver su `CREDITS.md`). Son solo para uso educativo y no comercial; sin ellos, la mesa usa las fuentes generadas.
 
-Fase 1: 16 canales, 8 buses, Main LR, Channel Strip, Sends on Fader, escenas en JSON y prácticas 1 a 3. Quedan 32 canales, 16 buses, DCA, mute groups, ruteo y prácticas 4 a 6 (fase 2), y efectos y matrices (fase 3). Las simplificaciones respecto a la mesa real se ven dentro, en «Diferencias».
+Fase 1: 16 canales, 8 buses, Main LR, Channel Strip, Sends on Fader, escenas en JSON y la parte de aprender. Quedan 32 canales, 16 buses, DCA, mute groups, ruteo y sus ejercicios (fase 2), y efectos y matrices (fase 3). Las simplificaciones respecto a la mesa real se ven dentro, en «Diferencias».
 
 ## Reels
 
@@ -85,6 +87,10 @@ python -m http.server 8765
 ```
 
 y abrir <http://localhost:8765>.
+
+## Visitas
+
+`assets/contador.js` cuenta las visitas con [GoatCounter](https://www.goatcounter.com), sin cookies. Está apagado hasta que se escriba en `CODIGO` el de la cuenta; las cifras se ven en `https://<código>.goatcounter.com`. Cada página que se ve lo carga en su `<head>` (las que solo redirigen, no), y el escritorio anota además qué apuntes y presentaciones se abren. Al crear una página nueva, añade la etiqueta.
 
 ## Publicar en GitHub Pages
 

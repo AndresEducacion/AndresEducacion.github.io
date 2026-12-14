@@ -1,167 +1,571 @@
-// Las prácticas guiadas. Cada una tiene su escena de partida y una lista de pasos que se comprueban solos
-// mirando el estado de la mesa. Un paso «sticky» queda hecho una vez conseguido (seleccionar, escuchar…);
-// los demás tienen que seguir cumpliéndose para dar la práctica por buena.
-// Al añadir una práctica, añade su solución a tools/probar-mesa.js.
+// La parte de aprender. Dos cosas distintas:
+//   UNITS  el paso a paso: cada unidad es una escena de partida y pasos de una sola acción, que se comprueban solos.
+//   CASES  casos reales: un problema contado, sin decir qué tocar; se comprueba cuando quien practica lo pide.
+// Las comprobaciones miran el estado de la mesa (s) y, en el paso a paso, qué se está viendo (ui).
+// Al añadir un paso o un caso, añade su solución a tools/probar-mesa.js.
 (() => {
   const E = typeof module !== 'undefined' ? require('./estado.js') : window.Estado;
   const db = v => E.fmtDb(v);
   const sel = (s, t, i) => s.sel.t === t && s.sel.i === i;
+  const between = (v, a, b) => v >= a && v <= b;
 
-  const KICK = 0, BASS = 3, VOX = 7;
+  const KICK = 0, SNARE = 1, OH = 2, BASS = 3, GTR = 4, VOX = 7, HAT = 8, HORNS = 13, HOST = 14;
 
-  // Con un canal seleccionado, los faders de entrada vuelven a ser la mezcla de sala: hay que avisarlo
-  const notSending = s => s.sof && sel(s, 'bus', 0) ? '' : 'Ahora los faders de la izquierda no son envíos al Bus 1: pulsa Select en el Bus 1 con Sends on Fader encendido.';
-
-  // Umbral correcto para la puerta del bombo: por encima de lo que se cuela y por debajo del golpe
+  // Umbral correcto para la puerta del bombo: por encima de lo que se cuela y por debajo del golpe.
+  // Tocando, no todos los golpes llegan igual de fuertes: de ahí el margen de arriba
   function gateWindow(s) {
     const hit = E.inputPeak(s, KICK);
-    return [hit - E.SOURCES.bombo.bleed + 2, hit - 8];   // tocando, no todos los golpes llegan igual de fuertes
+    return [hit - E.SOURCES.bombo.bleed + 2, hit - 8];
   }
   function gateProblem(s) {
     const g = s.channels[KICK].gate, [min, max] = gateWindow(s);
     if (E.clipping(s, KICK)) return 'El bombo está recortando en la entrada: baja primero su Gain.';
     if (g.thr < min) return `Lo que se cuela de la caja (unos ${db(min - 2)}) supera el Threshold y abre la puerta: súbelo.`;
-    if (g.thr > max) return `Con el Threshold en ${db(g.thr)} la puerta se come el golpe o ni siquiera abre: bájalo.`;
+    if (g.thr > max) return `Con el Threshold en ${db(g.thr)} la puerta se come golpes o ni siquiera abre: bájalo.`;
     if (g.range < 10) return 'Con tan poco Range la puerta apenas atenúa. Súbelo.';
     if (g.hold + g.rel > 700) return 'Con un Hold y un Release tan largos la puerta no llega a cerrarse entre golpe y golpe.';
     return '';
   }
+  // Para la ganancia: dónde están los picos y hacia dónde hay que ir
+  const gainAdvice = i => s => {
+    const pk = E.inputPeak(s, i);
+    if (pk <= E.OFF) return 'No llega señal: mira si necesita 48V.';
+    if (pk > 0) return 'Está recortando: baja el Gain.';
+    if (pk > -12) return `Picos en ${E.fmtDb(pk, ' dBFS')}: un poco menos.`;
+    if (pk < -18) return `Picos en ${E.fmtDb(pk, ' dBFS')}: un poco más.`;
+    return '';
+  };
+  const goodGain = (s, i) => between(E.inputPeak(s, i), -18, -12);
 
-  const LIST = [
+  // ---------- Paso a paso ----------
+  // Un paso: qué hacer (una sola cosa), para qué, dónde está y cuándo se da por hecho
+  const step = (text, note, look, check, feedback) => ({ text, note, look, check, feedback });
+  // Un paso que solo se lee: se pasa con «Siguiente»
+  const info = (text, note, look = []) => ({ text, note, look, info: true });
+
+  const fresh = change => () => {
+    const s = E.blank();
+    s.sel = { t: 'main', i: 0 };
+    change?.(s);
+    return s;
+  };
+  // Los pasos que se repiten en varias unidades
+  const pick = (i, name, note = 'Select elige el canal que vas a editar arriba, en el Channel Strip.') =>
+    step(`Pulsa **Select** en el canal ${i + 1}, **${name}**.`, note, ['sel-ch-' + i], s => sel(s, 'ch', i));
+  const soloOn = (i, name) =>
+    step(`Pulsa **Solo** en ${name} para oírlo sin el resto.`, 'Solo va a tus auriculares. Lo que oye el público no cambia.', ['solo-ch-' + i], s => s.channels[i].solo);
+  const soloOff = step('Quita el Solo para volver a oír toda la banda.', 'Es lo primero que se olvida: si oyes raro, mira si queda algún Solo.', ['clear-solo'], s => !E.anySolo(s));
+
+  const UNITS = [
     {
-      id: 'ganancia', title: 'Gain staging',
-      goal: 'Deja la voz con picos entre −18 y −12 dBFS, sin recortar.',
-      lesson: { tema: 'sonido2', sec: 'preamp', label: 'Sonido 2 · Preamp' },
-      setup() {
-        const s = E.blank();
-        s.channels.forEach((c, i) => { c.mute = i !== VOX; });
-        s.channels[VOX].gain = 0;
-        s.channels[VOX].fader = E.OFF;
-        return s;
-      },
+      id: 'conocer', title: 'Conoce la mesa', goal: 'Qué es cada zona y cómo se elige lo que vas a tocar.',
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' },
+      setup: fresh(),
       steps: [
-        { text: 'Pulsa **Select** en el canal 8, **Voz**. El resto está silenciado para que la oigas sola.', sticky: true, look: ['sel-ch-7'],
-          hint: 'Select está arriba de cada fader. El canal 8 es el último de la capa Inputs 1-8.',
-          check: s => sel(s, 'ch', VOX) },
-        { text: 'Sube el **Gain** (arriba, en Preamp) hasta que los picos queden entre −18 y −12 dBFS.',
-          look: ['gain'],
-          hint: 'Arrastra el mando Gain hacia arriba y mira el número de pico. Parte de muy abajo: un micrófono da poca señal.',
-          check: s => { const pk = E.inputPeak(s, VOX); return pk >= -18 && pk <= -12; },
-          why: s => {
-            const pk = E.inputPeak(s, VOX);
-            if (pk > 0) return 'Está recortando: la señal llega al tope digital y se deforma. Baja el Gain.';
-            if (pk > -12) return `Los picos están en ${E.fmtDb(pk, ' dBFS')}: queda poco margen hasta el recorte. Baja un poco.`;
-            if (pk < -18) return `Los picos están en ${E.fmtDb(pk, ' dBFS')}: aún llega floja.`;
-            return '';
-          } },
-        { text: 'Ahora sube el **fader** de la voz a la zona de 0 dB. El Gain ajusta lo que entra; el fader, cuánto va a la mezcla.',
-          look: ['fader-ch-7'],
-          hint: '0 dB (unity) está a tres cuartos del recorrido. Con doble clic en el fader va solo.',
-          check: s => { const c = s.channels[VOX]; return !c.mute && c.fader >= -5 && c.fader <= 5; },
-          why: s => s.channels[VOX].mute ? 'El canal de la voz está en Mute.' : '' }
+        info('Una mesa de mezclas junta lo que llega de cada micrófono o instrumento y lo reparte a los altavoces.',
+          'Aquí hay una banda tocando unos compases en bucle: cada instrumento entra por su propio canal.'),
+        step('Pulsa **¿Qué es cada zona?**, arriba. Lee el dibujo y pulsa en cualquier sitio para cerrarlo.', 'Es el mapa de la mesa. En el móvil no está (cada zona tiene ya su pestaña): pasa al siguiente.', ['guide-btn'], (s, ui) => ui.guided || ui.phone),
+        info('Abajo a la izquierda están los **Inputs**: un fader por cada micrófono o línea que entra.', 'Cada columna es un canal, con su nombre y su color.', ['bank-in']),
+        info('En el centro, los **Buses**: mezclas aparte, sobre todo para los monitores del escenario.', 'Quien toca puede oír una mezcla distinta de la que oye el público.', ['bank-grp']),
+        info('A la derecha, el **Main**: la mezcla que sale por los altavoces de la sala.', 'Es la última parada de todo lo que oye el público.', ['bank-main']),
+        pick(VOX, 'Voz'),
+        info('Arriba, el **Channel Strip** ya edita la voz: lo que toques ahí afecta solo a ese canal.', 'En la mesa real hay un solo juego de mandos para todos los canales: por eso primero se elige.', ['strip-area']),
+        pick(KICK, 'Bombo', 'Fíjate en el rótulo de arriba: ahora los mandos son los del bombo.'),
+        info('La **pantalla** enseña por dentro el canal elegido, y los seis mandos de debajo cambian lo que se ve en ella.', 'En Home, el recorrido va en el orden en que la señal atraviesa el canal.', ['screen-area'])
       ]
     },
     {
-      id: 'bombo', title: 'Limpia el bombo',
-      goal: 'Bombo con todos sus graves y la puerta abriendo solo con sus golpes.',
-      lesson: { tema: 'sonido2', sec: 'gate', label: 'Sonido 2 · Puerta de ruido' },
-      setup() {
-        const s = E.blank();
-        s.channels[KICK].lowcut = { on: true, f: 160 };
-        s.sel = { t: 'ch', i: VOX };
-        return s;
-      },
+      id: 'fader', title: 'Fader, Mute y capas', goal: 'Subir, bajar, silenciar y llegar a los canales 9 a 16.',
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' },
+      setup: fresh(s => { s.sel = { t: 'ch', i: VOX }; }),
       steps: [
-        { text: 'Selecciona el canal 1, **Bombo**, y pulsa su **Solo** para escucharlo sin el resto.', sticky: true, look: ['sel-ch-0', 'solo-ch-0'],
-          hint: 'Select elige el canal que editas; Solo lo manda a tus auriculares.',
-          check: s => sel(s, 'ch', KICK) && s.channels[KICK].solo },
-        { text: 'Alguien ha dejado puesto el **Low Cut** y le está quitando los graves. Desactívalo.',
-          look: ['lowcut-btn'],
-          hint: 'En Preamp, el botón Low Cut.',
-          check: s => !s.channels[KICK].lowcut.on },
-        { text: 'Activa la puerta: botón **Gate**.',
-          look: ['gate-btn'],
-          hint: 'La sección Gate tiene su botón y su mando de Threshold. View abre todos sus parámetros.',
-          check: s => s.channels[KICK].gate.on },
-        { text: 'Ajusta el **Threshold** para que la puerta se abra en cada golpe y se cierre entre ellos.',
-          look: ['gate-thr', 'gate-view'],
-          hint: 'Pulsa View en Gate: verás el nivel que entra y la marca del umbral. Ponla entre el golpe y la caja que se cuela.',
-          check: s => s.channels[KICK].gate.on && !gateProblem(s),
-          why: s => s.channels[KICK].gate.on ? gateProblem(s) : '' },
-        { text: 'Quita el **Solo** para volver a la mezcla de sala.',
-          look: ['solo-ch-0', 'clear-solo'],
-          hint: 'Puedes pulsar otra vez Solo, o Clear Solo encima del fader Main.',
-          check: (s, memo) => !!memo.done[0] && !E.anySolo(s) }
+        step('Baja el **fader** de la voz (canal 8) hasta abajo del todo.', 'El fader decide cuánto de ese canal va a la sala. Abajo del todo es −∞: nada.', ['fader-ch-7'], s => s.channels[VOX].fader <= -80),
+        step('Súbelo hasta **0 dB**. Con doble clic va solo.', '0 dB, o «unity», es el punto en el que el fader ni suma ni resta.', ['fader-ch-7'], s => between(s.channels[VOX].fader, -1, 1)),
+        step('Pulsa **Mute** en la voz.', 'Silencia el canal sin mover el fader: la mezcla queda donde estaba.', ['fader-ch-7'], s => s.channels[VOX].mute),
+        step('Pulsa **Mute** otra vez para que vuelva.', 'Con el botón encendido, el canal está callado.', ['fader-ch-7'], s => !s.channels[VOX].mute),
+        step('Pulsa la capa **Inputs 9-16**.', 'Hay más canales que faders: las capas cambian qué controlan los mismos ocho.', ['layer-in-1'], s => s.layerL === 1),
+        step('Ahora el sexto fader es el canal 14, **Metales**. Bájalo del todo.', 'El fader es el mismo de antes, pero controla otro canal.', ['fader-ch-13'], s => s.channels[HORNS].fader <= -80),
+        step('Vuelve a la capa **Inputs 1-8**.', 'Antes de tocar un fader, mira en qué capa estás.', ['layer-in-0'], s => s.layerL === 0)
       ]
     },
     {
-      id: 'monitor', title: 'Mezcla de monitor',
-      goal: 'En el Bus 1, una mezcla para quien canta: mucha voz y menos bajo, sin mover la mezcla de sala.',
+      id: 'solo', title: 'Escuchar: Solo y medidores', goal: 'Saber qué entra y oír una sola cosa.',
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
-      setup() {
-        const s = E.blank();
-        s.sel = { t: 'ch', i: KICK };
-        return s;
-      },
+      setup: fresh(),
       steps: [
-        { text: 'Pulsa **Select** en el **Bus 1** (Mon voz), en los faders de la derecha.', sticky: true,
-          look: ['sel-bus-0'],
-          hint: 'La capa de la derecha tiene que ser Bus 1-8.',
-          check: s => sel(s, 'bus', 0) },
-        { text: 'Activa **Sends on Fader**: los faders de la izquierda pasan a ser los envíos a ese bus.', sticky: true,
-          look: ['sof'],
-          hint: 'El botón está entre los dos grupos de faders.',
-          check: s => s.sof && sel(s, 'bus', 0) },
-        { text: 'Pulsa **Solo** en el Bus 1 para escuchar lo que va a oír quien canta.', sticky: true,
-          look: ['solo-bus-0'],
-          hint: 'Sin Solo estás oyendo la sala, no el monitor.',
-          check: s => s.buses[0].solo },
-        { text: 'Sube el envío de la **voz** (canal 8) hasta −10 dB o más.',
-          look: ['fader-ch-7'],
-          hint: 'Con Sends on Fader activo, mueve el fader del canal 8.',
-          check: s => s.channels[VOX].sends[0] >= -10 && !s.buses[0].mute && s.buses[0].fader > -20,
-          why: s => s.buses[0].mute || s.buses[0].fader <= -20 ? 'El máster del Bus 1 está en Mute o muy bajo: no va a llegar nada al monitor.' : s.channels[VOX].sends[0] < -10 ? notSending(s) : '' },
-        { text: 'Añade el **bajo** (canal 4) para que se oiga, pero al menos 6 dB por debajo de la voz.',
-          look: ['fader-ch-3'],
-          hint: 'El bajo ayuda a afinar; si tapa la voz, no sirve.',
-          check: s => { const v = s.channels[VOX].sends[0], b = s.channels[BASS].sends[0]; return v >= -10 && b >= -40 && b <= v - 6; },
-          why: s => {
-            const v = s.channels[VOX].sends[0], b = s.channels[BASS].sends[0];
-            if (b < -40 && notSending(s)) return notSending(s);
-            return b > E.OFF && b > v - 6 ? `El bajo (${db(b)}) está demasiado cerca de la voz (${db(v)}).` : b > E.OFF && b < -40 ? 'El bajo está tan bajo que no se va a oír.' : '';
-          } },
-        { text: 'Apaga **Sends on Fader** y comprueba que la mezcla de sala sigue como estaba.',
-          look: ['sof'],
-          hint: 'Los faders vuelven a enseñar la mezcla del Main. No deberían haber cambiado.',
-          check: (s, memo) => !!memo.done[1] && !s.sof && s.channels[VOX].sends[0] > E.OFF && !E.mixDiff(s, memo.snapshot).length }
-      ],
-      // Aviso en cualquier momento si la sala se ha movido
-      warn: (s, memo) => {
-        const d = E.mixDiff(s, memo.snapshot);
-        return d.length ? `Ojo, has cambiado la mezcla de sala: ${d.slice(0, 2).join('; ')}${d.length > 2 ? '…' : ''}. Devuélvelo a como estaba.` : '';
-      }
+        info('La barra junto a cada fader es su **medidor**: cuánto está entrando. El cuadro rojo avisa de recorte.', 'Antes de buscar un fallo, mira si el medidor se mueve: te dice si la señal llega a la mesa.', ['bank-in']),
+        step('Pulsa **Solo** en el bombo (canal 1).', 'Ahora en tus auriculares solo suena el bombo.', ['solo-ch-0'], s => s.channels[KICK].solo),
+        step('Sin quitar ese, pulsa también **Solo** en la voz.', 'Los Solo se suman: oyes todos los que estén puestos.', ['solo-ch-7'], s => s.channels[KICK].solo && s.channels[VOX].solo),
+        step('Quítalos todos de golpe con **Clear Solo**, encima del fader Main.', 'Si ese botón está encendido, queda algún Solo puesto, quizá en una capa que no ves.', ['clear-solo'], s => !E.anySolo(s)),
+        info('El Solo nunca cambia lo que sale por la sala.', 'Puedes revisar cualquier canal en mitad de una actuación sin que nadie lo note.')
+      ]
+    },
+    {
+      id: 'previo', title: 'Gain y previo', goal: 'Lo primero que se ajusta: cuánto entra a la mesa.',
+      lesson: { tema: 'sonido2', sec: 'preamp', label: 'Sonido 2 · Preamp' },
+      setup: fresh(s => {
+        s.channels.forEach((c, i) => { c.mute = i !== VOX && i !== BASS; });
+        s.channels[VOX].gain = 0;
+        s.channels[VOX].lowcut.f = 40;
+      }),
+      steps: [
+        pick(VOX, 'Voz', 'El resto de la banda está silenciada, menos el bajo.'),
+        step('Sube el **Gain** (arriba, en Preamp) hasta que los picos queden entre −18 y −12 dBFS.', 'El Gain ajusta lo que entra. El número de pico está en la pantalla, junto a «Input».', ['gain'], s => goodGain(s, VOX), gainAdvice(VOX)),
+        step('Ahora pásate a propósito: sube el **Gain** hasta que se encienda el cuadro rojo.', 'Eso es recortar: la señal choca con el tope digital y se deforma. Escúchalo.', ['gain'], s => E.clipping(s, VOX)),
+        step('Devuélvelo a la zona buena, entre −18 y −12 dBFS.', 'Ese margen aguanta que alguien cante más fuerte que en la prueba.', ['gain'], s => goodGain(s, VOX), gainAdvice(VOX)),
+        pick(BASS, 'Bajo', 'El bajo entra por una caja de inyección activa, que necesita corriente para funcionar.'),
+        step('Pulsa **48V** para quitarlo y mira el medidor del bajo.', 'Sin alimentación phantom no llega nada: un fallo muy típico con condensadores y cajas activas.', ['p48'], s => !s.channels[BASS].p48),
+        step('Vuelve a poner **48V**.', 'Buena costumbre: bajar el fader antes de ponerlo o quitarlo, por el golpe que puede sonar.', ['p48'], s => s.channels[BASS].p48),
+        pick(VOX, 'Voz'),
+        step('Activa **Low Cut**.', 'Quita los graves que la voz no necesita: golpes en el micro, retumbe del escenario.', ['lowcut-btn'], s => s.channels[VOX].lowcut.on),
+        step('Gira **Frequency** hasta unos 100 o 150 Hz.', 'Todo lo que queda por debajo se atenúa.', ['lowcut-freq'], s => between(s.channels[VOX].lowcut.f, 90, 160)),
+        info('El botón **Ø** invierte la polaridad del canal.', 'Solo hace falta cuando dos micros de la misma fuente se cancelan, como los dos de una caja.', ['phase'])
+      ]
+    },
+    {
+      id: 'puerta', title: 'Puerta de ruido', goal: 'Que un micro solo se abra cuando suena lo suyo.',
+      lesson: { tema: 'sonido2', sec: 'gate', label: 'Sonido 2 · Puerta de ruido' },
+      setup: fresh(),
+      steps: [
+        pick(KICK, 'Bombo'),
+        soloOn(KICK, 'el bombo'),
+        step('Activa la puerta: botón **Gate**.', 'Una puerta cierra el canal cuando la señal baja de un umbral, para que no se cuele lo de al lado.', ['gate-btn'], s => s.channels[KICK].gate.on),
+        step('Pulsa **View** en Gate para verla por dentro.', 'En la pantalla: el nivel que entra, la raya del umbral y si está abierta o cerrada.', ['gate-view'], (s, ui) => ui.tab === 'home' && ui.page === 'gate' && sel(s, 'ch', KICK)),
+        step('Baja el **Threshold** a −50 dB o menos.', 'El umbral queda tan bajo que hasta la caja que se cuela abre la puerta: no está haciendo nada.', ['gate-thr'], s => s.channels[KICK].gate.thr <= -50),
+        step('Ahora súbelo a −10 dB o más.', 'Umbral demasiado alto: ni los golpes del bombo consiguen abrirla.', ['gate-thr'], s => s.channels[KICK].gate.thr >= -10),
+        step('Déjalo entre −30 y −22 dB.', 'Por encima de lo que se cuela y por debajo del golpe: abre con cada golpe y se cierra entre ellos.', ['gate-thr'], s => between(s.channels[KICK].gate.thr, ...gateWindow(s)), gateProblem),
+        step('En la pantalla, baja **Range** a unos 20 dB.', 'Range es cuánto se atenúa con la puerta cerrada. Con menos Range suena más natural.', ['enc-gate-range|gate-view'], s => between(s.channels[KICK].gate.range, 15, 25)),
+        step('Sube **Release** a 800 ms o más.', 'Tarda tanto en cerrarse que no le da tiempo entre golpe y golpe.', ['enc-gate-release|gate-view'], s => s.channels[KICK].gate.rel >= 800),
+        step('Devuelve **Release** a un valor entre 80 y 300 ms.', 'Corto para cerrar a tiempo, pero no tanto como para cortar el golpe.', ['enc-gate-release|gate-view'], s => between(s.channels[KICK].gate.rel, 80, 300)),
+        soloOff
+      ]
+    },
+    {
+      id: 'eq', title: 'Ecualizador', goal: 'Cambiar el tono: qué frecuencia, cuánto y cómo de ancha.',
+      lesson: { tema: 'sonido2', sec: 'eq', label: 'Sonido 2 · EQ' },
+      setup: fresh(),
+      steps: [
+        pick(VOX, 'Voz'),
+        soloOn(VOX, 'la voz'),
+        step('Pulsa **View** en Equalizer para ver la curva.', 'De izquierda a derecha, de graves a agudos. Hacia arriba suma y hacia abajo quita.', ['eq-view'], (s, ui) => ui.tab === 'home' && ui.page === 'eq' && sel(s, 'ch', VOX)),
+        step('Elige la banda **Low Mid**.', 'Hay cuatro bandas. Los mandos Q, Freq y Gain mueven la elegida.', ['eq-view'], (s, ui) => ui.band === 1),
+        step('Baja su **Gain** a −6 dB.', 'Gain es cuánto se sube o se baja esa zona.', ['eq-gain'], s => s.channels[VOX].eq.bands[1].g <= -5),
+        step('Pon su **Freq** alrededor de 400 Hz.', 'Freq es dónde actúa. Por ahí suelen estar el sonido a caja y el embarrado.', ['eq-freq'], s => between(s.channels[VOX].eq.bands[1].f, 320, 520)),
+        step('Sube **Q** a 3 o más y mira la curva.', 'Q alta es un corte estrecho, para algo concreto. Q baja es ancha, para dar forma.', ['eq-q'], s => s.channels[VOX].eq.bands[1].q >= 3),
+        step('Elige ahora la banda **High**.', 'La de los agudos: brillo y aire.', ['eq-view'], (s, ui) => ui.band === 3),
+        step('Sube su **Gain** 3 dB o más.', 'Un poco de agudos ayuda a que se entienda la letra. Demasiado, y sisea.', ['eq-gain'], s => s.channels[VOX].eq.bands[3].g >= 3),
+        step('Pulsa **EQ** para apagarla.', 'Así se compara con el sonido sin tocar.', ['eq-btn'], s => !s.channels[VOX].eq.on),
+        step('Vuelve a encenderla.', 'Si no suena mejor que antes, sobra.', ['eq-btn'], s => s.channels[VOX].eq.on),
+        step('Elige la banda **Low**.', 'La de abajo del todo.', ['eq-view'], (s, ui) => ui.band === 0),
+        step('Pulsa **Mode** hasta que marque **LCut**.', 'Mode cambia la forma del filtro: campana (PEQ), estantería (LShv, HShv) o corte (LCut, HCut).', ['eq-view'], s => s.channels[VOX].eq.bands[0].type === 'lcut'),
+        soloOff
+      ]
+    },
+    {
+      id: 'compresor', title: 'Compresor', goal: 'Que lo fuerte no se dispare.',
+      lesson: { tema: 'sonido2', sec: 'compresion', label: 'Sonido 2 · Compresión' },
+      setup: fresh(),
+      steps: [
+        pick(VOX, 'Voz'),
+        soloOn(VOX, 'la voz'),
+        step('En Dynamics, activa **Compressor**.', 'Un compresor baja automáticamente lo que supera un nivel.', ['comp-btn'], s => s.channels[VOX].dyn.on),
+        step('Pulsa **View** en Dynamics.', 'La pantalla dice cuántos dB está reduciendo en cada momento.', ['dyn-view'], (s, ui) => ui.tab === 'home' && ui.page === 'dyn' && sel(s, 'ch', VOX)),
+        step('Baja el **Threshold** a −25 dB o menos.', 'El umbral dice a partir de dónde empieza a actuar. Mira subir la reducción.', ['comp-thr'], s => s.channels[VOX].dyn.thr <= -25),
+        step('En la pantalla, pon **Ratio** en 4:1.', 'Con 4:1, de cada 4 dB que pasan del umbral solo sale 1.', ['enc-dyn-ratio|dyn-view'], s => s.channels[VOX].dyn.ratio === 4),
+        step('Ahora sube **Ratio** a 20:1 o más y escucha.', 'Tanta compresión aplasta: es casi un limitador.', ['enc-dyn-ratio|dyn-view'], s => s.channels[VOX].dyn.ratio >= 20),
+        step('Vuelve a 3:1 o 4:1.', 'Lo habitual para una voz.', ['enc-dyn-ratio|dyn-view'], s => between(s.channels[VOX].dyn.ratio, 2.5, 4)),
+        step('Sube **Attack** a 30 ms o más.', 'Attack es lo que tarda en actuar. Lento deja pasar el principio de cada sílaba.', ['enc-dyn-attack|dyn-view'], s => s.channels[VOX].dyn.att >= 30),
+        step('Sube **Gain** (el make-up) entre 3 y 8 dB.', 'Al comprimir se pierde volumen: el make-up lo devuelve.', ['enc-dyn-gain|dyn-view'], s => between(s.channels[VOX].dyn.makeup, 3, 8)),
+        soloOff
+      ]
+    },
+    {
+      id: 'sala', title: 'Pan y Main', goal: 'Por dónde sale cada canal a la sala.',
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' },
+      setup: fresh(),
+      steps: [
+        pick(GTR, 'Guitarra'),
+        soloOn(GTR, 'la guitarra'),
+        step('Gira **Pan** todo a la izquierda.', 'Pan reparte el canal entre los altavoces izquierdo y derecho.', ['pan'], s => s.channels[GTR].pan <= -90),
+        step('Vuelve al centro.', 'Con doble clic en el mando va solo.', ['pan'], s => Math.abs(s.channels[GTR].pan) <= 5),
+        step('Pulsa **Main LR Bus** para apagarlo.', 'El canal deja de ir a la sala, aunque su fader siga arriba.', ['lr-btn'], s => !s.channels[GTR].lr),
+        info('La sigues oyendo porque tiene Solo, pero el público ya no.', 'Por eso, cuando algo «se oye en cascos pero no en sala», este botón es de lo primero que se mira.', ['lr-btn']),
+        step('Vuelve a encender **Main LR Bus**.', 'Encendido: va a la sala.', ['lr-btn'], s => s.channels[GTR].lr),
+        soloOff,
+        step('Baja el fader del **Main** a −10 dB.', 'Baja toda la sala a la vez, sin tocar el equilibrio entre canales.', ['fader-main-0'], s => between(s.main.fader, -16, -8)),
+        step('Devuelve el **Main** a 0 dB.', 'Lo normal es dejarlo en 0 y mezclar con los canales.', ['fader-main-0'], s => between(s.main.fader, -1, 1))
+      ]
+    },
+    {
+      id: 'monitores', title: 'Monitores: Sends on Fader', goal: 'Hacer una mezcla aparte sin mover la de la sala.',
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
+      setup: fresh(s => { s.sel = { t: 'ch', i: KICK }; }),
+      steps: [
+        step('Pulsa **Select** en el **Bus 1** (Mon voz).', 'El Bus 1 alimenta el monitor de quien canta.', ['sel-bus-0'], s => sel(s, 'bus', 0)),
+        step('Pulsa **Solo** en el Bus 1.', 'Para oír en tus auriculares lo que va a oír quien canta. Ahora mismo, silencio.', ['solo-bus-0'], s => s.buses[0].solo),
+        step('Pulsa **Sends on Fader**.', 'Los faders de la izquierda dejan de ser la sala: ahora son lo que cada canal manda a ese bus.', ['sof'], s => s.sof && sel(s, 'bus', 0)),
+        step('Sube la **voz** (canal 8) a −5 dB o más.', 'Lo primero que necesita quien canta es oírse.', ['fader-ch-7'], s => s.channels[VOX].sends[0] >= -5),
+        step('Sube un poco el **bombo** (canal 1), entre −20 y −10 dB.', 'Lo justo para no perder el pulso, sin tapar la voz.', ['fader-ch-0'], s => between(s.channels[KICK].sends[0], -20, -10)),
+        info('En la sala no ha cambiado nada.', 'Cada bus es una mezcla independiente. Los envíos de aquí salen antes del fader del canal.'),
+        step('Apaga **Sends on Fader**.', 'Los faders vuelven a enseñar la sala, tal como estaba.', ['sof'], s => !s.sof),
+        step('Quita el Solo del Bus 1.', 'Y vuelves a oír la sala.', ['solo-bus-0', 'clear-solo'], s => !E.anySolo(s))
+      ]
+    },
+    {
+      id: 'escenas', title: 'Guardar la mesa', goal: 'Escenas y la mesa escrita.',
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
+      setup: fresh(),
+      steps: [
+        step('Baja el fader de la voz a −6 dB o menos.', 'Un cambio cualquiera, para que haya algo que guardar.', ['fader-ch-7'], s => s.channels[VOX].fader <= -6),
+        step('Pulsa **Scenes**, a la derecha de la pantalla.', 'Una escena es una foto de toda la mesa.', ['cat-scenes'], (s, ui) => ui.tab === 'scenes'),
+        info('**Save** guarda la mesa en una posición y **Load** la recupera. **Exportar JSON** la descarga en un archivo.', 'Aquí están apagados: al salir del paso a paso vuelve tu mesa y podrás usarlos.', ['screen-area']),
+        step('Pulsa **Modo profe**, arriba, y mira la mesa escrita. Luego cierra la ventana.', 'Sirve para revisar de un vistazo todo lo que hay tocado, o para entregarlo.', ['teacher-btn'], (s, ui) => ui.teacher)
+      ]
     }
   ];
-  // Las que llegan con las siguientes fases, para que se vea el recorrido entero
-  const LATER = ['DCA', 'Mute group', 'Caza el problema'];
 
-  // Prepara una práctica: su escena y lo que hay que recordar de ella
+  // ---------- Casos reales ----------
+  // Escritos para quien no ha estado nunca en un directo. Cada uno dice:
+  //   who y says  quién te habla y qué te dice        story  qué está pasando, sin jerga
+  //   goals       lo que hay que conseguir, en orden; cada meta lleva sus comprobaciones [bien, qué se nota si no]
+  //   path        el camino que recorre el sonido, para saber dónde buscar
+  //   words       las palabras que hacen falta para entenderlo
+  // «allow» son los canales que se pueden tocar (null: todos) y «keep», cómo se llama la meta de no estropear el resto
+  function collateral(s, start, allow) {
+    if (!allow) return '';
+    if (Math.abs(s.main.fader - start.main.fader) > 3 || s.main.mute !== start.main.mute) return 'Has cambiado el Main, y eso lo nota toda la sala. Devuélvelo a como estaba.';
+    for (let i = 0; i < s.channels.length; i++) {
+      if (allow.includes(i)) continue;
+      const c = s.channels[i], w = start.channels[i];
+      if (Math.abs(c.fader - w.fader) > 3 || c.mute !== w.mute || c.lr !== w.lr)
+        return `Has cambiado el canal ${i + 1} (${c.name}), que no tenía ningún problema. Devuélvelo a como estaba.`;
+    }
+    return '';
+  }
+  const inRoom = c => !c.mute && c.lr && c.fader > -20;
+  const MAINS = [KICK, SNARE, OH, BASS, GTR, 5, 6, VOX];
+  // Los dos aparatos que se repiten en varios casos
+  const W_LAYERS = ['Capas', 'Hay 16 canales y 8 faders: los botones Inputs 1-8 y 9-16 cambian cuáles tienes delante.'];
+  const W_LOWCUT = ['Low Cut', 'Filtro que quita lo más grave de un canal, por debajo de la frecuencia que elijas.'];
+
+  const CASES = [
+    {
+      id: 'bajo', title: 'El bajo no suena', topic: 'El sonido no llega',
+      goal: 'Encontrar dónde se pierde el sonido del bajo.',
+      who: 'Quien toca el bajo, desde el escenario', says: 'Estoy tocando y el cable está puesto. ¿Por qué no se me oye?',
+      story: 'Empieza el ensayo y por los altavoces suena toda la banda menos el bajo. Tú estás en la mesa: te toca encontrar en qué punto del camino se pierde.',
+      path: ['Bajo', 'Caja de inyección', 'Canal 4', 'Main', 'Altavoces'],
+      words: [
+        ['Medidor', 'La barrita que hay junto a cada fader. Si la del canal 4 no se mueve, a la mesa no le llega nada.'],
+        ['Caja de inyección (DI)', 'La cajita que conecta el bajo con la mesa. La de este ensayo es «activa»: necesita corriente para funcionar.'],
+        ['48V (phantom)', 'Corriente que la mesa manda por el propio cable a los aparatos que la necesitan.']
+      ],
+      setup: fresh(s => { s.channels[BASS].p48 = false; }),
+      allow: [BASS], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['El bajo llega a la mesa', [[s => E.inputPeak(s, BASS) > E.OFF, 'Todavía no llega nada: el medidor del canal 4 no se mueve.']]],
+        ['Llega con un volumen normal', [[s => between(E.inputPeak(s, BASS), -24, -6), 'Ya llega, pero con un volumen raro: revisa el Gain del canal 4.']]],
+        ['Se oye por los altavoces de la sala', [[s => inRoom(s.channels[BASS]), 'Llega a la mesa, pero no está saliendo por los altavoces.']]]
+      ],
+      hints: ['Mira el medidor del canal 4. ¿Se mueve? Si no, el problema está antes de la mesa.', 'El cable está bien y el bajo también. ¿Qué más necesita la caja de inyección para funcionar?', 'Pulsa Select en el canal 4 y enciende el botón 48V, arriba, en Preamp.'],
+      look: ['sel-ch-3', 'p48'],
+      after: ['La caja de inyección necesitaba corriente y la mesa no se la estaba dando: el botón 48V del canal 4 estaba apagado.', 'Sigue el sonido en orden: ¿está tocando?, ¿llega a la mesa (medidor)?, ¿sale de ella? El punto donde se pierde te dice dónde mirar.'],
+      lesson: { tema: 'averias', sec: 'metodo', label: 'Averías · Método' }
+    },
+    {
+      id: 'voz-sala', title: 'El público no oye la voz', topic: 'De la mesa a la sala',
+      goal: 'Que la voz salga por los altavoces del público.',
+      who: 'Una persona del público', says: 'Se oye toda la música, pero a quien canta no.',
+      story: 'En la mesa parece que todo está bien: el medidor de la voz se mueve, su fader está subido y no tiene Mute. Aun así, la voz no sale por los altavoces.',
+      path: ['Micro de voz', 'Canal 8', 'Main LR Bus', 'Main', 'Altavoces'],
+      words: [
+        ['Sala', 'Donde está el público. Oye lo que sale por los altavoces grandes.'],
+        ['Main', 'La mezcla que va a esos altavoces. Su fader está a la derecha del todo.'],
+        ['Main LR Bus', 'Un botón de cada canal: decide si ese canal entra o no en la mezcla de la sala.']
+      ],
+      setup: fresh(s => { s.channels[VOX].lr = false; }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['La voz se oye por los altavoces de la sala', [[s => inRoom(s.channels[VOX]), 'La voz entra en la mesa, pero sigue sin salir por los altavoces.']]]
+      ],
+      hints: ['La voz llega a la mesa. El fallo está entre su canal y los altavoces.', 'Estar subido no basta: cada canal tiene que estar enviado a la mezcla de la sala.', 'Pulsa Select en el canal 8 y enciende Main LR Bus, arriba a la derecha, en Bus Mixes.'],
+      look: ['sel-ch-7', 'lr-btn'],
+      after: ['El canal de la voz no estaba enviado al Main, así que daba igual cuánto subieras su fader.', 'Pasa mucho al reutilizar los ajustes de otro día. Antes de una actuación, comprueba que cada canal llegue a la sala.'],
+      lesson: { tema: 'averias', sec: 'sintomas', label: 'Averías · Síntomas' }
+    },
+    {
+      id: 'cascos', title: 'En los cascos solo oigo una cosa', topic: 'Lo que oyes tú',
+      goal: 'Volver a oír en tus auriculares lo mismo que el público.',
+      who: 'Tú, con los auriculares puestos', says: 'Solo oigo un platillo, chis, chis. ¿Dónde está el resto de la banda?',
+      story: 'Estás en mitad del ensayo. Desde la sala te confirman que ellos oyen a toda la banda: lo raro pasa solo en tus auriculares. Ese platillo de la batería es el canal «Charles».',
+      path: ['Canales', 'Botón Solo', 'Tus auriculares'],
+      words: [
+        ['Auriculares (cascos)', 'Lo que escuchas tú en la mesa. Nadie más oye lo que suena ahí.'],
+        ['Solo', 'Botón que manda un canal, él solo, a tus auriculares para revisarlo. El público no se entera.'],
+        ['Clear Solo', 'Botón que quita todos los Solo de golpe. Si está encendido, es que queda alguno puesto.'],
+        W_LAYERS
+      ],
+      setup: fresh(s => { s.channels[HAT].solo = true; }),
+      allow: [], keep: 'El público no nota ningún cambio',
+      goals: [
+        ['En tus auriculares vuelve a sonar toda la banda', [[s => !E.anySolo(s), 'En los auriculares sigue sonando solo una parte.']]]
+      ],
+      hints: ['Si en la sala suena bien, el problema es solo de lo que escuchas tú.', 'Algún canal se ha quedado puesto para escucharlo aparte, quizá uno que ahora no ves.', 'Mira el botón Clear Solo, encima del fader Main: si está encendido, púlsalo.'],
+      look: ['clear-solo'],
+      after: ['Alguien dejó puesto el Solo del canal 9, que está en la capa Inputs 9-16 y por eso no se veía.', 'Si Clear Solo está encendido, lo que oyes en los cascos no es lo que oye el público.'],
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' }
+    },
+    {
+      id: 'distorsion', title: 'La voz suena rota', topic: 'Cuánto entra a la mesa',
+      goal: 'Quitar la distorsión sin que la voz se quede floja.',
+      who: 'Una persona del público', says: 'Cuando canta fuerte suena como un altavoz roto.',
+      story: 'Alguien ya intentó arreglarlo bajando el fader de la voz. Ahora suena igual de rota, pero más floja.',
+      path: ['Micro de voz', 'Gain (entrada)', 'Canal 8', 'Fader', 'Altavoces'],
+      words: [
+        ['Gain', 'El primer mando del canal: cuánto se amplifica lo que llega del micro.'],
+        ['Recortar (distorsionar)', 'Si entra demasiado, la mesa corta las puntas del sonido y se rompe. El cuadrito rojo del medidor avisa.'],
+        ['Fader', 'Cuánto de ese canal mandas a la sala. Actúa después del Gain, así que no arregla lo que ya entra roto.'],
+        ['dBFS', 'La escala de los medidores. 0 es el tope; los números negativos están por debajo. Lo cómodo es entre −18 y −12.']
+      ],
+      setup: fresh(s => { s.channels[VOX].gain = 52; s.channels[VOX].fader = -15; }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['La voz deja de sonar rota', [[s => !E.clipping(s, VOX), 'Sigue recortando: la voz se rompe al entrar, antes del fader.']]],
+        ['Entra con el volumen correcto (picos entre −18 y −12 dBFS)', [[s => goodGain(s, VOX), s => 'Ya no se rompe, pero la entrada no está en su sitio. ' + gainAdvice(VOX)(s)]]],
+        ['Vuelve a oírse bien en la sala (fader cerca de 0 dB)', [[s => between(s.channels[VOX].fader, -6, 6) && inRoom(s.channels[VOX]), 'Ya suena limpia, pero en la sala ha quedado muy floja o muy fuerte: ajusta su fader cerca de 0 dB.']]]
+      ],
+      hints: ['Mira el medidor del canal 8: se pone rojo en la entrada. El problema está al principio del camino.', 'Lo que entra lo controla el Gain, no el fader.', 'Select en el canal 8, baja el Gain hasta picos de −18 a −12 dBFS y luego sube su fader hasta cerca de 0 dB.'],
+      look: ['sel-ch-7', 'gain', 'fader-ch-7'],
+      after: ['El Gain estaba tan alto que la voz se rompía nada más entrar. El fader, que va después, solo la hacía sonar rota más flojo.', 'Los volúmenes se ajustan de la entrada a la salida: primero el Gain y luego el fader.'],
+      lesson: { tema: 'sonido2', sec: 'preamp', label: 'Sonido 2 · Preamp' }
+    },
+    {
+      id: 'guitarra', title: 'La guitarra tapa a la voz', topic: 'El equilibrio de la mezcla',
+      goal: 'Que se entienda la letra sin que la guitarra desaparezca.',
+      who: 'Alguien de tu equipo, desde el fondo de la sala', says: 'No se entiende la letra: la guitarra está por encima de todo.',
+      story: 'La voz ya está bien ajustada, así que no hay que tocarla. Lo que pasa es que otro instrumento suena mucho más fuerte de lo que debe.',
+      path: ['Cada canal', 'Su fader', 'Main', 'Altavoces', 'Público'],
+      words: [
+        ['Mezcla', 'Lo fuerte que suena cada instrumento comparado con los demás. Se hace con los faders.'],
+        ['0 dB', 'La marca de referencia del fader. Un canal por encima de ella está reforzado.']
+      ],
+      setup: fresh(s => { s.channels[GTR].fader = 9; }),
+      allow: [GTR], keep: 'La voz y los demás siguen como estaban',
+      goals: [
+        ['La guitarra deja de tapar la voz', [[s => s.channels[GTR].fader <= 1, 'La guitarra sigue por encima de la voz.']]],
+        ['La guitarra se sigue oyendo', [[s => inRoom(s.channels[GTR]), 'Te has pasado: ahora la guitarra ha desaparecido.']]]
+      ],
+      hints: ['Antes de subir la voz, piensa si lo que pasa es que sobra otra cosa.', 'Mira los faders: hay uno mucho más arriba que los demás.', 'Baja el fader del canal 5 (Guitarra) hasta un valor entre 0 y −6 dB.'],
+      look: ['fader-ch-4'],
+      after: ['El fader de la guitarra estaba muy alto.', 'Suele ser mejor bajar lo que sobra que subir lo que falta: si todo va subiendo, al final no queda margen.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
+      id: 'monitor', title: '«No me oigo»', topic: 'El altavoz de quien canta',
+      goal: 'Que quien canta se oiga en el escenario.',
+      who: 'Quien canta, desde el escenario', says: 'No me oigo nada por mi monitor.',
+      story: 'El público oye bien a la banda, pero quien canta no escucha su propia voz, y así cuesta mucho afinar. Delante de sus pies tiene un altavoz solo para esa persona, con su propia mezcla. Prepárasela: su voz bien clara y un poco de bajo para seguir el ritmo, sin que la tape.',
+      path: ['Cada canal', 'Envío', 'Bus 1', 'Monitor', 'Quien canta'],
+      words: [
+        ['Monitor', 'El altavoz del suelo del escenario que apunta a quien toca o canta, para que se oiga. El público no lo escucha.'],
+        ['Bus 1 (Mon voz)', 'La mezcla que suena en ese monitor. Es independiente de la de la sala.'],
+        ['Envío', 'Cuánto de cada canal metes en esa mezcla. Puedes poner mucha voz y poco bajo, aunque en la sala sea distinto.'],
+        ['Sends on Fader', 'Botón que convierte los faders de la izquierda en esos envíos. Primero hay que elegir el Bus 1 con su Select.']
+      ],
+      setup: fresh(s => {
+        s.sel = { t: 'ch', i: KICK };
+        s.buses[0].mute = true;
+        s.channels[VOX].sends[0] = -30;
+        s.channels[BASS].sends[0] = 0;
+        s.channels[KICK].sends[0] = -12;
+      }),
+      allow: [], keep: 'El público no nota ningún cambio',
+      goals: [
+        ['El monitor está encendido y suena', [[s => !s.buses[0].mute && s.buses[0].fader > -20, 'Por ese monitor sigue sin salir nada.']]],
+        ['Quien canta oye su voz con claridad', [[s => s.channels[VOX].sends[0] >= -10, 'Quien canta sigue oyéndose muy poco.']]],
+        ['El bajo se oye, pero claramente por debajo de la voz', [
+          [s => s.channels[BASS].sends[0] <= s.channels[VOX].sends[0] - 6, 'Ahora te dice que el bajo le tapa la voz.'],
+          [s => s.channels[BASS].sends[0] >= -40, 'Has quitado el bajo del todo, y lo necesita para seguir el ritmo.']
+        ]]
+      ],
+      hints: ['Empieza por el final del camino: ¿el Bus 1 está abierto? Mira su botón Mute, abajo, en «buses».', 'La mezcla del monitor no son los faders de la sala: son los envíos al Bus 1.', 'Quita el Mute del Bus 1, pulsa su Select, enciende Sends on Fader, sube la voz (canal 8) a unos −3 dB y baja el bajo (canal 4) a unos −15 dB.'],
+      look: ['sel-bus-0', 'sof', 'fader-ch-7', 'fader-ch-3'],
+      after: ['El monitor estaba silenciado (Mute en el Bus 1) y además su mezcla estaba al revés: mucho bajo y casi nada de voz.', 'La mezcla de un monitor se hace para quien lo escucha, preguntándole, y sin mover la de la sala.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
+      id: 'bombo', title: 'El bombo suena a cartón', topic: 'Limpiar un micro',
+      goal: 'Un bombo con pegada y sin otros tambores colándose.',
+      who: 'Quien toca la batería', says: 'Mi bombo suena a cartón, no tiene golpe. Y por su micro se cuela la caja.',
+      story: 'El bombo es el tambor grande que se toca con el pie, y tiene que sonar grave y contundente. A su lado está la caja, otro tambor: su sonido entra también por el micro del bombo y lo ensucia todo.',
+      path: ['Bombo', 'Micro', 'Low Cut', 'Puerta (Gate)', 'Altavoces'],
+      words: [
+        ['Graves', 'Los sonidos más bajos: los que notas en el pecho.'],
+        W_LOWCUT,
+        ['Puerta (Gate)', 'Cierra el micro cuando lo que llega es flojo y lo abre con los golpes fuertes.'],
+        ['Threshold', 'El umbral de la puerta: por encima, se abre; por debajo, se cierra.']
+      ],
+      setup: fresh(s => { s.channels[KICK].lowcut = { on: true, f: 160 }; }),
+      allow: [KICK], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['El bombo recupera sus graves', [[s => !s.channels[KICK].lowcut.on || s.channels[KICK].lowcut.f <= 40, 'Sigue sin pegada: algo le está quitando los graves.']]],
+        ['Entre golpe y golpe no se cuela la caja', [
+          [s => s.channels[KICK].gate.on, 'Entre golpe y golpe se sigue colando la caja.'],
+          [s => !gateProblem(s), gateProblem]
+        ]],
+        ['El bombo se oye en la sala', [[s => inRoom(s.channels[KICK]), 'El bombo ya no está saliendo por los altavoces.']]]
+      ],
+      hints: ['Son dos problemas distintos: uno de tono (le faltan graves) y otro de ruido entre golpes.', 'En el canal 1 hay un filtro puesto que sobra, y una herramienta apagada que sirve para cerrar el micro.', 'Select en el canal 1, apaga Low Cut, enciende Gate y deja su Threshold entre −30 y −22 dB.'],
+      look: ['sel-ch-0', 'lowcut-btn', 'gate-btn', 'gate-thr'],
+      after: ['Un Low Cut a 160 Hz le estaba quitando los graves al bombo, y la puerta estaba apagada.', 'Antes de reforzar graves para «dar cuerpo», comprueba que no haya nada quitándolos.'],
+      lesson: { tema: 'sonido2', sec: 'gate', label: 'Sonido 2 · Puerta de ruido' }
+    },
+    {
+      id: 'barro', title: 'No se entiende lo que canta', topic: 'El tono de la voz',
+      goal: 'Una voz clara, en la que se entiendan las palabras.',
+      who: 'Una persona del público', says: 'Suena como si cantara metiendo la cabeza en una caja.',
+      story: 'La voz se oye de sobra: el problema no es el volumen, es el tono. Suena gorda y turbia, y las palabras se emborronan.',
+      path: ['Micro de voz', 'Low Cut', 'Ecualizador', 'Canal 8', 'Altavoces'],
+      words: [
+        ['Graves y agudos', 'Los sonidos bajos y los altos. Lo que hace que se entiendan las palabras está arriba, en los agudos.'],
+        ['Ecualizador (EQ)', 'Sube o baja una zona concreta de graves o agudos. La curva de la pantalla enseña qué está haciendo.'],
+        W_LOWCUT
+      ],
+      setup: fresh(s => {
+        const b = s.channels[VOX].eq.bands;
+        b[0].g = 6;
+        Object.assign(b[1], { f: 280, g: 10, q: .7 });
+      }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['Desaparece el retumbe de abajo (Low Cut)', [[s => s.channels[VOX].lowcut.on && between(s.channels[VOX].lowcut.f, 80, 180), 'Todavía queda retumbe por debajo de la voz.']]],
+        ['Deja de sonar a caja (ecualizador)', [[s => { const e = s.channels[VOX].eq; return !e.on || (e.bands[1].g <= 1 && e.bands[0].g <= 1); }, 'Sigue sonando turbia: algo está reforzando los graves.']]],
+        ['La voz se oye en la sala', [[s => inRoom(s.channels[VOX]), 'La voz ya no está saliendo por los altavoces.']]]
+      ],
+      hints: ['Selecciona la voz y abre la curva del ecualizador (View, en Equalizer). ¿Ves alguna montaña?', 'Hay demasiado en la zona grave. Además, por debajo de unos 100 Hz la voz no aporta nada.', 'Enciende Low Cut entre 100 y 150 Hz y baja a 0 dB (o menos) las bandas Low y Low Mid.'],
+      look: ['sel-ch-7', 'eq-view', 'lowcut-btn'],
+      after: ['El ecualizador estaba reforzando mucho los graves de la voz y el Low Cut estaba apagado.', 'Con las voces casi siempre se arregla antes quitando que añadiendo.'],
+      lesson: { tema: 'sonido2', sec: 'eq', label: 'Sonido 2 · EQ' }
+    },
+    {
+      id: 'saltos', title: 'La voz pega saltos', topic: 'Volumen que sube y baja',
+      goal: 'Que lo muy fuerte se controle solo.',
+      who: 'Alguien de tu equipo, desde la sala', says: 'En las estrofas casi no se oye y en el estribillo te deja sin oídos.',
+      story: 'Quien canta cambia muchísimo de volumen. No puedes pasarte la canción subiendo y bajando el fader: hace falta una herramienta que lo haga sola.',
+      path: ['Micro de voz', 'Compresor', 'Canal 8', 'Altavoces'],
+      words: [
+        ['Compresor', 'Baja automáticamente lo que pasa de cierto volumen, y deja igual lo demás.'],
+        ['Threshold', 'El volumen a partir del cual empieza a actuar.'],
+        ['Ratio', 'Cuánto frena. Con 3:1, de cada 3 dB que se pasan del umbral solo sale 1.'],
+        ['Make-up (Gain del compresor)', 'Volumen que se devuelve después, porque al comprimir se pierde un poco.']
+      ],
+      setup: fresh(s => { Object.assign(s.channels[VOX].dyn, { thr: 0, ratio: 1.3 }); }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['El compresor está actuando sobre la voz', [
+          [s => s.channels[VOX].dyn.on, 'Los saltos de volumen siguen ahí.'],
+          [s => between(s.channels[VOX].dyn.thr, -34, -14), 'El Threshold no está donde toca: el compresor no llega a actuar, o actúa todo el rato.']
+        ]],
+        ['Frena los picos sin aplastar la voz', [
+          [s => between(s.channels[VOX].dyn.ratio, 2, 8), 'Con ese Ratio frena demasiado poco o demasiado para una voz.'],
+          [s => s.channels[VOX].dyn.makeup <= 9, 'Demasiado make-up: has subido también el ruido y es fácil que acople (que pite).']
+        ]],
+        ['La voz se oye en la sala', [[s => inRoom(s.channels[VOX]), 'La voz ya no está saliendo por los altavoces.']]]
+      ],
+      hints: ['Hay una herramienta que baja sola lo que se pasa. Está en Dynamics.', 'Encender no basta: el Threshold tiene que quedar por debajo de los momentos fuertes. Mira en la pantalla cuánto reduce.', 'Select en el canal 8, enciende Compressor, pon el Threshold entre −30 y −18 dB y el Ratio en 3:1 o 4:1.'],
+      look: ['sel-ch-7', 'comp-btn', 'comp-thr', 'dyn-view'],
+      after: ['Faltaba un compresor: ahora los momentos fuertes se frenan solos.', 'Ayuda mucho, pero no sustituye a usar bien el micro: acercarse y alejarse también controla el volumen.'],
+      lesson: { tema: 'sonido2', sec: 'compresion', label: 'Sonido 2 · Compresión' }
+    },
+    {
+      id: 'presentacion', title: 'Sale quien presenta', topic: 'Un cambio en directo',
+      goal: 'Callar a la banda y abrir el micro de presentación.',
+      who: 'Desde la organización', says: '¡Sale ya quien presenta! Que se le oiga, y que no se cuele nada de la banda.',
+      story: 'La banda acaba de terminar la canción, pero sus micros siguen abiertos: cualquier golpe o comentario saldría por los altavoces. Quien presenta habla por el micro del canal 15.',
+      path: ['Micro de presentación', 'Canal 15', 'Main', 'Altavoces'],
+      words: [
+        ['Micro abierto', 'Un micro que ahora mismo está saliendo por los altavoces.'],
+        ['Mute', 'Calla un canal sin mover su fader, para recuperarlo igual después.'],
+        ['Main', 'La mezcla de la sala. Si la cierras, tampoco se oirá a quien presenta.'],
+        W_LAYERS
+      ],
+      setup: fresh(),
+      allow: null,
+      goals: [
+        ['Ningún micro de la banda está abierto (canales 1 a 14)', [[s => s.channels.slice(0, HOST).every(c => c.mute || c.fader <= -60 || !c.lr), 'Todavía hay micros de la banda abiertos.']]],
+        ['La sala sigue encendida', [[s => !s.main.mute && s.main.fader > -20, 'Has cerrado la sala entera: así tampoco se oye a quien presenta.']]],
+        ['A quien presenta se le oye', [[s => between(s.channels[HOST].fader, -8, 8) && !s.channels[HOST].mute && s.channels[HOST].lr, 'A quien presenta todavía no se le oye como debe: mira el canal 15.']]]
+      ],
+      hints: ['No todos los canales están en los ocho faders que ves: hay que mirar las dos capas.', 'Hay que callar los canales 1 a 14, uno a uno, sin tocar el Main.', 'Mute en los canales 1 a 8, pasa a Inputs 9-16, Mute del 9 al 14 y sube el fader del canal 15 a 0 dB.'],
+      look: ['layer-in-1', 'fader-ch-14'],
+      after: ['Había que callar los catorce canales de la banda y subir el de presentación, que estaba abajo y en la segunda capa.', 'En la mesa real, un Mute Group calla a toda la banda con un solo botón. Y tener guardada una escena de presentación ahorra carreras.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
+      id: 'prueba', title: 'Prueba de sonido desde cero', topic: 'Todo junto',
+      goal: 'Dejar los ocho primeros canales listos para tocar.',
+      who: 'La banda, desde el escenario', says: 'Ya está todo montado. ¿Probamos?',
+      story: 'Antes de un concierto se revisa, canal por canal, que cada micro llegue a la mesa con buen volumen y se oiga en la sala: es la prueba de sonido. La mesa está a cero y te toca a ti.',
+      path: ['Micro', '48V', 'Gain', 'Fader', 'Main', 'Altavoces'],
+      words: [
+        ['Canal', 'Cada columna de la mesa: un micrófono o un instrumento.'],
+        ['48V (phantom)', 'Corriente que necesitan algunos aparatos. Aquí, los micros aéreos (canal 3) y la caja del bajo (canal 4).'],
+        ['Gain', 'Cuánto se amplifica lo que entra. Se ajusta mirando el pico: entre −18 y −12 dBFS.'],
+        ['Fader', 'Cuánto de cada canal va a la sala. Para empezar, cerca de 0 dB.']
+      ],
+      setup: fresh(s => {
+        s.channels.forEach((c, i) => {
+          if (i > VOX) { c.mute = true; return; }
+          Object.assign(c, { gain: 0, fader: E.OFF, p48: false });
+        });
+      }),
+      allow: null,
+      goals: [
+        ['A la mesa le llegan todos los instrumentos', [[s => s.channels[OH].p48 && s.channels[BASS].p48, 'Hay algún canal al que no llega nada: ¿quién necesita corriente?']]],
+        ['Canales 1 a 8 con buen volumen de entrada (picos entre −18 y −12 dBFS)', MAINS.map(i => [s => goodGain(s, i), s => `Canal ${i + 1} (${s.channels[i].name}): el volumen de entrada aún no está en su sitio. ${gainAdvice(i)(s)}`])],
+        ['Canales 1 a 8 se oyen en la sala', MAINS.map(i => [s => inRoom(s.channels[i]), s => `Canal ${i + 1} (${s.channels[i].name}): todavía no se oye en la sala.`])],
+        ['Todo listo: Main abierto y ningún Solo puesto', [
+          [s => !s.main.mute && s.main.fader > -20, 'El Main está cerrado o casi.'],
+          [s => !E.anySolo(s), 'Queda algún Solo puesto.']
+        ]]
+      ],
+      hints: ['El orden de siempre: primero la corriente (48V), luego el Gain canal a canal y al final los faders.', 'Aéreos y bajo necesitan 48V. En cada canal, pulsa Select y gira el Gain hasta que el pico quede entre −18 y −12 dBFS.', 'Repite en los ocho canales: Select, Gain mirando el pico y fader arriba, cerca de 0 dB. Al terminar, que no quede ningún Solo.'],
+      look: ['sel-ch-0', 'gain', 'fader-ch-0'],
+      after: ['Has hecho una prueba de sonido completa: corriente, volumen de entrada y mezcla.', 'Al terminar se guarda la escena: si alguien toca algo, siempre puedes volver.'],
+      lesson: { tema: 'montaje', sec: 'canales', label: 'Montaje · Lista de canales' }
+    }
+  ];
+
+  // Prepara una unidad o un caso: su escena y lo que hay que recordar de ella
   function start(p) {
     const state = p.setup();
-    return { state, memo: { done: [], snapshot: E.mixSnapshot(state) } };
+    return { state, memo: { done: [], start: E.copy(state) } };
   }
-  // Mira el estado y dice qué pasos están hechos
-  function evaluate(p, s, memo) {
-    const ok = p.steps.map((step, i) => {
-      const now = (step.sticky && memo.done[i]) || !!step.check(s, memo);
-      memo.done[i] = now;
-      return now;
+  // ¿Está hecho el paso i? Una vez conseguido, queda hecho
+  function stepDone(unit, i, s, memo, ui = {}) {
+    const st = unit.steps[i];
+    if (!st.info && !memo.done[i] && st.check(s, ui)) memo.done[i] = true;
+    return !!memo.done[i];
+  }
+  // Las metas de un caso tal como se enseñan, con la de no estropear el resto al final
+  const goalNames = c => [...c.goals.map(g => g[0]), ...(c.keep ? [c.keep] : [])];
+  // Comprueba un caso. Las metas van en orden: tras la primera sin cumplir, las demás quedan pendientes (null),
+  // porque no tiene sentido dar por buena «se oye en la sala» si todavía no llega a la mesa
+  function verify(c, s, memo) {
+    let why = '';
+    const marks = c.goals.map(([, checks]) => {
+      if (why) return null;
+      const bad = checks.find(([ok]) => !ok(s));
+      if (!bad) return true;
+      why = typeof bad[1] === 'function' ? bad[1](s) : bad[1];
+      return false;
     });
-    const current = ok.indexOf(false);
-    return { ok, current, solved: current < 0, why: current < 0 ? '' : p.steps[current].why?.(s, memo) || '', warn: p.warn?.(s, memo) || '' };
+    const damage = collateral(s, memo.start, c.allow);
+    if (c.keep) marks.push(!damage);
+    return { solved: !why && !damage, why: why || damage, marks };
   }
 
-  const api = { LIST, LATER, start, evaluate, gateWindow };
+  const api = { UNITS, CASES, start, stepDone, goalNames, verify, gateWindow };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Practicas = api;
 })();

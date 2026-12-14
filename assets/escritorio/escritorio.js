@@ -654,7 +654,7 @@
   }
 
   // ---------- Enlaces directos (#apuntes/ut2/escala…) ----------
-  function setHash(h) { history.replaceState(history.state, '', '#' + h); }
+  function setHash(h) { history.replaceState(history.state, '', '#' + h); window.contar?.(h); }
   function route(hash) {
     const [app, a, b] = decodeURIComponent(hash.replace(/^#/, '')).split('/');
     if (app === 'apuntes') { openLesson(a, b); return true; }

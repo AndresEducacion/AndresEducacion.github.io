@@ -26,7 +26,7 @@
   // ---------- Ayudas ----------
   const HELP = {
     gain: 'Gain: la ganancia del previo. Ajusta cuánto entra a la mesa. Es lo primero que se toca.',
-    p48: '48V: alimentación phantom para micros de condensador y cajas de inyección activas. Aquí solo es visual.',
+    p48: '48V: alimentación phantom para micros de condensador y cajas de inyección activas. Sin ella, esas fuentes no llegan.',
     phase: 'Ø: invierte la fase (polaridad) del canal. Útil cuando dos micros de la misma fuente se cancelan.',
     lowcut: 'Low Cut: filtro paso alto. Quita los graves que no aportan: golpes, retumbe.',
     lcf: 'Frecuencia del Low Cut: lo que queda por debajo se atenúa 12 dB por octava.',
@@ -71,9 +71,11 @@
   const saved = store.get('estado', null);
   try { own = saved?.v === 2 ? E.unpack(saved) : E.blank(); } catch { own = E.blank(); }
   let S = own;
-  let practice = null, memo = null, result = null, hintOpen = false;
+  let practice = null;                  // el ejercicio abierto: { kind: 'unit' | 'case', p, memo, at, hints, verdict }
   const done = new Set(store.get('hechas', []));
-  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0 };
+  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false };
+  let learnTab = store.get('pestana', 'units');
+  let infoOpen = false;                 // el «+ info» del caso: cerrado al empezar, para quien quiera más reto
   const PAGE_HELP = {
     overview: 'Home: el recorrido de la señal por este canal, en orden.',
     config: 'Config: nombre, color, previo y qué suena por el canal.',
@@ -93,7 +95,6 @@
   }
   function changed() {
     M.sync(S);
-    check();
     render();
     save();
   }
@@ -440,6 +441,7 @@
       const b = btn('cat', label, () => { ui.tab = id; render(); },
         why ? `${label}: ${why}.` : id === 'scenes' ? 'Scenes: guarda y recupera la mesa entera.' : `Pantalla ${label}.`);
       b.dataset.tab = id;
+      b.dataset.at = 'cat-' + id;
       b.disabled = !!why;
       $('#screen .cats').append(b);
     });
@@ -474,6 +476,7 @@
       const s = list[i] || {}, slot = el('div', 'enc');
       if (s.k) {
         const k = knob(s.k);
+        if (ui.tab === 'home') k.dataset.at = `enc-${ui.page}-${s.k.label.toLowerCase()}`;
         slot.append(k);
         refresh.push(() => k.refresh());
       } else slot.append(el('div', 'knob none'));
@@ -824,7 +827,7 @@
 
   function scenesScreen(page) {
     const list = el('div', 'slots');
-    if (practice) page.append(el('p', 'note', 'Estás en una práctica: sal de ella para guardar o cargar escenas.'));
+    if (practice) page.append(el('p', 'note', 'Estás en un ejercicio: sal de él para guardar o cargar escenas.'));
     const slots = () => { const s = store.get('escenas', []); return Array.isArray(s) ? s : []; };
     const paint = () => {
       list.textContent = '';
@@ -927,41 +930,87 @@
     });
   }
 
-  // ---------- Prácticas ----------
+  // ---------- Aprender: paso a paso y casos reales ----------
   // **negrita** del texto de los pasos, sin usar innerHTML
   const rich = (tag, cls, text) => {
     const n = el(tag, cls);
     text.split('**').forEach((part, i) => n.append(i % 2 ? el('b', '', part) : part));
     return n;
   };
-  function openPractice(p) {
+  const plain = text => text.replaceAll('**', '');
+  const LISTS = { unit: P.UNITS, case: P.CASES };
+  const doneKey = (kind, p) => kind + ':' + p.id;
+  const mark = () => {
+    const key = doneKey(practice.kind, practice.p);
+    if (done.has(key)) return;
+    done.add(key);
+    store.set('hechas', [...done]);
+  };
+  // Lo que cuenta de la mesa para saber si un caso ha cambiado desde que se comprobó
+  const mesa = () => JSON.stringify([S.channels, S.buses, S.main]);
+
+  function openPractice(kind, p) {
     if (!practice) store.set('estado', E.pack(own = S));
     clearTimeout(saveTimer);
     const started = P.start(p);
-    practice = p;
+    practice = { kind, p, memo: started.memo, at: 0, hints: 0, verdict: null, finished: false };
     S = started.state;
-    memo = started.memo;
-    hintOpen = false;
-    Object.assign(ui, { tab: 'home', page: 'overview' });
+    infoOpen = false;
+    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, phone: matchMedia('(max-width: 600px)').matches });
     screenKey = '';
     changed();
+    $('#practice').scrollTop = 0;
   }
   function closePractice() {
-    practice = memo = result = null;
+    practice = null;
     S = own;
     screenKey = '';
     changed();
   }
+  function goTo(at) {
+    practice.at = at;
+    practice.finished = false;
+    Object.assign(ui, { guided: false, teacher: false });
+    render();
+    $('#practice').scrollTop = 0;
+  }
+  function next() {
+    const { p, memo, at } = practice;
+    memo.done[at] = true;
+    if (at < p.steps.length - 1) return goTo(at + 1);
+    practice.finished = true;
+    mark();
+    render();
+  }
   function check() {
     if (!practice) return;
-    const before = result?.current;
-    result = P.evaluate(practice, S, memo);
-    if (result.current !== before) hintOpen = false;
-    if (result.solved && !done.has(practice.id)) {
-      done.add(practice.id);
-      store.set('hechas', [...done]);
-    }
+    if (practice.kind === 'unit') P.stepDone(practice.p, practice.at, S, practice.memo, ui);
+    else if (practice.verdict && !practice.verdict.solved && practice.verdict.at !== mesa()) practice.verdict = null;
   }
+  function verifyCase() {
+    practice.verdict = { ...P.verify(practice.p, S, practice.memo), at: mesa() };
+    if (practice.verdict.solved) mark();
+    render();
+    reveal($('#practice .result'));
+  }
+  // Desplaza solo el panel hasta que se vea lo nuevo, sin mover la página que lo contiene
+  function reveal(node) {
+    if (!node) return;
+    const host = $('#practice'), a = node.getBoundingClientRect(), b = host.getBoundingClientRect(), bar = 64;
+    if (a.bottom > b.bottom - bar) host.scrollTop += Math.min(a.bottom - b.bottom + bar, a.top - b.top - 8);
+    else if (a.top < b.top) host.scrollTop += a.top - b.top - 8;
+  }
+  // Pares «palabra: qué es», solos o dentro de un desplegable
+  const wordList = words => {
+    const list = el('dl', 'words');
+    words.forEach(([term, text]) => list.append(el('dt', '', term), el('dd', '', text)));
+    return list;
+  };
+  const glossary = (title, words) => {
+    const d = el('details', 'who');
+    d.append(el('summary', '', title), wordList(words));
+    return d;
+  };
   function lessonLink(l) {
     const b = btn('link', 'Repasar: ' + l.label, () => {
       // Dentro del escritorio se abre Apuntes; abierta sola, se va al módulo
@@ -976,57 +1025,168 @@
     });
     return b;
   }
-  let practiceKey = '';
-  function paintPractice() {
-    const host = $('#practice');
-    const key = JSON.stringify([practice?.id, result, hintOpen, done.size]);
-    if (key === practiceKey) return;
-    practiceKey = key;
-    host.textContent = '';
-    if (!practice) {
-      host.append(el('h2', '', 'Prácticas'), el('p', 'note', 'Cada una empieza con la mesa preparada. La tuya se guarda y vuelve al salir.'));
-      const list = el('ol', 'cards');
-      P.LIST.forEach((p, n) => {
-        const li = el('li'), b = btn('card', '', () => openPractice(p));
-        b.append(el('small', '', `${n + 1}${done.has(p.id) ? ' · ✓ hecha' : ''}`), el('b', '', p.title), el('span', '', p.goal));
-        b.classList.toggle('done', done.has(p.id));
-        li.append(b);
-        list.append(li);
-      });
-      P.LATER.forEach((title, n) => {
-        const li = el('li'), b = btn('card', '', () => {});
-        b.disabled = true;
-        b.append(el('small', '', `${P.LIST.length + n + 1} · fase 2`), el('b', '', title));
-        li.append(b);
-        list.append(li);
-      });
-      host.append(list);
+
+  // El índice: dos pestañas, una por cada forma de aprender
+  function paintIndex(host) {
+    host.append(el('h2', '', 'Aprender'));
+    const tabs = el('div', 'learn-tabs');
+    [['units', 'Paso a paso'], ['cases', 'Casos reales']].forEach(([id, label]) => {
+      const b = btn('key', label, () => { learnTab = id; store.set('pestana', id); render(); });
+      press(b, learnTab === id);
+      tabs.append(b);
+    });
+    const units = learnTab !== 'cases', kind = units ? 'unit' : 'case';
+    host.append(tabs, el('p', 'note', units
+      ? 'Desde cero, una cosa cada vez. La mesa te señala dónde está cada control.'
+      : 'Problemas como los de un ensayo o un concierto. Alguien te cuenta qué pasa; tú lo arreglas en la mesa y pulsas Comprobar. Si te atascas, hay pistas.'));
+    if (!units) {
+      const who = glossary('Antes de empezar: quién es quién', [
+        ['Tú', 'Estás en la mesa y decides qué se oye y dónde.'],
+        ['El escenario', 'Donde está la banda.'],
+        ['La sala', 'Donde está el público. Oye los altavoces grandes (el Main).'],
+        ['Los monitores', 'Altavoces del escenario para que quien toca se oiga (los Buses).'],
+        ['Los auriculares', 'Solo los oyes tú (botón Solo).']
+      ]);
+      who.open = !P.CASES.some(c => done.has(doneKey('case', c)));
+      host.append(who);
+    }
+    const list = el('ol', 'cards');
+    LISTS[kind].forEach((p, n) => {
+      const li = el('li'), ok = done.has(doneKey(kind, p)), b = btn('card', '', () => openPractice(kind, p));
+      b.append(el('small', '', (units ? `${n + 1} · ${p.steps.length} pasos` : `Caso ${n + 1} · ${p.topic}`) + (ok ? ' · ✓ hecho' : '')),
+        el('b', '', p.title), el('span', '', p.goal));
+      b.classList.toggle('done', ok);
+      li.append(b);
+      list.append(li);
+    });
+    host.append(list, el('p', 'note', 'Tu mesa se guarda al entrar en un ejercicio y vuelve al salir.'));
+  }
+  // Lo que viene después de acabar: la siguiente unidad o el siguiente caso
+  function nextButton(box) {
+    const list = LISTS[practice.kind], after = list[list.indexOf(practice.p) + 1], kind = practice.kind;
+    if (after) box.append(btn('btn main', 'Siguiente: ' + after.title, () => openPractice(kind, after)));
+  }
+  function paintUnit(host) {
+    const { p, memo, at } = practice, st = p.steps[at];
+    host.append(btn('link back', '‹ Índice', closePractice), el('h2', '', p.title));
+    if (practice.finished) {
+      const box = el('div', 'solved');
+      box.append(el('b', '', '✓ Unidad completada'), el('p', '', p.goal));
+      nextButton(box);
+      box.append(btn('key', 'Repetir', () => openPractice('unit', p)), lessonLink(p.lesson));
+      host.append(box);
       return;
     }
-    host.append(btn('link back', '‹ Todas las prácticas', closePractice), el('h2', '', practice.title), el('p', 'goal', practice.goal));
-    const steps = el('ol', 'steps');
-    practice.steps.forEach((step, i) => {
-      const ok = result.ok[i], current = result.current === i;
-      const li = rich('li', ok ? 'ok' : current ? 'now' : 'later', step.text);
-      if (current && result.why) li.append(el('p', 'why', result.why));
-      if (current) {
-        if (hintOpen) li.append(rich('p', 'hint', step.hint));
-        else li.append(btn('key', 'Pista: ¿dónde está?', () => { hintOpen = true; paintPractice(); paintLooks(); }));
-      }
-      steps.append(li);
+    // Un punto por paso: se puede volver a los ya hechos
+    const dots = el('div', 'dots');
+    p.steps.forEach((_, i) => {
+      const b = btn('dot', '', () => goTo(i));
+      b.setAttribute('aria-label', 'Paso ' + (i + 1));
+      b.disabled = i > 0 && !memo.done[i - 1] && i !== at;
+      b.classList.toggle('ok', !!memo.done[i]);
+      b.classList.toggle('now', i === at);
+      dots.append(b);
     });
-    host.append(steps);
-    if (result.warn) host.append(el('p', 'warn', result.warn));
-    if (result.solved) {
-      const box = el('div', 'solved');
-      box.append(el('b', '', '✓ Práctica completada'), el('p', '', 'Prueba a romperla y arreglarla: los pasos se siguen comprobando.'));
-      const next = P.LIST[P.LIST.indexOf(practice) + 1];
-      if (next) box.append(btn('btn main', 'Siguiente: ' + next.title, () => openPractice(next)));
-      host.append(box);
+    const card = el('div', 'step-card');
+    card.append(el('small', '', `Paso ${at + 1} de ${p.steps.length}`), rich('p', 'what', st.text), rich('p', 'why-for', st.note));
+    const ok = st.info || memo.done[at];
+    if (!st.info) {
+      const why = !ok && st.feedback?.(S);
+      card.append(ok ? el('p', 'done-mark', '✓ Hecho') : why ? el('p', 'why', why) : el('p', 'todo', 'Hazlo en la mesa: está señalado.'));
     }
+    const nav = el('div', 'row');
+    const back = btn('key', '‹ Anterior', () => goTo(at - 1));
+    back.disabled = !at;
+    const forward = btn(ok ? 'btn main' : 'key', at === p.steps.length - 1 ? 'Terminar' : 'Siguiente ›', next);
+    forward.disabled = !ok;
+    nav.append(back, forward);
+    card.append(nav);
+    if (!ok) card.append(btn('link', 'Saltar este paso', next));
+    host.append(dots, card, lessonLink(p.lesson));
+  }
+  // La ficha de un caso, de arriba abajo: quién lo cuenta, qué pasa, qué hay que conseguir, por dónde va y qué significa
+  function paintCase(host) {
+    const { p, verdict, hints } = practice, n = P.CASES.indexOf(p);
+    const says = el('blockquote', 'says');
+    says.append(el('p', '', p.says.startsWith('¡') ? p.says : `«${p.says}»`), el('small', '', p.who));
+    const goals = el('ul', 'goals');
+    P.goalNames(p).forEach((name, i) => {
+      const state = verdict?.marks[i];
+      const li = el('li', state === true ? 'ok' : state === false ? 'no' : '', name);
+      if (state != null) li.setAttribute('aria-label', (state ? 'Conseguido: ' : 'Falta: ') + name);
+      goals.append(li);
+    });
+    host.append(btn('link back', '‹ Índice', closePractice), el('small', 'kicker', `Caso ${n + 1} · ${p.topic}`), el('h2', '', p.title),
+      says, el('p', 'story', p.story), el('h3', 'case-h', 'Lo que tienes que conseguir'), goals);
+
+    if (verdict?.solved) {
+      const box = el('div', 'solved result');
+      box.append(el('b', '', '✓ Resuelto'), el('h3', '', 'Qué pasaba'), el('p', '', p.after[0]), el('h3', '', 'En un concierto de verdad'), el('p', '', p.after[1]));
+      nextButton(box);
+      host.append(box);
+    } else if (verdict) host.append(el('p', 'why result', verdict.why));
+
+    const route = el('ol', 'route');
+    p.path.forEach(node => route.append(el('li', '', node)));
+    const info = el('details', 'more'), head = el('summary');
+    head.append(el('b', '', '+ info'), el('small', '', '¿Quieres más reto? No lo abras.'));
+    info.append(head, el('h3', 'case-h', 'Por dónde va el sonido'), route, el('h3', 'case-h', 'Palabras'), wordList(p.words));
+    info.open = infoOpen;
+    info.addEventListener('toggle', () => { infoOpen = info.open; });
+    host.append(info);
+    p.hints.slice(0, hints).forEach((h, i) => host.append(el('p', 'hint', `Pista ${i + 1}. ${h}`)));
+
     const foot = el('div', 'row');
-    foot.append(btn('key', 'Repetir', () => openPractice(practice), 'Vuelve a empezar la práctica.'), lessonLink(practice.lesson));
+    foot.append(btn('key', 'Repetir', () => openPractice('case', p), 'Vuelve a empezar el caso.'), lessonLink(p.lesson));
     host.append(foot);
+    if (!verdict?.solved) {
+      // Siempre a mano, aunque la ficha sea larga
+      const actions = el('div', 'row case-actions');
+      const hint = btn('key', hints < p.hints.length ? `Pedir pista (${hints + 1} de ${p.hints.length})` : 'No hay más pistas', () => {
+        practice.hints++;
+        render();
+        reveal($$('#practice .hint').pop());
+      });
+      hint.disabled = hints >= p.hints.length;
+      actions.append(btn('btn main', 'Comprobar', verifyCase), hint);
+      host.append(actions);
+    }
+  }
+  let practiceKey = '';
+  function paintPractice() {
+    const host = $('#practice'), now = practice;
+    const st = now?.kind === 'unit' ? now.p.steps[now.at] : null;
+    const key = JSON.stringify([now?.kind, now?.p.id, now?.at, now?.memo.done, now?.hints, now?.verdict?.why, now?.verdict?.solved, now?.verdict?.marks,
+      now?.finished, st?.feedback?.(S), done.size, learnTab]);
+    if (key !== practiceKey) {
+      practiceKey = key;
+      const top = host.scrollTop;
+      host.textContent = '';
+      if (!now) paintIndex(host);
+      else (now.kind === 'unit' ? paintUnit : paintCase)(host);
+      host.scrollTop = top;
+    }
+    paintTask();
+  }
+  // Con el panel fuera de la vista (móvil, o cerrado), lo que toca hacer va en una franja sobre la ayuda
+  let taskKey = '';
+  function paintTask() {
+    const host = $('#task'), show = !!practice && !$('#practice').offsetWidth;
+    host.hidden = !show;
+    if (!show) { taskKey = ''; return; }
+    const { kind, p, at, memo, verdict, finished } = practice;
+    const st = kind === 'unit' ? p.steps[at] : null, ok = st && (st.info || memo.done[at]);
+    const text = kind === 'unit'
+      ? (finished ? '✓ Unidad completada' : `${at + 1}/${p.steps.length} · ${ok && !st.info ? '✓ ' : ''}${plain(st.text)}`)
+      : (verdict ? (verdict.solved ? '✓ Resuelto' : verdict.why) : `${p.title}. ${p.goal}`);
+    const key = [kind, p.id, at, ok, finished, text].join('|');
+    if (key === taskKey) return;
+    taskKey = key;
+    host.textContent = '';
+    host.append(el('p', '', text));
+    if (kind === 'unit' && ok && !finished) host.append(btn('btn main', 'Siguiente', next));
+    if (kind === 'case' && !verdict?.solved) host.append(btn('btn main', 'Comprobar', verifyCase));
+    host.append(btn('key', 'Ver', () => narrow.matches ? showZone('practice') : setPractice(true)));
   }
 
   // ---------- Ventanas de texto ----------
@@ -1042,7 +1202,9 @@
       try { await navigator.clipboard.writeText(text); copy.textContent = 'Copiado'; }
       catch { copy.textContent = 'No se ha podido copiar'; }
     });
+    ui.teacher = true;
     dialog('Modo profe: la escena en texto', el('pre', '', text), copy);
+    render();
   }
   const DIFFERENCES = [
     'Llega hasta 16 canales de entrada y 8 buses; la X32 Compact tiene 32 canales y 16 buses.',
@@ -1052,7 +1214,7 @@
     'La puerta no tiene modos Expander ni Ducker ni filtro de sidechain; el compresor no tiene Expander, knee, mix, auto ni RMS/Peak.',
     'El medidor de cada canal está junto al fader; en la real es una columna de pilotos entre Select y Solo.',
     'En la pantalla, los seis encoders se arrastran y el botón de debajo hace de pulsación del encoder.',
-    '48V solo se enciende: ninguna fuente deja de sonar sin phantom.',
+    'Sin 48V no llegan los aéreos, el bajo ni el ambiente; quitarlo o ponerlo no hace ningún golpe.',
     'El Solo de canal es siempre PFL y el de bus, después de su fader. No hay Talkback, Dim, USB, Assign ni Link.',
     'No hay faders motorizados, inserts, delay, efectos, DCA, mute groups, matrices ni ruteo (algunos llegan en otras fases).',
     'El audio son unos compases grabados que se repiten (o fuentes generadas): no hay músicos en directo, acoples ni el sonido de una sala.'
@@ -1102,6 +1264,7 @@
   }
 
   function render() {
+    check();
     layerButtons.forEach(f => f());
     stripRefresh.forEach(f => f());
     stripKnobs.forEach(k => k.refresh());
@@ -1122,16 +1285,33 @@
     paintPractice();
     paintLooks();
   }
-  // «Pista» señala en la mesa dónde está lo que pide el paso
+  // Señala en la mesa dónde está lo que pide el paso (o la última pista de un caso)
   function paintLooks() {
     $$('.look').forEach(n => n.classList.remove('look'));
-    if (!practice || !hintOpen || !result || result.solved) return;
-    for (const key of practice.steps[result.current].look || []) {
-      let found = $$(`[data-at="${key}"]`);
+    if (!practice) return;
+    const { kind, p, at, memo, hints, verdict, finished } = practice;
+    let keys = [];
+    if (kind === 'unit') {
+      if (!finished && (p.steps[at].info || !memo.done[at])) keys = p.steps[at].look || [];
+    } else if (hints >= p.hints.length && !verdict?.solved) keys = p.look;
+    for (const entry of keys) {
+      // «a|b»: el primero que exista; así un mando de la pantalla cae en su View si la página no está abierta
+      let found = [], key = '';
+      for (key of entry.split('|')) {
+        found = $$(`[data-at="${key}"]`);
+        if (found.length) break;
+      }
       // Si el canal está en otra capa, se señala el botón de la capa
       const m = !found.length && key.match(/^(?:sel|solo|fader)-(ch|bus)-(\d+)$/);
       if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : 'layer-grp-bus'}"]`);
-      found.forEach(n => n.classList.add('look'));
+      for (const n of found) {
+        n.classList.add('look');
+        // En una pantalla pequeña puede estar en otra zona: se señala también su botón
+        if (narrow.matches && !n.offsetParent) {
+          const zone = n.closest('.channel') ? 'strip' : n.closest('.screen') ? 'screen' : n.closest('.surface') ? 'faders' : '';
+          if (zone) $(`.zones button[data-zone="${zone}"]`).classList.add('look');
+        }
+      }
     }
   }
 
@@ -1172,7 +1352,12 @@
     if (narrow.matches) return showZone('practice');
     setPractice(!document.body.classList.contains('with-practice'));
   });
-  const guide = on => { document.body.classList.toggle('guide', on); press($('#guide'), on); };
+  const guide = on => {
+    const was = document.body.classList.contains('guide');
+    document.body.classList.toggle('guide', on);
+    press($('#guide'), on);
+    if (was && !on) { ui.guided = true; render(); }   // el paso «mira el mapa» se da por hecho al cerrarlo
+  };
   $('#guide').addEventListener('click', () => guide(!document.body.classList.contains('guide')));
   $('.app').addEventListener('click', e => { if (document.body.classList.contains('guide')) { e.stopPropagation(); e.preventDefault(); guide(false); } }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') guide(false); });

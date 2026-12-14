@@ -240,15 +240,54 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .card b{font-size:14px;font-weight:600}
 .card span{color:var(--mut);font-size:12.5px}
 .card.done small{color:var(--ok)}
-.steps{display:flex;flex-direction:column;gap:6px;counter-reset:step}
-.steps li{position:relative;counter-increment:step;padding:7px 9px 7px 34px;box-shadow:inset 0 0 0 1px var(--edge);font-size:12.5px}
-.steps li::before{content:"0" counter(step);position:absolute;left:9px;top:7px;color:var(--mut);font:500 12px/1.45 var(--mono)}
-.steps li.ok{color:var(--mut)}
-.steps li.ok::before{content:"✓";color:var(--ok);font-weight:600}
-.steps li.now{background:var(--screen-100);box-shadow:inset 0 0 0 1px var(--fg)}
-.steps li.now::before{color:var(--signal)}
-.steps li.later{opacity:.5}
-.steps .key{display:block;margin-top:6px}
+.learn-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.learn-tabs .key[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
+.kicker{color:var(--signal);font:500 11px var(--mono)}
+.story{font-size:13px;line-height:1.5}
+.says{margin:0;padding:9px 11px;border-radius:2px 10px 10px 10px;background:var(--screen-100);box-shadow:inset 3px 0 0 var(--signal)}
+.says p{font-size:15px;line-height:1.35;font-weight:500}
+.says small{display:block;margin-top:4px;color:var(--mut);font:400 11px var(--mono)}
+.case-h{margin-top:4px;color:var(--mut);font:600 11.5px var(--mono)}
+.goals{display:flex;flex-direction:column;gap:5px;list-style:none}
+.goals li{position:relative;padding-left:24px;font-size:13px;line-height:1.4}
+.goals li::before{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mut)}
+.goals li.ok{color:var(--mut)}
+.goals li.ok::before,.goals li.no::before{width:auto;height:auto;top:0;box-shadow:none;font-weight:700}
+.goals li.ok::before{content:"✓";color:var(--ok)}
+.goals li.no::before{content:"✗";color:var(--rec)}
+.route{display:flex;flex-wrap:wrap;gap:2px 6px;list-style:none;font:400 12px/1.6 var(--mono)}
+.route li+li::before{content:"→";margin-right:6px;color:var(--signal)}
+.words{font-size:12.5px}
+.who summary{cursor:pointer;color:var(--mut);font:600 11.5px var(--mono)}
+.words{display:flex;flex-direction:column}
+.more{display:flex;flex-direction:column;border-block:1px solid var(--edge);padding:7px 0}
+.more summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary b{font:600 12.5px var(--mono);color:var(--signal)}
+.more summary small{color:var(--mut);font-size:11.5px}
+.more[open] summary b{color:var(--fg)}
+.more .case-h{margin:10px 0 3px}
+.words dt{margin-top:6px;font-weight:600}
+.words dd{margin:0;color:var(--mut);line-height:1.45}
+.case-actions{position:sticky;bottom:-12px;z-index:1;margin:auto -12px -12px;padding:9px 12px;border-top:1px solid var(--edge);background:var(--paper)}
+.dots{display:flex;flex-wrap:wrap;gap:4px}
+.dot{width:14px;height:14px;padding:0;border:0;border-radius:3px;background:var(--screen-100);box-shadow:inset 0 0 0 1px var(--edge)}
+.dot.ok{background:var(--ok)}
+.dot.now{box-shadow:0 0 0 2px var(--signal)}
+.dot:disabled{opacity:.45}
+.step-card{display:flex;flex-direction:column;gap:8px;padding:11px;background:var(--screen-100);box-shadow:inset 0 0 0 1px var(--fg)}
+.step-card small{color:var(--signal);font:500 11px var(--mono)}
+.step-card .what{font-size:15px;line-height:1.4}
+.why-for{color:var(--mut);font-size:12.5px}
+.todo{color:var(--mut);font:400 11.5px var(--mono)}
+.done-mark{color:var(--ok);font-weight:600}
+.step-card .why{margin:0}
+.step-card .link{align-self:flex-start;font-size:11px}
+.task{display:flex;flex:none;align-items:center;gap:8px;padding:5px 9px;border-top:1px solid var(--signal);background:var(--screen-100);font-size:12px}
+.task[hidden]{display:none}
+.task p{flex:1;min-width:0}
+.task .btn,.task .key{flex:none}
+.solved h3{font:600 12px var(--mono);color:var(--mut)}
 .why,.hint,.warn{margin-top:6px;padding:5px 8px;font-size:12px}
 .why{background:rgba(255,196,0,.16);box-shadow:inset 3px 0 0 var(--solo)}
 .hint{background:var(--chassis-200)}

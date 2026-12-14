@@ -28,11 +28,12 @@
   const COLORS = { rd: '#e5484d', gn: '#35b97a', ye: '#f2c218', bl: '#4f8cff', mg: '#d857b4', cy: '#2fc3d8', wh: '#e9eaf0', off: '#5b6070' };
   const COLOR_NAMES = { rd: 'Rojo', gn: 'Verde', ye: 'Amarillo', bl: 'Azul', mg: 'Magenta', cy: 'Cian', wh: 'Blanco', off: 'Sin color' };
 
-  // Fuentes generadas (fuentes.js). peak: pico en dBFS con el Gain a 0; bleed: cuánto por debajo queda el sonido colado
+  // Fuentes generadas (fuentes.js). peak: pico en dBFS con el Gain a 0; bleed: cuánto por debajo queda el sonido colado;
+  // phantom: sin 48V no llega señal
   const SOURCES = {
-    bombo: { peak: -30, bleed: 18 }, caja: { peak: -34 }, aereo: { peak: -48 }, bajo: { peak: -24 }, guitarra: { peak: -36 },
+    bombo: { peak: -30, bleed: 18 }, caja: { peak: -34 }, aereo: { peak: -48, phantom: true }, bajo: { peak: -24, phantom: true }, guitarra: { peak: -36 },
     tecladoL: { peak: -20 }, tecladoR: { peak: -20 }, voz: { peak: -42 }, charles: { peak: -46 }, tom1: { peak: -34 }, tom2: { peak: -34 },
-    coro1: { peak: -44 }, coro2: { peak: -44 }, acustica: { peak: -30 }, presentador: { peak: -44 }, ambiente: { peak: -55 }
+    coro1: { peak: -44 }, coro2: { peak: -44 }, acustica: { peak: -30 }, presentador: { peak: -44 }, ambiente: { peak: -55, phantom: true }
   };
 
   // Loops reales, para sustituir a la fuente generada de un canal. Los de la banda (audio/, ver su CREDITS.md) son
@@ -44,7 +45,7 @@
     ['piano-l', 'Piano L'], ['piano-r', 'Piano R'], ['voz', 'Voz principal'], ['charles', 'Charles'], ['tom1', 'Tom 1'], ['tom2', 'Tom 2'],
     ['coro1', 'Coro 1'], ['coro2', 'Coro 2'], ['metales', 'Metales']];
   const LOOPS = {
-    ...Object.fromEntries(BAND.map(([k, label]) => ['banda-' + k, { label: 'Banda · ' + label, url: `../assets/mesa/audio/${k}.mp3`, start: .1, len: 14.694, credit: TFC }])),
+    ...Object.fromEntries(BAND.map(([k, label]) => ['banda-' + k, { label: 'Banda · ' + label, url: `../assets/mesa/audio/${k}.mp3`, start: .1, len: 73.631, credit: TFC }])),
     'tf-voz': { label: 'Voz real (rock)', url: TF + 'voz.mp3', credit: TFC },
     'tf-bajo': { label: 'Bajo real (rock)', url: TF + 'bajo.mp3', credit: TFC },
     'tf-bateria': { label: 'Batería real (rock)', url: TF + 'bateria.mp3', credit: TFC },
@@ -94,7 +95,8 @@
 
   // ---------- Niveles ----------
   // Pico que entra al canal tras el previo. Las fuentes (también los loops y archivos propios) van normalizadas a su pico
-  const inputPeak = (s, i) => SOURCES[s.channels[i].src].peak + s.channels[i].gain;
+  const powered = c => !SOURCES[c.src].phantom || c.p48;
+  const inputPeak = (s, i) => { const c = s.channels[i]; return powered(c) ? SOURCES[c.src].peak + c.gain : OFF; };
   const clipping = (s, i) => inputPeak(s, i) > 0;
   const anySolo = s => s.channels.some(c => c.solo) || s.buses.some(b => b.solo) || s.main.solo;
 
@@ -180,7 +182,7 @@
   }
 
   const api = { OFF, NCH, NBUS, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
-    SOURCES, LOOPS, blank, copy, inputPeak, clipping, anySolo, mixSnapshot, mixDiff, pack, unpack, describe };
+    SOURCES, LOOPS, blank, copy, powered, inputPeak, clipping, anySolo, mixSnapshot, mixDiff, pack, unpack, describe };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Estado = api;
 })();

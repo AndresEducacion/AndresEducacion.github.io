@@ -1,6 +1,6 @@
 # Pistas de la mesa
 
-Un mismo tramo de 14,7 s (8 compases) de cada pista de la sesión
+Un mismo tramo de 73,6 s (40 compases: estrofa, puente y estribillo) de cada pista de la sesión
 [Live From The Lab](https://www.telefunken-elektroakustik.com/pages/livefromthelab/jeffery-john-band) de
 Jeffery John Band, «Pull Yourself Together». `metales.mp3` suma trompeta, saxo tenor, trombón y saxo barítono;
 `aereo.mp3`, los dos canales de los aéreos.

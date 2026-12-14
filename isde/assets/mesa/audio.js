@@ -114,8 +114,8 @@ window.Motor = (() => {
   }
 
   // ---------- Fuentes ----------
-  function toBuffer(data) {
-    const b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+  function toBuffer(data, rate = ctx.sampleRate) {
+    const b = ctx.createBuffer(1, data.length, rate);
     b.getChannelData(0).set(data);
     return b;
   }
@@ -124,20 +124,21 @@ window.Motor = (() => {
     return buffers.get(key);
   }
   // Un loop de la web o un archivo propio: se lleva a mono y a pico 1, como las fuentes generadas
-  async function decode(bytes) {
-    const audio = await ctx.decodeAudioData(bytes);
+  async function decode(bytes, decoder = ctx) {
+    const audio = await decoder.decodeAudioData(bytes);
     const mono = new Float32Array(audio.length);
     for (let c = 0; c < audio.numberOfChannels; c++) {
       const data = audio.getChannelData(c);
       for (let i = 0; i < mono.length; i++) mono[i] += data[i] / audio.numberOfChannels;
     }
-    return toBuffer(F.normalize(mono));
+    return toBuffer(F.normalize(mono), audio.sampleRate);
   }
   async function loop(key) {
     if (!buffers.has(key)) {
       const r = await fetch(E.LOOPS[key].url);
       if (!r.ok) throw new Error(r.status);
-      buffers.set(key, await decode(await r.arrayBuffer()));
+      // A 32 kHz: un minuto largo de catorce pistas cabe así en bastante menos memoria
+      buffers.set(key, await decode(await r.arrayBuffer(), new OfflineAudioContext(1, 1, 32000)));
     }
     return buffers.get(key);
   }
@@ -187,7 +188,7 @@ window.Motor = (() => {
       const ch = channels[i];
       if (c.feed !== 'gen' && files[i]) files[i] = null;
       source(i);
-      set(ch.level.gain, lin(E.SOURCES[c.src].peak));
+      set(ch.level.gain, E.powered(c) ? lin(E.SOURCES[c.src].peak) : 0);
       set(ch.pre.gain, lin(c.gain));
       set(ch.phase.gain, c.phase ? -1 : 1);
       setBands(ch.filters, c);
