@@ -1,0 +1,252 @@
+// Motor de audio: construye la mesa con nodos de Web Audio y la pone como diga el estado (Motor.sync).
+//
+// Cada canal:  fuente → Gain → Ø → tope digital → Low Cut → Gate → EQ (4 bandas) → Dynamics
+//              (con «PRE EQ», Dynamics va antes de la EQ) → Mute → fader → Pan → Main LR
+// Los envíos a los buses salen antes del fader (y después del Mute); el Solo del canal, antes del Mute (PFL);
+// el Solo de un bus, después de su fader. Con algún Solo puesto se oye eso en lugar de la sala.
+window.Motor = (() => {
+  const E = window.Estado, F = window.Fuentes;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const WORKLET = '../assets/mesa/procesos.js?v=20261214f';
+  const lin = db => db <= E.OFF ? 0 : Math.pow(10, db / 20);
+  const BIQUAD = { peq: 'peaking', lshv: 'lowshelf', hshv: 'highshelf', lcut: 'highpass', hcut: 'lowpass' };
+
+  let ctx = null, ready = null, state = null, t0 = 0, volume = .8, worklets = true;
+  let channels = [], buses = [], main = null, out = null;
+  const buffers = new Map();   // audio ya generado o cargado
+  const files = [];            // archivo propio elegido en cada canal (no se guarda)
+  const sample = new Float32Array(2048);
+
+  const set = (param, v) => param.setTargetAtTime(v, ctx.currentTime, .012);
+  const gain = (to, v = 1) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+  const analyser = from => { const a = ctx.createAnalyser(); a.fftSize = 2048; from.connect(a); return a; };
+
+  // ---------- Filtros ----------
+  function setFilter(node, type, f, g, q) {
+    node.type = type;
+    node.frequency.value = Math.min(f, node.context.sampleRate / 2 - 100);
+    node.gain.value = g;
+    // En los cortes, la Q va en dB: −3 es la curva plana de 12 dB por octava
+    node.Q.value = type === 'highpass' || type === 'lowpass' ? -3 : q;
+  }
+  function setBands(nodes, c) {
+    setFilter(nodes[0], c.lowcut.on ? 'highpass' : 'peaking', c.lowcut.f, 0, 1);
+    c.eq.bands.forEach((b, n) => setFilter(nodes[n + 1], c.eq.on ? BIQUAD[b.type] : 'peaking', b.f, c.eq.on ? b.g : 0, b.q));
+  }
+  // La curva de EQ (con el Low Cut) para dibujarla. No hace falta que la mesa esté encendida
+  let meter = null;
+  function curve(c, freqs) {
+    if (!meter) {
+      const off = new OfflineAudioContext(1, 1, 48000);
+      meter = Array.from({ length: 5 }, () => off.createBiquadFilter());
+    }
+    setBands(meter, c);
+    const total = new Float32Array(freqs.length), mag = new Float32Array(freqs.length), phase = new Float32Array(freqs.length);
+    for (const node of meter) {
+      node.getFrequencyResponse(freqs, mag, phase);
+      for (let i = 0; i < freqs.length; i++) total[i] += 20 * Math.log10(mag[i] || 1e-6);
+    }
+    return total;
+  }
+
+  // ---------- Montaje de la mesa ----------
+  function process(name) {
+    if (!worklets) return { node: gain(null), send() {}, gr: 0, open: true };
+    const node = new AudioWorkletNode(ctx, name, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+    let last = '';
+    const box = { node, gr: 0, open: true, send(p) { const j = JSON.stringify(p); if (j !== last) { last = j; node.port.postMessage(p); } } };
+    node.port.onmessage = e => { box.gr = e.data.gr; box.open = e.data.open; };
+    return box;
+  }
+
+  function buildChannel() {
+    const input = gain(null), level = gain(null), pre = gain(null), phase = gain(null);
+    const clip = ctx.createWaveShaper();
+    clip.curve = new Float32Array([-1, 1]);   // todo lo que pasa de 0 dBFS se recorta
+    const filters = Array.from({ length: 5 }, () => ctx.createBiquadFilter());
+    const gate = process('mesa-gate'), comp = process('mesa-comp'), post = gain(null);
+    input.connect(level).connect(pre).connect(phase).connect(clip).connect(filters[0]).connect(gate.node);
+    const mute = gain(null), fader = gain(null), pan = ctx.createStereoPanner(), lr = gain(main.sum), solo = gain(out.solo, 0);
+    post.connect(mute);
+    post.connect(solo);
+    mute.connect(fader).connect(pan).connect(lr);
+    const sends = buses.map(b => { const g = gain(b.sum, 0); mute.connect(g); return g; });
+    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends, an: analyser(clip), src: null, key: '', order: null };
+  }
+  // Coloca la dinámica antes o después de la EQ
+  function route(ch, pre) {
+    if (ch.order === pre) return;
+    ch.order = pre;
+    const [, ...eq] = ch.filters;
+    const chain = pre ? [ch.gate.node, ch.comp.node, ...eq, ch.post] : [ch.gate.node, ...eq, ch.comp.node, ch.post];
+    for (let i = 0; i < chain.length - 1; i++) chain[i].disconnect(), chain[i].connect(chain[i + 1]);
+  }
+
+  function build() {
+    ctx = new Ctx();
+    // Salida de escucha: la sala, o los Solo; y al final el volumen de quien está practicando
+    const master = gain(null, volume), ceiling = ctx.createWaveShaper();
+    ceiling.curve = new Float32Array([-1, 1]);
+    master.connect(ceiling).connect(ctx.destination);
+    out = { master, room: gain(master), phones: gain(master, 0) };
+    out.solo = gain(out.phones);
+
+    const sum = gain(null), mfader = gain(null);
+    sum.channelCount = 2;
+    sum.channelCountMode = 'explicit';
+    sum.connect(mfader);
+    mfader.connect(out.room);
+    const split = ctx.createChannelSplitter(2);
+    mfader.connect(split);
+    const an = [0, 1].map(i => { const a = ctx.createAnalyser(); a.fftSize = 2048; split.connect(a, i); return a; });
+    main = { sum, fader: mfader, an, solo: null };
+
+    // Solo del Main y medidor del bus de Solo
+    main.solo = gain(out.solo, 0);
+    mfader.connect(main.solo);
+    out.meter = analyser(out.solo);
+
+    buses = Array.from({ length: E.NBUS }, () => {
+      const s = gain(null), fader = gain(null), solo = gain(out.solo, 0);
+      s.connect(fader).connect(solo);
+      return { sum: s, fader, solo, an: analyser(fader) };
+    });
+  }
+
+  // ---------- Fuentes ----------
+  function toBuffer(data) {
+    const b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    b.getChannelData(0).set(data);
+    return b;
+  }
+  function synth(key) {
+    if (!buffers.has(key)) buffers.set(key, toBuffer(F.generate(key, ctx.sampleRate)));
+    return buffers.get(key);
+  }
+  // Un loop de la web o un archivo propio: se lleva a mono y a pico 1, como las fuentes generadas
+  async function decode(bytes) {
+    const audio = await ctx.decodeAudioData(bytes);
+    const mono = new Float32Array(audio.length);
+    for (let c = 0; c < audio.numberOfChannels; c++) {
+      const data = audio.getChannelData(c);
+      for (let i = 0; i < mono.length; i++) mono[i] += data[i] / audio.numberOfChannels;
+    }
+    return toBuffer(F.normalize(mono));
+  }
+  async function loop(key) {
+    if (!buffers.has(key)) {
+      const r = await fetch(E.LOOPS[key].url);
+      if (!r.ok) throw new Error(r.status);
+      buffers.set(key, await decode(await r.arrayBuffer()));
+    }
+    return buffers.get(key);
+  }
+  // start y len: el trozo que se repite (todo el audio si no se dice)
+  function play(ch, buffer, { start = 0, len = buffer.duration } = {}) {
+    if (ch.src) { ch.src.stop(); ch.src.disconnect(); }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = start;
+    src.loopEnd = start + len;
+    src.connect(ch.input);
+    // Todas parten del mismo reloj para que los compases cuadren
+    const when = Math.max(t0, ctx.currentTime + .02);
+    src.start(when, start + (when - t0) % len);
+    ch.src = src;
+  }
+  async function source(i) {
+    const c = state.channels[i], ch = channels[i];
+    const key = files[i] ? 'file:' + files[i].name : c.feed;
+    if (ch.key === key) return;
+    ch.key = key;
+    let buffer, region;
+    try {
+      buffer = files[i] ? files[i].buffer : c.feed === 'gen' ? synth(c.src) : await loop(c.feed);
+      if (!files[i]) region = E.LOOPS[c.feed];
+    } catch {
+      buffer = synth(c.src);
+    }
+    if (ch.key === key) play(ch, buffer, region);
+  }
+
+  // ---------- Poner la mesa como diga el estado ----------
+  function sync(s) {
+    state = s;
+    if (!channels.length) return;
+    const soloing = E.anySolo(s);
+    set(out.room.gain, soloing ? 0 : 1);
+    set(out.phones.gain, soloing ? 1 : 0);
+    set(main.fader.gain, s.main.mute ? 0 : lin(s.main.fader));
+    set(main.solo.gain, s.main.solo ? 1 : 0);
+    s.buses.forEach((b, i) => {
+      set(buses[i].fader.gain, b.mute ? 0 : lin(b.fader));
+      set(buses[i].solo.gain, b.solo ? 1 : 0);
+    });
+    s.channels.forEach((c, i) => {
+      const ch = channels[i];
+      if (c.feed !== 'gen' && files[i]) files[i] = null;
+      source(i);
+      set(ch.level.gain, lin(E.SOURCES[c.src].peak));
+      set(ch.pre.gain, lin(c.gain));
+      set(ch.phase.gain, c.phase ? -1 : 1);
+      setBands(ch.filters, c);
+      ch.gate.send(c.gate);
+      ch.comp.send({ on: c.dyn.on, thr: c.dyn.thr, ratio: c.dyn.ratio, att: c.dyn.att, hold: c.dyn.hold, rel: c.dyn.rel, makeup: c.dyn.makeup });
+      route(ch, c.dyn.pre);
+      set(ch.mute.gain, c.mute ? 0 : 1);
+      set(ch.fader.gain, lin(c.fader));
+      set(ch.pan.pan, c.pan / 100);
+      set(ch.lr.gain, c.lr ? 1 : 0);
+      set(ch.solo.gain, c.solo ? 1 : 0);
+      c.sends.forEach((db, n) => set(ch.sends[n].gain, lin(db)));
+    });
+  }
+
+  // ---------- Encender, parar y medir ----------
+  function power(s) {
+    state = s;
+    if (!ready) ready = (async () => {
+      build();
+      try { await ctx.audioWorklet.addModule(WORKLET); }
+      catch { worklets = false; }
+      // Los procesos se crean cuando el worklet ya está cargado
+      channels = state.channels.map(() => buildChannel());
+      t0 = ctx.currentTime + .25;
+      sync(state);
+      return { worklets };
+    })();
+    ctx.resume();
+    return ready;
+  }
+  const db = an => {
+    an.getFloatTimeDomainData(sample);
+    let m = 0;
+    for (let i = 0; i < sample.length; i++) m = Math.max(m, Math.abs(sample[i]));
+    return m > 1e-5 ? 20 * Math.log10(m) : E.OFF;
+  };
+  function levels() {
+    if (!ctx || ctx.state !== 'running' || !channels.length) return null;
+    return {
+      ch: channels.map(c => db(c.an)), bus: buses.map(b => db(b.an)), main: main.an.map(db),
+      solo: E.anySolo(state) ? db(out.meter) : E.OFF,
+      gate: channels.map(c => ({ gr: c.gate.gr, open: c.gate.open })), comp: channels.map(c => c.comp.gr)
+    };
+  }
+
+  return {
+    power, sync, levels, curve,
+    on: () => !!ctx && ctx.state === 'running',
+    pause: () => ctx?.suspend(),
+    resume: () => ctx?.resume(),
+    volume(v) { volume = v; if (out) set(out.master.gain, v); },
+    async useFile(i, file) {
+      const buffer = await decode(await file.arrayBuffer());
+      files[i] = { name: file.name, buffer };
+      channels[i].key = '';
+      source(i);
+    },
+    dropFile(i) { files[i] = null; },
+    fileName: i => files[i]?.name || ''
+  };
+})();

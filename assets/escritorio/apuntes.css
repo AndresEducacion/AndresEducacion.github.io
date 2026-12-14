@@ -370,3 +370,7 @@
 .doc .app-link:hover{box-shadow:inset 0 0 0 1px var(--signal)}
 .doc .app-link b{display:block;font:600 17px/1.25 var(--font-sans);color:var(--fg)}
 .doc .app-link small{display:block;margin-top:4px;font:400 12px/1.4 var(--font-mono);color:var(--mut)}
+
+/* Botón de una lección que abre un programa del módulo */
+.doc .open-app{padding:8px 14px;border:1px solid var(--line2);background:var(--bg);font:500 13px var(--font-mono);color:var(--fg);cursor:pointer}
+.doc .open-app:hover{border-color:var(--signal)}

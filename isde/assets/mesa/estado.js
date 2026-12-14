@@ -1,0 +1,186 @@
+// Modelo de la mesa (el objeto «mixer») y todo lo que no depende de la página: escala de los faders, fuentes,
+// escena de partida, validación de escenas importadas y descripción en texto. Se puede probar con node
+// (tools/probar-mesa.js). La interfaz (interfaz.js) lo modifica y el motor (audio.js) lo hace sonar.
+(() => {
+  const OFF = -90;                 // −∞ dB (un número, para que quepa en JSON)
+  const NCH = 16, NBUS = 8;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  // ---------- Escala de los faders ----------
+  // Como en la mesa real: cuatro tramos, con 0 dB (unity) a tres cuartos del recorrido y +10 arriba
+  const posToDb = p => p <= 0 ? OFF : p >= .5 ? Math.min(1, p) * 40 - 30 : p >= .25 ? p * 80 - 50 : p >= .0625 ? p * 160 - 70 : p * 480 - 90;
+  const dbToPos = db => db <= OFF ? 0 : db >= -10 ? (Math.min(10, db) + 30) / 40 : db >= -30 ? (db + 50) / 80 : db >= -60 ? (db + 70) / 160 : (db + 90) / 480;
+  const fmtDb = (db, unit = ' dB') => db <= OFF ? '−∞' + unit : (db > 0.05 ? '+' : db < -0.05 ? '−' : '') + Math.abs(db).toFixed(1) + unit;
+
+  // Márgenes de cada control: [mínimo, máximo]
+  const RANGES = {
+    gain: [-12, 60], lowcut: [20, 400],
+    gate: { thr: [-80, 0], range: [3, 60], att: [.5, 120], hold: [2, 2000], rel: [5, 4000] },
+    eq: { f: [20, 20000], g: [-15, 15], q: [.3, 10] },
+    dyn: { thr: [-60, 0], ratio: [1.1, 100], att: [.5, 120], hold: [2, 2000], rel: [5, 4000], makeup: [0, 24] },
+    pan: [-100, 100], fader: [OFF, 10]
+  };
+  const EQ_TYPES = { peq: 'PEQ', lshv: 'LShv', hshv: 'HShv', lcut: 'LCut', hcut: 'HCut' };
+  const BAND_NAMES = ['Low', 'Low Mid', 'High Mid', 'High'];
+  const BAND_TYPES = Object.keys(EQ_TYPES);   // Mode: cualquier banda admite cualquier tipo
+  const RATIOS = [1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100];   // los escalones del mando Ratio
+  // Colores de scribble strip
+  const COLORS = { rd: '#e5484d', gn: '#35b97a', ye: '#f2c218', bl: '#4f8cff', mg: '#d857b4', cy: '#2fc3d8', wh: '#e9eaf0', off: '#5b6070' };
+  const COLOR_NAMES = { rd: 'Rojo', gn: 'Verde', ye: 'Amarillo', bl: 'Azul', mg: 'Magenta', cy: 'Cian', wh: 'Blanco', off: 'Sin color' };
+
+  // Fuentes generadas (fuentes.js). peak: pico en dBFS con el Gain a 0; bleed: cuánto por debajo queda el sonido colado
+  const SOURCES = {
+    bombo: { peak: -30, bleed: 18 }, caja: { peak: -34 }, aereo: { peak: -48 }, bajo: { peak: -24 }, guitarra: { peak: -36 },
+    tecladoL: { peak: -20 }, tecladoR: { peak: -20 }, voz: { peak: -42 }, charles: { peak: -46 }, tom1: { peak: -34 }, tom2: { peak: -34 },
+    coro1: { peak: -44 }, coro2: { peak: -44 }, acustica: { peak: -30 }, presentador: { peak: -44 }, ambiente: { peak: -55 }
+  };
+
+  // Loops reales, para sustituir a la fuente generada de un canal. Los de la banda (audio/, ver su CREDITS.md) son
+  // el mismo tramo de cada pista de una grabación multipista: suenan a la vez y en su sitio
+  const TF = '../assets/banco/audio/rock/', LAB = '../../laboratorio-de-mezcla/audio/';
+  const TFC = 'Jeffery John Band, «Pull Yourself Together» · solo uso educativo y no comercial. All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.';
+  // start y len (segundos): el trozo que se repite; antes y después hay margen para que el MP3 no deje un hueco
+  const BAND = [['bombo', 'Bombo'], ['caja', 'Caja'], ['aereo', 'Aéreos'], ['bajo', 'Bajo'], ['guitarra', 'Guitarra'],
+    ['piano-l', 'Piano L'], ['piano-r', 'Piano R'], ['voz', 'Voz principal'], ['charles', 'Charles'], ['tom1', 'Tom 1'], ['tom2', 'Tom 2'],
+    ['coro1', 'Coro 1'], ['coro2', 'Coro 2'], ['metales', 'Metales']];
+  const LOOPS = {
+    ...Object.fromEntries(BAND.map(([k, label]) => ['banda-' + k, { label: 'Banda · ' + label, url: `../assets/mesa/audio/${k}.mp3`, start: .1, len: 14.694, credit: TFC }])),
+    'tf-voz': { label: 'Voz real (rock)', url: TF + 'voz.mp3', credit: TFC },
+    'tf-bajo': { label: 'Bajo real (rock)', url: TF + 'bajo.mp3', credit: TFC },
+    'tf-bateria': { label: 'Batería real (rock)', url: TF + 'bateria.mp3', credit: TFC },
+    'fs-voz': { label: 'Voz cantada', url: LAB + 'voz_cantada.mp3', credit: 'Ehved, Freesound (CC0)' },
+    'fs-hablada': { label: 'Voz hablada', url: LAB + 'voz_hablada.mp3', credit: 'JapanYoshiTheGamer, Freesound (CC0)' },
+    'fs-bajo': { label: 'Bajo eléctrico', url: LAB + 'bajo_electrico.mp3', credit: 'josefpres, Freesound (CC0)' },
+    'fs-guitarra': { label: 'Guitarra', url: LAB + 'guitarra.mp3', credit: 'josefpres, Freesound (CC0)' },
+    'fs-piano': { label: 'Piano', url: LAB + 'piano.mp3', credit: 'danlucaz, Freesound (CC0)' },
+    'fs-bateria': { label: 'Batería de rock', url: LAB + 'bateria_rock.mp3', credit: 'lennartgreen, Freesound (CC0)' }
+  };
+
+  // ---------- Escena de partida: la banda de la lista de canales de la lección de Montaje, ya sonando ----------
+  // [nombre, color, fuente, fader, pan, necesita 48V, loop]. La fuente fija el nivel de entrada y es la que suena
+  // si el loop no está o no carga
+  const PATCH = [
+    ['Bombo', 'rd', 'bombo', 3, 0, false, 'banda-bombo'], ['Caja', 'rd', 'caja', 3, 0, false, 'banda-caja'],
+    ['Aéreo', 'rd', 'aereo', -1, 0, true, 'banda-aereo'], ['Bajo', 'bl', 'bajo', -7, 0, true, 'banda-bajo'],
+    ['Guitarra', 'gn', 'guitarra', -1, -30, false, 'banda-guitarra'], ['Teclado L', 'mg', 'tecladoL', -10, -70, false, 'banda-piano-l'],
+    ['Teclado R', 'mg', 'tecladoR', -10, 70, false, 'banda-piano-r'], ['Voz', 'ye', 'voz', 0, 0, false, 'banda-voz'],
+    ['Charles', 'rd', 'charles', -7, 20, false, 'banda-charles'], ['Tom 1', 'rd', 'tom1', -8, -25, false, 'banda-tom1'],
+    ['Tom 2', 'rd', 'tom2', -12, 25, false, 'banda-tom2'], ['Coro 1', 'ye', 'coro1', -18, -40, false, 'banda-coro1'],
+    ['Coro 2', 'ye', 'coro2', -10, 40, false, 'banda-coro2'], ['Metales', 'gn', 'acustica', -6, 15, false, 'banda-metales'],
+    ['Presenta', 'wh', 'presentador', OFF, 0, false, 'fs-hablada'], ['Ambiente', 'cy', 'ambiente', OFF, 0, true, 'gen']
+  ];
+  const BUSES = [['Mon voz', 'ye'], ['Mon bajo', 'bl'], ['Mon bat', 'rd'], ['Mon guit', 'gn'], ['Mon tecla', 'mg'], ['Bus 6', 'off'], ['Bus 7', 'off'], ['Bus 8', 'off']];
+  const BANDS = [['lshv', 80], ['peq', 250], ['peq', 2500], ['hshv', 8000]];
+
+  const channel = ([name, color, src, fader, pan, p48, feed]) => ({
+    name, color, src, feed,
+    gain: clamp((src === 'ambiente' ? -22 : -14) - SOURCES[src].peak, ...RANGES.gain), phase: false, p48: !!p48,
+    lowcut: { on: false, f: 100 },
+    gate: { on: false, thr: -40, range: 40, att: 1, hold: 80, rel: 150 },
+    eq: { on: true, bands: BANDS.map(([type, f]) => ({ type, f, g: 0, q: 1 })) },
+    dyn: { on: false, pre: false, thr: -20, ratio: 3, att: 10, hold: 10, rel: 150, makeup: 0 },
+    pan, fader, mute: false, solo: false, lr: true, sends: Array(NBUS).fill(OFF)
+  });
+
+  function blank() {
+    return {
+      channels: PATCH.map(channel),
+      buses: BUSES.map(([name, color]) => ({ name, color, fader: 0, mute: false, solo: false })),
+      main: { name: 'Main LR', color: 'wh', fader: 0, mute: false, solo: false },
+      sel: { t: 'ch', i: 0 }, layerL: 0, layerR: 'bus', sof: false
+    };
+  }
+  const copy = x => JSON.parse(JSON.stringify(x));
+
+  // ---------- Niveles ----------
+  // Pico que entra al canal tras el previo. Las fuentes (también los loops y archivos propios) van normalizadas a su pico
+  const inputPeak = (s, i) => SOURCES[s.channels[i].src].peak + s.channels[i].gain;
+  const clipping = (s, i) => inputPeak(s, i) > 0;
+  const anySolo = s => s.channels.some(c => c.solo) || s.buses.some(b => b.solo) || s.main.solo;
+
+  // ---------- La mezcla de sala: para comprobar que una mezcla de monitor no la ha movido ----------
+  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, ch: s.channels.map(c => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr })) });
+  function mixDiff(s, snap) {
+    const out = [];
+    const db = (who, was, now) => { if (Math.abs(was - now) > .6) out.push(`el fader ${who} estaba en ${fmtDb(was)} y está en ${fmtDb(now)}`); };
+    db('Main', snap.main.fader, s.main.fader);
+    if (snap.main.mute !== s.main.mute) out.push('has cambiado el Mute del Main');
+    s.channels.forEach((c, i) => {
+      const w = snap.ch[i], who = `del canal ${i + 1} (${c.name})`;
+      db(who, w.fader, c.fader);
+      if (w.mute !== c.mute) out.push(`has cambiado el Mute ${who}`);
+      if (Math.abs(w.pan - c.pan) > 2) out.push(`has cambiado el Pan ${who}`);
+      if (w.lr !== c.lr) out.push(`has cambiado el envío a LR ${who}`);
+    });
+    return out;
+  }
+
+  // ---------- Guardar, exportar e importar ----------
+  const MARK = 'isde-mesa';
+  const pack = s => ({ mesa: MARK, v: 2, escena: copy(s) });   // v 2: con la banda grabada
+  // Copia solo lo que tiene sentido: un archivo tocado a mano o de otra cosa no puede romper la mesa
+  function unpack(data) {
+    if (!data || data.mesa !== MARK || !data.escena || !Array.isArray(data.escena.channels)) throw new Error('El archivo no es una escena de esta mesa.');
+    const from = data.escena, s = blank();
+    const num = (v, [a, b], d) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d;
+    const bool = (v, d) => typeof v === 'boolean' ? v : d;
+    const name = (v, d) => typeof v === 'string' && v.trim() ? v.slice(0, 12) : d;
+    const color = (v, d) => Object.hasOwn(COLORS, v) ? v : d;
+    const strip = (to, f) => {
+      if (!f) return;
+      to.name = name(f.name, to.name); to.color = color(f.color, to.color);
+      to.fader = num(f.fader, RANGES.fader, to.fader); to.mute = bool(f.mute, to.mute); to.solo = bool(f.solo, to.solo);
+    };
+    s.channels.forEach((c, i) => {
+      const f = from.channels[i];
+      if (!f) return;
+      strip(c, f);
+      if (f.feed === 'gen' || Object.hasOwn(LOOPS, f.feed)) c.feed = f.feed;
+      c.gain = num(f.gain, RANGES.gain, c.gain); c.phase = bool(f.phase, c.phase); c.p48 = bool(f.p48, c.p48);
+      c.lowcut.on = bool(f.lowcut?.on, c.lowcut.on); c.lowcut.f = num(f.lowcut?.f, RANGES.lowcut, c.lowcut.f);
+      c.gate.on = bool(f.gate?.on, c.gate.on);
+      for (const k in RANGES.gate) c.gate[k] = num(f.gate?.[k], RANGES.gate[k], c.gate[k]);
+      c.eq.on = bool(f.eq?.on, c.eq.on);
+      c.eq.bands.forEach((b, n) => {
+        const fb = f.eq?.bands?.[n];
+        if (!fb) return;
+        if (BAND_TYPES.includes(fb.type)) b.type = fb.type;
+        for (const k in RANGES.eq) b[k] = num(fb[k], RANGES.eq[k], b[k]);
+      });
+      c.dyn.on = bool(f.dyn?.on, c.dyn.on); c.dyn.pre = bool(f.dyn?.pre, c.dyn.pre);
+      for (const k in RANGES.dyn) c.dyn[k] = num(f.dyn?.[k], RANGES.dyn[k], c.dyn[k]);
+      c.pan = num(f.pan, RANGES.pan, c.pan); c.lr = bool(f.lr, c.lr);
+      c.sends = c.sends.map((d, n) => num(f.sends?.[n], RANGES.fader, d));
+    });
+    s.buses.forEach((b, i) => strip(b, from.buses?.[i]));
+    strip(s.main, from.main);
+    s.main.name = 'Main LR';
+    return s;
+  }
+
+  // ---------- Modo profe: la escena en texto ----------
+  const hz = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2) + ' kHz' : Math.round(f) + ' Hz';
+  const fmtPan = p => Math.abs(p) < 1 ? 'centro' : Math.abs(Math.round(p)) + (p < 0 ? ' % izquierda' : ' % derecha');
+  function describe(s) {
+    const yn = v => v ? 'sí' : 'no';
+    const out = [`MAIN LR: fader ${fmtDb(s.main.fader)}${s.main.mute ? ' · MUTE' : ''}`, ''];
+    s.buses.forEach((b, i) => out.push(`BUS ${i + 1} «${b.name}»: fader ${fmtDb(b.fader)}${b.mute ? ' · MUTE' : ''}${b.solo ? ' · SOLO' : ''}`));
+    s.channels.forEach((c, i) => {
+      const pk = inputPeak(s, i);
+      out.push('', `CANAL ${i + 1} «${c.name}»: fader ${fmtDb(c.fader)}${c.mute ? ' · MUTE' : ''}${c.solo ? ' · SOLO' : ''}${c.lr ? '' : ' · SIN ENVÍO A LR'}`);
+      out.push(`  Gain ${fmtDb(c.gain)} (picos ${fmtDb(pk, ' dBFS')}${pk > 0 ? ', RECORTA' : ''}) · 48V ${yn(c.p48)} · Ø ${yn(c.phase)} · Low Cut ${c.lowcut.on ? hz(c.lowcut.f) : 'no'} · Pan ${fmtPan(c.pan)}`);
+      if (c.gate.on) out.push(`  Gate: threshold ${fmtDb(c.gate.thr)}, range ${Math.round(c.gate.range)} dB, attack ${c.gate.att.toFixed(1)} ms, hold ${Math.round(c.gate.hold)} ms, release ${Math.round(c.gate.rel)} ms`);
+      const eq = c.eq.bands.map((b, n) => b.type === 'lcut' || b.type === 'hcut' ? `${BAND_NAMES[n]} ${EQ_TYPES[b.type]} ${hz(b.f)}` : Math.abs(b.g) >= .5 ? `${BAND_NAMES[n]} ${EQ_TYPES[b.type]} ${hz(b.f)} ${fmtDb(b.g)} Q ${b.q.toFixed(1)}` : '').filter(Boolean);
+      if (c.eq.on && eq.length) out.push('  EQ: ' + eq.join(' · '));
+      if (c.dyn.on) out.push(`  Dynamics (${c.dyn.pre ? 'PRE' : 'POST'} EQ): threshold ${fmtDb(c.dyn.thr)}, ratio ${c.dyn.ratio}:1, attack ${Math.round(c.dyn.att)} ms, hold ${Math.round(c.dyn.hold)} ms, release ${Math.round(c.dyn.rel)} ms, make-up ${fmtDb(c.dyn.makeup)}`);
+      const sends = c.sends.map((v, n) => v > OFF ? `Bus ${n + 1} ${fmtDb(v)}` : '').filter(Boolean);
+      if (sends.length) out.push('  Envíos: ' + sends.join(' · '));
+    });
+    return out.join('\n');
+  }
+
+  const api = { OFF, NCH, NBUS, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
+    SOURCES, LOOPS, blank, copy, inputPeak, clipping, anySolo, mixSnapshot, mixDiff, pack, unpack, describe };
+  if (typeof module !== 'undefined') module.exports = api;
+  else window.Estado = api;
+})();

@@ -1,0 +1,352 @@
+/* Mesa de mezclas con el sistema de diseño «consola» de la web (../../../assets/consola/tokens.css) en su tema
+   «negro»: el chasis es la mesa, con sus teclas y mandos, y el display queda en negro puro.
+   El naranja es la señal (lo activo, lo que se busca); amarillo y rojo, los de una mesa para Solo y Mute. */
+:root{
+  --bg:var(--chassis-000); --plate:var(--chassis-100); --paper:var(--screen-000); --face:var(--chassis-200); --edge:var(--hairline); --well:var(--chassis-200);
+  --fg:var(--chassis-ink); --mut:var(--chassis-mute);
+  --ok:#1f9d55; --solo:#ffc400; --mute:var(--rec); --sof:var(--signal);
+  --sans:var(--font-sans); --mono:var(--font-mono);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:var(--bg);color:var(--fg);font:400 13px/1.4 var(--sans);
+  -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input,pre{-webkit-user-select:text;user-select:text}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+[hidden]{display:none!important}
+
+/* ---------- Botones y teclas ---------- */
+.btn{padding:5px 12px;border:1px solid currentColor;border-radius:var(--radius-0);background:transparent;font:500 12px/1.4 var(--mono);text-transform:lowercase}
+.btn:hover{background:var(--paper)}
+.btn.main,.btn[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
+/* Las teclas de la mesa: como las teclas del escritorio */
+.key,.cat,.push{border:1px solid var(--edge);border-radius:4px;background:var(--face);box-shadow:var(--shadow-key)}
+.key{min-height:20px;padding:2px 7px;font:500 10.5px/1.3 var(--mono);white-space:nowrap}
+.key:hover:not(:disabled),.cat:hover:not(:disabled),.push:hover{border-color:var(--fg)}
+.key:active:not(:disabled),.cat:active:not(:disabled),.push:active{transform:translateY(1px);box-shadow:var(--shadow-key-down)}
+.key[aria-pressed=true],.cat[aria-pressed=true],.push[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
+.key.red[aria-pressed=true]{background:var(--mute);border-color:var(--mute);color:var(--cap-ink)}
+.link{padding:0;border:0;background:none;color:var(--signal);font:500 12px/1.4 var(--mono);text-align:left;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- Barra, ayuda y estructura ---------- */
+.top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:5px 10px;border-bottom:1px solid var(--edge)}
+.top h1{display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--mono);text-transform:lowercase}
+.top h1::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--cap-isde)}
+.disclaimer{color:var(--mut);font:400 11px/1.3 var(--mono)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.vol{display:flex;align-items:center;gap:6px;color:var(--mut);font:500 11px var(--mono);text-transform:lowercase}
+.vol input{width:80px;accent-color:var(--signal)}
+.zones{display:none}
+.app{position:relative;flex:1;min-height:0;display:flex}
+/* La barra de ayuda: siempre dice qué es lo que estás tocando */
+.help{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;align-content:center;min-height:34px;max-height:40px;padding:3px 12px;overflow:hidden;
+  background:var(--paper);border-top:1px solid var(--edge);font:400 13px/1.35 var(--sans)}
+.help b{color:var(--signal);font:600 12px var(--mono);text-transform:lowercase}
+
+.desk{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(390px,480px);grid-template-rows:minmax(300px,1.1fr) minmax(262px,1fr);
+  gap:8px;padding:8px;overflow:auto}
+
+/* ---------- Channel Strip: Preamp arriba, Gate y Dynamics debajo, EQ en el centro y Bus Mixes a la derecha ---------- */
+.channel{grid-column:1;grid-row:1;display:grid;grid-template-columns:minmax(74px,1fr) minmax(88px,1fr) minmax(150px,1.7fr) minmax(100px,1fr);
+  grid-template-rows:auto 1fr 1fr;grid-template-areas:"name name name name" "pre pre eq bus" "gate dyn eq bus";gap:5px;min-width:0;min-height:0;overflow:auto}
+.sel-name{grid-area:name;padding:2px 8px;border-left:6px solid var(--c);background:var(--paper);font:600 12px/17px var(--mono)}
+.channel.off .sec{opacity:.4;pointer-events:none}
+.sec{display:flex;flex-direction:column;gap:4px;min-width:0;padding:4px 6px 6px;border-radius:8px;background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)}
+.sec-pre{grid-area:pre}
+.sec-gate{grid-area:gate}
+.sec-dyn{grid-area:dyn}
+.sec-eq{grid-area:eq}
+.sec-bus{grid-area:bus}
+.sec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
+.sec-head h2{font:600 11px/1.2 var(--mono)}
+.sec-head h2 small{display:block;color:var(--mut);font:400 9.5px/1.2 var(--mono)}
+.view{flex:none;padding:0 3px;border:0;background:none;color:var(--signal);font:500 9.5px/1.5 var(--mono);text-transform:lowercase;text-decoration:underline;text-underline-offset:2px}
+.sec-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:5px}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
+.col{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sec-eq .sec-body>.row:first-child{flex-wrap:nowrap;align-items:flex-start;gap:8px}
+.bands{align-items:stretch;gap:3px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:1px 4px;margin-top:3px;color:var(--mut);opacity:.85;font:500 9px/1.3 var(--mono)}
+.modes .on{color:var(--signal);font-weight:600}
+.sec-bus .sec-body>.key{white-space:normal}
+
+/* ---------- Encoders: mando claro, marca negra y arco naranja ---------- */
+.knob{display:flex;flex-direction:column;align-items:center;width:52px;border-radius:5px;cursor:ns-resize;touch-action:none}
+.knob[aria-disabled=true]{opacity:.45;cursor:default}
+.dial{--a:0deg;position:relative;width:34px;height:34px;border-radius:50%;
+  background:conic-gradient(from 225deg,var(--signal) var(--a),#3a3a3a var(--a) 270deg,transparent 270deg)}
+.dial::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--face);box-shadow:0 0 0 1px #3a3a3a,0 2px 4px rgba(0,0,0,.6)}
+.dial::after{content:"";position:absolute;left:calc(50% - 1px);top:5px;width:2px;height:9px;background:var(--fg);transform-origin:1px 12px;transform:rotate(calc(225deg + var(--a)))}
+.knob .val{font:500 10px/13px var(--mono);white-space:nowrap}
+.knob .lbl{max-width:58px;overflow:hidden;color:var(--mut);font:400 9.5px/12px var(--mono);white-space:nowrap;text-overflow:ellipsis}
+
+/* ---------- Pantalla: el display (negro) con sus encoders debajo, medidores Main/Solo y botones de categoría ---------- */
+.screen{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) 34px 68px;min-height:0;overflow:hidden;border-radius:8px;background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)}
+.view-col{display:flex;flex-direction:column;min-width:0;min-height:0}
+/* Dentro del display todo va en claro sobre negro */
+.page{--paper:#1c1c1c; --face:#222; --edge:#333; --well:#000; --fg:var(--oled-ink); --mut:#9a9a94; --key:var(--oled-ink); --key-ink:var(--oled);
+  flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:auto;margin:5px 0 0 5px;padding:3px 8px 6px;border-radius:var(--radius-bezel);
+  background:var(--oled);color:var(--fg);box-shadow:var(--shadow-bezel);font-family:var(--mono)}
+.page .key,.page .push{box-shadow:none}
+.subtabs{flex:none;display:flex;gap:1px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--edge)}
+.tab{flex:1 0 auto;padding:2px 5px;border:0;background:none;color:var(--mut);font:500 11px/1.5 var(--mono);text-transform:lowercase}
+.tab:hover{color:var(--fg)}
+.tab[aria-pressed=true]{background:var(--fg);color:var(--oled)}
+.page .title{padding-left:6px;border-left:5px solid var(--c);font:600 12px/16px var(--mono)}
+.page .body{display:flex;flex-direction:column;gap:5px}
+.note{color:var(--mut);font-size:11px;line-height:1.35}
+.cats{display:flex;flex-direction:column;gap:3px;overflow:auto;padding:5px 5px 5px 3px}
+.cat{flex:1 0 auto;min-height:20px;max-height:30px;font:500 9.5px/1.2 var(--mono);text-transform:lowercase}
+.cat[data-tab=scenes]{margin-top:5px}
+.side-meters{display:flex;justify-content:center;gap:3px;padding:8px 2px 4px}
+.side-meters .m{display:flex;flex-direction:column;align-items:center;gap:3px}
+.side-meters .meter{flex:1;width:6px}
+.side-meters small{color:var(--mut);font:500 8px var(--mono);text-transform:lowercase}
+
+/* Los seis encoders: girar el mando cambia el valor; el botón de debajo es la pulsación */
+.encoders{flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:5px 0 5px 5px}
+.enc{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:3px;min-width:0}
+.enc .knob{width:100%}
+.knob.none{cursor:default}
+.knob.none::before{content:"";width:34px;height:34px;border:1px dashed var(--edge);border-radius:50%}
+.push{width:100%;min-height:19px;overflow:hidden;padding:1px 0;font:500 9.5px/1.3 var(--mono);white-space:nowrap;text-overflow:ellipsis}
+
+/* HOME: el recorrido de la señal */
+.path{display:flex;flex-wrap:wrap;gap:6px 11px}
+.block{position:relative;display:flex;flex-direction:column;align-items:center;min-width:56px;padding:2px 5px;border:1px solid var(--fg);background:none;font:500 10px/1.35 var(--mono)}
+.block:hover{border-color:var(--signal)}
+.block b{color:var(--signal);font-size:9px;font-weight:600;text-transform:lowercase}
+.block.off{border:1px dashed var(--edge);color:var(--mut)}
+.block.off b{color:var(--mut)}
+.block.bad{border-color:var(--mute);background:#3a1210}
+.path .block:not(:last-child)::after{content:"›";position:absolute;right:-9px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:14px}
+.block.branch{align-self:flex-start;align-items:flex-start;text-align:left}
+
+canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-shadow:inset 0 0 0 1px var(--edge)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:3px}
+.stat{padding:2px 6px;background:var(--paper)}
+.stat span{display:block;color:var(--mut);font-size:9.5px;text-transform:lowercase}
+.stat b{font-weight:600;font-size:11px}
+.config{display:flex;flex-direction:column;gap:7px}
+.field{display:flex;align-items:center;gap:8px}
+.field>span{width:52px;color:var(--mut);font-size:11px;text-transform:lowercase}
+.field input,.field select,.slot input{min-width:0;flex:1;padding:3px 6px;border:1px solid var(--edge);border-radius:var(--radius-0);background:var(--paper)}
+.swatches{display:flex;gap:5px;padding-left:60px}
+.swatch{width:20px;height:20px;border:2px solid transparent;border-radius:4px;background:var(--c)}
+.swatch[aria-pressed=true]{border-color:var(--fg);box-shadow:0 0 0 2px var(--signal)}
+.credit{color:var(--mut);font-size:10px}
+.bandtable{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.band{display:flex;flex-direction:column;align-items:center;overflow:hidden;padding:2px;border:1px solid var(--edge);background:var(--paper);font:400 9.5px/1.35 var(--mono);white-space:nowrap}
+.band b{color:var(--mut);font-size:9px;text-transform:lowercase}
+.band[aria-pressed=true]{border-color:var(--signal)}
+.band[aria-pressed=true] b{color:var(--signal)}
+.sends{display:flex;flex-direction:column;gap:2px}
+.send-line{display:grid;grid-template-columns:76px 1fr 34px;align-items:center;gap:6px;color:var(--mut);font-size:10px}
+.send-line.focus{color:var(--fg)}
+.send-line>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.send-bar{height:6px;background:var(--paper)}
+.send-bar i{display:block;height:100%;background:var(--mut)}
+.send-line.focus .send-bar i{background:var(--signal)}
+.gate-state{font-weight:600;color:var(--mut)}
+.gate-state.open{color:#4cc38a}
+.gr{color:var(--solo)}
+.slots{display:flex;flex-direction:column;gap:5px}
+.slot{display:flex;align-items:center;gap:5px}
+.slot b{width:12px;color:var(--mut)}
+
+/* ---------- Medidores ---------- */
+.meter,.hbar{--l:0;--p:0;position:relative;background:var(--well);border-radius:1px}
+.meter{width:7px}
+.fill,.hold,.meter .clip,.hbar .clip{position:absolute;display:block}
+.fill{inset:0}
+.meter .fill{background:linear-gradient(to top,var(--ok) 70%,var(--solo) 70% 90%,var(--mute) 90%);clip-path:inset(calc((1 - var(--l)) * 100%) 0 0 0)}
+.meter .hold{left:0;right:0;height:2px;bottom:calc(var(--p) * 100% - 2px);background:var(--fg)}
+.meter .clip{left:0;right:0;top:-6px;height:4px;background:var(--mute);opacity:.18}
+.clipped .clip{opacity:1!important;box-shadow:0 0 6px var(--mute)}
+.hbar-row{display:grid;grid-template-columns:46px 1fr 40px;align-items:center;gap:8px;font-size:11px}
+.hbar{height:11px;margin-right:8px}
+.hbar .fill{background:linear-gradient(to right,var(--ok) 70%,var(--solo) 70% 90%,var(--mute) 90%);clip-path:inset(0 calc((1 - var(--l)) * 100%) 0 0)}
+.hbar .hold{top:0;bottom:0;width:2px;left:calc(var(--p) * 100% - 2px);background:var(--fg)}
+.hbar .clip{top:0;bottom:0;right:-8px;width:5px;background:var(--mute);opacity:.18}
+.hbar .mark{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--signal);box-shadow:0 0 0 1px #000}
+.num{text-align:right;font-weight:600}
+.bridge h3{margin:2px 0 8px;color:var(--mut);font-size:10px;font-weight:500;text-transform:lowercase}
+.bridge .group{display:flex;flex-wrap:wrap;gap:8px 5px;margin-bottom:8px}
+.bridge .m{display:flex;flex-direction:column;align-items:center;gap:3px;width:16px}
+.bridge .meter{height:80px;width:8px;background:#222}
+.bridge small{color:var(--mut);font-size:9px}
+
+/* ---------- Superficie de faders: Inputs, Sends on Fader y capas, Buses y Main ---------- */
+.surface{grid-column:1/3;grid-row:2;position:relative;display:flex;gap:6px;min-height:0;padding:4px 6px 5px;border-radius:8px;background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)}
+.surface.sofing{box-shadow:inset 0 0 0 2px var(--sof)}
+.surface.sofing::after{content:attr(data-sof);position:absolute;z-index:2;left:50%;top:-9px;transform:translateX(-50%);max-width:96%;overflow:hidden;padding:1px 10px;
+  background:var(--sof);color:var(--cap-ink);font:600 10.5px/15px var(--mono);white-space:nowrap;text-overflow:ellipsis}
+.bank{flex:8;min-width:0;display:flex;flex-direction:column;gap:3px}
+.bank-title{flex:none;overflow:hidden;color:var(--mut);font:400 10px/14px var(--mono);white-space:nowrap;text-overflow:ellipsis;text-transform:lowercase;border-bottom:1px solid var(--edge)}
+.bank-title b{color:var(--fg);font-weight:600}
+.bank-body{flex:1;min-height:0;display:flex;gap:4px}
+#bank-in{flex:9}
+.bank.master{flex:1.15;min-width:56px;max-width:84px;padding-left:5px;border-left:1px solid var(--edge)}
+.middle{flex:none;display:flex;flex-direction:column;gap:5px;width:58px;padding:0 5px;border-left:1px solid var(--edge);border-right:1px solid var(--edge)}
+.layers{flex:none;display:flex;flex-direction:column;gap:2px;width:50px;min-height:0}
+.middle .layers{flex:1;width:auto}
+.layer{flex:1;min-height:0;overflow:hidden;padding:0 1px;font-size:8.5px;line-height:1.1;white-space:normal}
+.sof{flex:none;min-height:36px;padding:2px;border-color:var(--sof);font-size:9.5px;line-height:1.2;white-space:normal}
+.key.sof[aria-pressed=true]{background:var(--sof);border-color:var(--sof);color:var(--cap-ink)}
+#clear-solo{flex:none;padding:1px 0;font-size:9px}
+.key.solo[aria-pressed=true]{background:var(--solo);border-color:var(--solo);color:var(--cap-ink)}
+.strips{flex:1;min-width:0;min-height:0;display:flex;gap:3px}
+.strip{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.strip.empty{opacity:.3}
+.strip .key{overflow:hidden;min-height:19px;padding:1px 0;font-size:9.5px}
+.strip .mute[aria-pressed=true]{background:var(--mute);border-color:var(--mute);color:var(--cap-ink)}
+.scribble{--c:var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;height:29px;flex:none;overflow:hidden;padding:0 1px;border:0;border-radius:2px;
+  background:var(--c);color:#111;font:600 10px/1.25 var(--mono);white-space:nowrap}
+.scribble small{font-size:8px;opacity:.75}
+.scribble b{max-width:100%;overflow:hidden;font-weight:600}
+.lane{flex:1;min-height:60px;display:flex;justify-content:center;gap:3px;padding:7px 0 3px}
+.foot{flex:none;display:flex;justify-content:center;align-items:center;gap:2px}
+.db{min-width:28px;text-align:center;font:500 9.5px/12px var(--mono);white-space:nowrap}
+.led{width:9px;height:11px;border-radius:2px;background:var(--well);color:var(--mut);font:600 7.5px/11px var(--mono);font-style:normal;text-align:center}
+.led.g.on{background:var(--ok);color:#fff}
+.led.c.on{background:var(--solo);color:var(--cap-ink)}
+.fader{position:relative;width:30px;max-width:calc(100% - 9px);cursor:ns-resize;touch-action:none;border-radius:4px}
+.fader[aria-disabled=true]{cursor:default}
+.track{position:absolute;inset:4px 0}
+.track::before{content:"";position:absolute;left:calc(50% + 4px);top:0;bottom:0;width:3px;margin-left:-2px;border-radius:2px;background:#000;box-shadow:0 0 0 1px #333}
+.tick{position:absolute;left:0;width:100%;height:1px;color:var(--mut);font:400 7.5px/1px var(--mono);font-style:normal}
+.tick::after{content:"";position:absolute;right:2px;width:30%;height:1px;background:#9a9a94}
+.tick.unity{color:var(--fg);font-weight:600}
+.tick.unity::after{background:var(--fg)}
+.cap{position:absolute;left:calc(50% + 4px);width:18px;height:24px;margin:0 0 -12px -9px;border-radius:3px;
+  background:linear-gradient(#f2f2ee,#b9b9b3 45%,#111 45% 55%,#d8d8d2 55%,#8c8c86);box-shadow:0 2px 5px #000}
+.strip.sofing .cap{background:linear-gradient(var(--sof) 45%,var(--cap-ink) 45% 55%,var(--sof) 55%)}
+
+/* ---------- Prácticas: una hoja, como los apuntes ---------- */
+.practice{display:none;flex:none;flex-direction:column;gap:9px;width:290px;overflow:auto;padding:12px;border-left:1px solid var(--edge);background:var(--paper)}
+.with-practice .practice{display:flex}
+.practice h2{font:600 18px/1.3 var(--sans);letter-spacing:-.01em}
+.practice .note{font-size:12px}
+.goal{color:var(--mut)}
+.cards{display:flex;flex-direction:column;border-top:1px solid var(--edge)}
+.card{display:flex;flex-direction:column;gap:2px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--edge);background:none;text-align:left}
+.card:hover:not(:disabled){background:var(--screen-100)}
+.card small{color:var(--signal);font:500 10.5px var(--mono)}
+.card b{font-size:14px;font-weight:600}
+.card span{color:var(--mut);font-size:12.5px}
+.card.done small{color:var(--ok)}
+.steps{display:flex;flex-direction:column;gap:6px;counter-reset:step}
+.steps li{position:relative;counter-increment:step;padding:7px 9px 7px 34px;box-shadow:inset 0 0 0 1px var(--edge);font-size:12.5px}
+.steps li::before{content:"0" counter(step);position:absolute;left:9px;top:7px;color:var(--mut);font:500 12px/1.45 var(--mono)}
+.steps li.ok{color:var(--mut)}
+.steps li.ok::before{content:"✓";color:var(--ok);font-weight:600}
+.steps li.now{background:var(--screen-100);box-shadow:inset 0 0 0 1px var(--fg)}
+.steps li.now::before{color:var(--signal)}
+.steps li.later{opacity:.5}
+.steps .key{display:block;margin-top:6px}
+.why,.hint,.warn{margin-top:6px;padding:5px 8px;font-size:12px}
+.why{background:rgba(255,196,0,.16);box-shadow:inset 3px 0 0 var(--solo)}
+.hint{background:var(--chassis-200)}
+.warn{background:rgba(255,64,56,.18);box-shadow:inset 3px 0 0 var(--rec)}
+.solved{display:flex;flex-direction:column;gap:6px;padding:10px;box-shadow:inset 0 0 0 1px var(--ok)}
+.solved b{color:var(--ok)}
+.practice .row{justify-content:space-between}
+.back{text-decoration:none}
+
+/* ---------- Ventanas de texto ---------- */
+.dlg{width:min(720px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:0;border-radius:var(--radius-bezel);background:var(--paper);color:var(--fg);box-shadow:var(--shadow-bezel)}
+.dlg::backdrop{background:rgba(0,0,0,.65)}
+.dlg h2{margin-bottom:10px;font:600 18px var(--sans)}
+.dlg pre{margin:0 0 10px;padding:10px;background:var(--screen-100);box-shadow:inset 0 0 0 1px var(--edge);font:400 12px/1.5 var(--mono);white-space:pre-wrap}
+.dlg ul{margin-bottom:12px;padding-left:18px;list-style:square}
+.dlg li{margin-bottom:5px}
+.dlg li::marker{color:var(--signal)}
+.dlg .btn{margin-right:6px}
+
+/* ---------- Pista (dónde está) y «¿Qué es cada zona?» ---------- */
+.look{outline:3px solid var(--signal)!important;outline-offset:1px;animation:look .9s ease-in-out infinite alternate;border-radius:4px}
+@keyframes look{from{box-shadow:0 0 0 1px rgba(255,90,0,.3)}to{box-shadow:0 0 10px 5px rgba(255,90,0,.75)}}
+@media (prefers-reduced-motion:reduce){.look{animation:none}}
+.guide .channel,.guide .screen,.guide .bank,.guide .middle{position:relative}
+.guide .channel::after,.guide .screen::after,.guide .bank::after,.guide .middle::after{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;
+  padding:8px;border:2px solid var(--signal);border-radius:8px;background:rgba(13,13,13,.95);color:var(--fg);font:500 13px/1.45 var(--sans);text-align:center;white-space:pre-line;cursor:pointer}
+.guide #bank-in::after{content:"1 · inputs\A Un canal por micro o línea.\A Select para elegirlo, Mute para callarlo,\A Solo para oírlo solo y el fader para su volumen."}
+.guide .channel::after{content:"2 · channel strip\A Lo principal del canal que has elegido:\A ganancia, puerta, compresor, EQ y pan."}
+.guide .screen::after{content:"3 · pantalla\A El detalle de lo que ajustas.\A Los 6 encoders de abajo cambian con cada página."}
+.guide .middle::after{content:"Sends on Fader\A y capas";padding:2px;font-size:10px}
+.guide #bank-grp::after{content:"4 · buses\A Mezclas aparte,\A para los monitores\A del escenario."}
+.guide #bank-main::after{content:"5\A main\A La\A sala";padding:2px}
+
+/* ---------- Pantallas medianas: las prácticas se superponen ---------- */
+@media (max-width:1180px){
+  .practice{position:absolute;z-index:8;top:0;right:0;bottom:0;width:min(310px,100%);box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+  .disclaimer{order:3;width:100%}
+}
+/* ---------- Tablet en vertical y móvil: una zona cada vez ---------- */
+@media (max-width:959px){
+  .zones{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:5px 8px;border-bottom:1px solid var(--edge)}
+  .zones button{min-height:32px;border:1px solid var(--edge);border-radius:4px;background:var(--paper);box-shadow:var(--shadow-key);font:500 11.5px var(--mono);text-transform:lowercase}
+  .zones button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
+  #toggle-practice{display:none}
+  .desk{display:flex;flex-direction:column}
+  .desk>*{display:none!important}
+  [data-zone=faders] .surface{display:grid!important;grid-template-columns:minmax(0,1fr) 62px;grid-template-rows:minmax(300px,1fr) auto minmax(280px,1fr);
+    grid-template-areas:"in main" "mid main" "grp main";flex:1 0 auto}
+  [data-zone=faders] #bank-in{grid-area:in}
+  [data-zone=faders] .middle{grid-area:mid;flex-direction:row;width:auto;padding:4px 0;border:0;border-block:1px solid var(--edge)}
+  [data-zone=faders] #bank-grp{grid-area:grp}
+  [data-zone=faders] #bank-main{grid-area:main}
+  .middle .sof{width:70px}
+  .bank-body{flex-direction:column}
+  .layers{flex-direction:row;flex-wrap:wrap;width:auto}
+  .layer{flex:1 0 22%;min-height:26px}
+  [data-zone=strip] .channel{display:grid!important;flex:1 0 auto;grid-template-columns:1fr 1fr;grid-template-rows:auto;grid-template-areas:"name name" "pre pre" "gate dyn" "eq eq" "bus bus"}
+  [data-zone=screen] .screen{display:grid!important;flex:1;min-height:420px}
+  .practice,.with-practice .practice{display:none}
+  [data-zone=practice] .practice{display:flex;position:static;flex:1;width:auto;box-shadow:none;border:0}
+  [data-zone=practice] .desk{display:none}
+  .channel .knob{width:64px}
+  .channel .dial{width:44px;height:44px}
+  .channel .dial::after{transform-origin:1px 17px}
+  .key{min-height:30px}
+  .strip .key{min-height:26px}
+  .btn{padding:6px 9px}
+  .disclaimer{font-size:10px}
+  .vol input{width:60px}
+  .cat{max-height:44px}
+}
+/* Móvil: la barra ocupa lo justo para que los faders tengan recorrido */
+@media (max-width:600px){
+  .top{gap:3px 8px;padding:4px 8px}
+  .disclaimer{order:0;width:auto;flex:1;font-size:9px}
+  .actions{width:100%;gap:4px;margin:0}
+  .actions .btn{padding:3px 5px;font-size:10px}
+  .guide-btn{display:none}
+  .vol span{display:none}
+  .vol input{width:36px}
+  .zones{padding:3px 8px}
+  .zones button{min-height:28px}
+  .strip .key{min-height:23px}
+  .led{display:none}
+  .help{font-size:11.5px;min-height:32px}
+  [data-zone=screen] .screen{grid-template-columns:minmax(0,1fr) 62px}
+  .side-meters{display:none}
+  .encoders{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}
+}
+/* Pantallas bajas (proyector con las barras del navegador): que quepa sin desplazar */
+@media (max-height:700px) and (min-width:960px){
+  canvas.eq{height:70px}
+  .bridge .meter{height:44px}
+  .bridge h3{margin:0 0 7px}
+  .bridge .group{margin-bottom:4px}
+  .sec .dial{width:30px;height:30px}
+  .sec .dial::after{transform-origin:1px 10px;height:7px}
+  .sec .knob .val{line-height:11px}
+  .send-line{line-height:11px}
+  .sends{gap:1px}
+}

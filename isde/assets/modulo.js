@@ -47,6 +47,18 @@ window.MODULO = {
       },
       close: win => win.querySelector('iframe').contentWindow?.pausaBanco?.()
     },
+    mesa: {
+      name: 'Mesa', title: 'Mesa de mezclas', icon: 'mixer', c: '#3d7bf0', hash: 'mesa',
+      style: '--x:8px;--y:8px;--w:1360px;--h:820px',
+      body: '<iframe data-src="lessons/mesa.html" allow="fullscreen; autoplay" title="Mesa de mezclas" style="display:block;width:100%;height:100%;border:0;background:#0f1115"></iframe>',
+      open: win => {
+        const f = win.querySelector('iframe');
+        if (f.getAttribute('src')) return f.contentWindow?.reanudaMesa?.();
+        f.addEventListener('load', () => f.contentWindow.addEventListener('pointerdown', () => win.dispatchEvent(new Event('pointerdown'))));
+        f.src = f.dataset.src;
+      },
+      close: win => win.querySelector('iframe').contentWindow?.pausaMesa?.()
+    },
     leyes: {
       name: 'Normativa', title: 'Normativa y leyes', icon: 'law', c: '#3d7bf0', hash: 'normativa',
       style: '--x:260px;--y:24px;--w:820px;--h:640px',

@@ -50,6 +50,7 @@
     wheel: '<circle cx="12" cy="13" r="8"/><path d="M12 13V5M12 13l6.9 4M12 13l-6.9 4M10 2h4l-2 3z"/>',
     plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
     faders: '<path d="M6 3v18M12 3v18M18 3v18M3.5 9h5M9.5 15h5M15.5 7h5"/>',
+    mixer: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 8v8M12 8v8M16 8v8M6.5 14h3M10.5 10h3M14.5 13h3"/>',
     wave: '<path d="M3 12h2.5l2-6 3 12 3-15 3 12 2-3H21"/>',
     law: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>',
     code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>',

@@ -23,6 +23,14 @@ El material es atemporal y vale para cualquier centro: sin horas, calendario, no
 
 Los tests de repaso van en la propia lección, como una lista `<ol class="repaso" data-key="tema">` (formato explicado en `assets/escritorio/repaso.js`); el módulo carga ese archivo y llama a `Repaso.mount` desde `onLesson`. El banco de montaje de ISDE (`isde/lessons/banco.html`) es un juego en una página aparte que el escritorio abre como programa: la lógica de señal y los niveles están en `isde/assets/banco/motor.js` (cada nivel es una entrada de `LEVELS` con sus aparatos, objetivos y, si arranca montado, su `setup` con las averías; `node tools/probar-niveles.js` comprueba que todos se pueden ganar), el editor de nodos en `juego.js` y el audio en `sonido.js` (canciones en `audio/`, que se van repartiendo entre los niveles, de Telefunken Live From The Lab, solo para uso educativo y no comercial; créditos en `audio/CREDITS.md`). Se juega en ordenador y en móvil.
 
+## Mesa de mezclas de ISDE
+
+Simulador de mesa digital inspirado en la X32 (`isde/lessons/mesa.html`), que el escritorio abre como el programa «Mesa» (`isde/index.html#mesa`). No es oficial ni usa marcas. La superficie, la pantalla con sus seis encoders y los botones siguen la distribución del manual de la X32 Compact, con el tema oscuro del sistema «consola» de la web (`assets/consola/tokens.css`). El código está en `isde/assets/mesa/`: `estado.js` (el modelo de la mesa, escenas y escala de faders), `practicas.js` (cada práctica con su escena de partida y los pasos que se comprueban solos), `fuentes.js` (instrumentos y voces generados por código, para cuando no hay grabación), `audio.js` y `procesos.js` (motor Web Audio; puerta y compresor en un AudioWorklet) e `interfaz.js` (la superficie). Al añadir una práctica, añade su solución a `tools/probar-mesa.js` y ejecuta `node tools/probar-mesa.js`.
+
+La banda que suena es un tramo en bucle de un multipista de TELEFUNKEN (`isde/assets/mesa/audio/`, ver su `CREDITS.md`). Son solo para uso educativo y no comercial; sin ellos, la mesa usa las fuentes generadas.
+
+Fase 1: 16 canales, 8 buses, Main LR, Channel Strip, Sends on Fader, escenas en JSON y prácticas 1 a 3. Quedan 32 canales, 16 buses, DCA, mute groups, ruteo y prácticas 4 a 6 (fase 2), y efectos y matrices (fase 3). Las simplificaciones respecto a la mesa real se ven dentro, en «Diferencias».
+
 ## Reels
 
 Cada módulo tiene su selección de vídeos cortos en `<módulo>/reels.html`, con un modo **Scroll** (un vídeo por pantalla) y un modo **Selección** (en rejilla). En el escritorio es la app «Reels» (`reels: true` en `assets/modulo.js`). El motor común es `assets/feed/` y la lista de cada módulo, `<módulo>/feed.json` (formato al principio de `assets/feed/feed.js`). Los reels de Instagram se tocan para verlos (algunos solo se abren en Instagram); los de YouTube y los vídeos propios arrancan solos, en silencio.

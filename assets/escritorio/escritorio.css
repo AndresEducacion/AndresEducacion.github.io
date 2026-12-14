@@ -300,7 +300,7 @@ body.vw-fs .dock,body.vw-fs .home-ind{display:none}
 }
 /* Móvil tumbado: el juego ocupa toda la pantalla y se sale con su botón Salir */
 @media (max-height:520px) and (orientation:landscape){
-  .desk:has(.win[data-app=banco]:not([hidden],.closing)){z-index:1500}
-  .win[data-app=banco]{position:fixed;left:0!important;top:0!important;width:100%!important;height:100vh!important;height:100dvh!important;z-index:1400!important;border-radius:0;padding-bottom:0}
-  .win[data-app=banco] .win-bar{display:none}
+  .desk:has(.win:is([data-app=banco],[data-app=mesa]):not([hidden],.closing)){z-index:1500}
+  .win:is([data-app=banco],[data-app=mesa]){position:fixed;left:0!important;top:0!important;width:100%!important;height:100vh!important;height:100dvh!important;z-index:1400!important;border-radius:0;padding-bottom:0}
+  .win:is([data-app=banco],[data-app=mesa]) .win-bar{display:none}
 }
