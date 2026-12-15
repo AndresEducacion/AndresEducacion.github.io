@@ -2,7 +2,7 @@
 // Para activarlo, escribe en CODIGO el de la cuenta (lo de delante en «tucodigo.goatcounter.com»).
 // Mientras esté vacío no carga nada ni sale ninguna petición. En local GoatCounter no cuenta.
 (() => {
-  const CODIGO = '';
+  const CODIGO = 'andresvidalmartinmartin';
   if (!CODIGO) return;
   // Las apps del escritorio (Mesa, Reels, Banco…) son páginas dentro de un marco: que también cuenten
   window.goatcounter = { allow_frame: true };
