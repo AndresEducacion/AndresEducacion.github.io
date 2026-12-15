@@ -1566,7 +1566,7 @@
     'El acople es una simulación sencilla: un solo camino de un bus a un micro, con dos frecuencias de refuerzo fijas. Una sala real tiene muchas, y cambian si te mueves.',
     'El Solo de canal es siempre PFL y el de bus, después de su fader. No hay Talkback, Dim, USB, Assign ni Link.',
     'Hay 8 DCA y 6 Mute Groups, pero los DCA no tienen Solo y los grupos se asignan desde el Home de cada canal (en la real, con View y Select). No hay faders motorizados, inserts, delay, efectos, matrices ni ruteo (algunos llegan en otras fases).',
-    'El audio son unos compases grabados que se repiten (o fuentes generadas): no hay músicos en directo, acoples ni el sonido de una sala.'
+    'El audio son unos compases grabados que se repiten (o fuentes generadas): no hay músicos en directo ni el sonido de una sala.'
   ];
   function differences() {
     const list = el('ul');
