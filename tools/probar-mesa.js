@@ -179,5 +179,31 @@ for (const s of E.SONGS) for (const key of Object.keys(E.LOOPS).filter(k => E.LO
   check(require('fs').existsSync(file) && info.len === s.len && info.credit.includes(s.name), `${s.name}: falta ${key}`);
 }
 
+// Itinerario, cierre de unidad, glosario y dibujos en vivo
+check(P.STAGES.flatMap(g => g.units).join() === P.UNITS.map(u => u.id).join(), 'las etapas tienen que recorrer todas las unidades en orden');
+for (const u of P.UNITS) check(u.recap?.length === 3 && u.think?.length === 2 && u.think.every(Boolean), `${u.id}: falta el cierre`);
+const terms = P.WORDS.flatMap(w => w[0].toLowerCase().split(/[()]/).map(n => n.trim()).filter(Boolean));
+check(P.WORDS.length > 20 && new Set(terms).size === terms.length && P.WORDS.every(w => w[1]), 'glosario sin repetidos ni huecos');
+for (const item of [...P.UNITS.flatMap(u => u.steps.map(st => [u, st.meter])), ...P.CASES.map(c => [c, c.meter])]) {
+  const [owner, meter] = item;
+  if (!meter) continue;
+  const state = owner.setup(), m = P.readMeter(meter, state);
+  check(['ok', 'warn', 'bad'].includes(m.tone) && m.text && !/NaN|undefined/.test(JSON.stringify(m) + m.text), `${owner.id}: dibujo mal calculado`);
+}
+const withMeter = id => P.UNITS.find(u => u.id === id).steps.filter(st => st.meter).length;
+check(withMeter('previo') === 3 && withMeter('puerta') === 3 && withMeter('compresor') >= 4, 'los pasos de gain, puerta y compresor llevan dibujo');
+{
+  const s = E.blank(), gain = { kind: 'level', ch: 7 }, door = { kind: 'gate', ch: 0 }, squash = { kind: 'comp', ch: 7 };
+  s.channels[7].gain = 60;
+  check(P.readMeter(gain, s).tone === 'bad', 'el medidor avisa del recorte');
+  s.channels[0].gate.on = true;
+  s.channels[0].gate.thr = P.gateWindow(s)[0] + 1;
+  check(P.readMeter(door, s).tone === 'ok', 'el umbral dentro de la ventana es bueno');
+  s.channels[0].gate.thr = -50;
+  check(P.readMeter(door, s).tone === 'bad', 'un umbral muy bajo es malo');
+  const m = P.readMeter(squash, { ...s, channels: s.channels });
+  check(P.compOut({ ...m, on: true, thr: -20, ratio: 4, makeup: 0 }, -8) === -17, 'la curva del compresor: 4:1 sobre -20');
+}
+
 console.log(fail ? fail + ' fallos' : 'todo bien', count, 'comprobaciones');
 process.exitCode = fail ? 1 : 0;

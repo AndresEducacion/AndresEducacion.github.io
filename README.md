@@ -29,6 +29,8 @@ Simulador de mesa digital inspirado en la X32 (`isde/lessons/mesa.html`), que el
 
 El panel «Aprender» tiene dos partes. **Paso a paso**: 10 unidades desde cero (la mesa, faders y capas, Solo, previo, puerta, EQ, compresor, pan y Main, monitores y escenas); cada paso pide una sola acción, señala el control y se da por hecho solo. **Casos reales**: 11 problemas contados como pasan en un ensayo o un directo, sin decir qué tocar; se comprueban a petición, con pistas opcionales y una explicación al resolverlos. Están escritos para quien no ha estado en un directo: cada ficha dice quién habla, qué pasa, las metas que hay que cumplir, el camino del sonido y las palabras que hacen falta.
 
+Al abrirse pregunta por dónde empezar. El índice agrupa las unidades en tres etapas, señala por dónde seguir y tiene un glosario («Palabras»). Los pasos de ganancia, puerta y compresor llevan un dibujo en vivo, «Mantén pulsado: oír como estaba» compara con el punto de partida y cada unidad termina con lo que te llevas y una pregunta para pensar, que no puntúa.
+
 La banda que suena es un tramo en bucle de un multipista de TELEFUNKEN, con cuatro canciones a elegir en la barra de arriba (`isde/assets/mesa/audio/`, ver su `CREDITS.md`; para añadir otra, una carpeta con las 14 pistas y una línea en `SONGS` de `estado.js`). Son solo para uso educativo y no comercial; sin ellos, la mesa usa las fuentes generadas.
 
 Fase 1: 16 canales, 8 buses, Main LR, Channel Strip, Sends on Fader, escenas en JSON y la parte de aprender. Quedan 32 canales, 16 buses, DCA, mute groups, ruteo y sus ejercicios (fase 2), y efectos y matrices (fase 3). Las simplificaciones respecto a la mesa real se ven dentro, en «Diferencias».

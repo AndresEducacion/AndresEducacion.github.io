@@ -1026,15 +1026,21 @@
     return b;
   }
 
-  // El índice: dos pestañas, una por cada forma de aprender
+  // La primera unidad o el primer caso sin hacer: por ahí se sigue
+  const nextUp = kind => LISTS[kind].find(p => !done.has(doneKey(kind, p)));
+  // El índice: dos formas de aprender y las palabras a mano
   function paintIndex(host) {
     host.append(el('h2', '', 'Aprender'));
     const tabs = el('div', 'learn-tabs');
-    [['units', 'Paso a paso'], ['cases', 'Casos reales']].forEach(([id, label]) => {
+    [['units', 'Paso a paso'], ['cases', 'Casos reales'], ['words', 'Palabras']].forEach(([id, label]) => {
       const b = btn('key', label, () => { learnTab = id; store.set('pestana', id); render(); });
       press(b, learnTab === id);
       tabs.append(b);
     });
+    if (learnTab === 'words') {
+      host.append(tabs, el('p', 'note', 'Las palabras de la mesa, explicadas sin rodeos.'), wordList(P.WORDS));
+      return;
+    }
     const units = learnTab !== 'cases', kind = units ? 'unit' : 'case';
     host.append(tabs, el('p', 'note', units
       ? 'Desde cero, una cosa cada vez. La mesa te señala dónde está cada control.'
@@ -1050,16 +1056,24 @@
       who.open = !P.CASES.some(c => done.has(doneKey('case', c)));
       host.append(who);
     }
-    const list = el('ol', 'cards');
-    LISTS[kind].forEach((p, n) => {
-      const li = el('li'), ok = done.has(doneKey(kind, p)), b = btn('card', '', () => openPractice(kind, p));
-      b.append(el('small', '', (units ? `${n + 1} · ${p.steps.length} pasos` : `Caso ${n + 1} · ${p.topic}`) + (ok ? ' · ✓ hecho' : '')),
+    const upNext = nextUp(kind);
+    const card = p => {
+      const n = LISTS[kind].indexOf(p), ok = done.has(doneKey(kind, p)), li = el('li'), b = btn('card', '', () => openPractice(kind, p));
+      b.append(el('small', '', (units ? `${n + 1} · ${p.steps.length} pasos` : `Caso ${n + 1} · ${p.topic}`) + (ok ? ' · ✓ hecho' : p === upNext ? ' · sigue por aquí' : '')),
         el('b', '', p.title), el('span', '', p.goal));
       b.classList.toggle('done', ok);
+      b.classList.toggle('next', p === upNext);
       li.append(b);
-      list.append(li);
-    });
-    host.append(list, el('p', 'note', 'Tu mesa se guarda al entrar en un ejercicio y vuelve al salir.'));
+      return li;
+    };
+    const groups = units ? P.STAGES.map(g => [g.title, P.UNITS.filter(u => g.units.includes(u.id))]) : [['', P.CASES]];
+    for (const [title, items] of groups) {
+      const list = el('ol', 'cards');
+      list.append(...items.map(card));
+      if (title) host.append(el('h3', 'stage', title));
+      host.append(list);
+    }
+    host.append(el('p', 'note', 'Tu mesa se guarda al entrar en un ejercicio y vuelve al salir.'));
   }
   // Lo que viene después de acabar: la siguiente unidad o el siguiente caso
   function nextButton(box) {
@@ -1070,11 +1084,14 @@
     const { p, memo, at } = practice, st = p.steps[at];
     host.append(btn('link back', '‹ Índice', closePractice), el('h2', '', p.title));
     if (practice.finished) {
-      const box = el('div', 'solved');
-      box.append(el('b', '', '✓ Unidad completada'), el('p', '', p.goal));
+      const box = el('div', 'solved'), recap = el('ul', 'recap'), think = el('details', 'think');
+      recap.append(...p.recap.map(t => el('li', '', t)));
+      think.append(el('summary', '', 'Ver una respuesta'), el('p', '', p.think[1]));
+      box.append(el('b', '', '✓ Unidad completada'), el('h3', '', 'Lo que te llevas'), recap, el('h3', '', 'Para pensar'), el('p', '', p.think[0]), think);
       nextButton(box);
-      box.append(btn('key', 'Repetir', () => openPractice('unit', p)), lessonLink(p.lesson));
-      host.append(box);
+      const foot = el('div', 'row');
+      foot.append(btn('key', 'Repetir', () => openPractice('unit', p)), lessonLink(p.lesson));
+      host.append(box, compareButton(), foot);
       return;
     }
     // Un punto por paso: se puede volver a los ya hechos
@@ -1091,7 +1108,8 @@
     card.append(el('small', '', `Paso ${at + 1} de ${p.steps.length}`), rich('p', 'what', st.text), rich('p', 'why-for', st.note));
     const ok = st.info || memo.done[at];
     if (!st.info) {
-      const why = !ok && st.feedback?.(S);
+      // Con el medidor dibujado debajo, repetir los picos en texto sobra
+      const why = !ok && st.meter?.kind !== 'level' && st.feedback?.(S);
       card.append(ok ? el('p', 'done-mark', '✓ Hecho') : why ? el('p', 'why', why) : el('p', 'todo', 'Hazlo en la mesa: está señalado.'));
     }
     const nav = el('div', 'row');
@@ -1100,9 +1118,12 @@
     const forward = btn(ok ? 'btn main' : 'key', at === p.steps.length - 1 ? 'Terminar' : 'Siguiente ›', next);
     forward.disabled = !ok;
     nav.append(back, forward);
+    if (st.meter) card.append(drawMeter(P.readMeter(st.meter, S)));
     card.append(nav);
     if (!ok) card.append(btn('link', 'Saltar este paso', next));
-    host.append(dots, card, lessonLink(p.lesson));
+    host.append(dots, card);
+    if (changedSince()) host.append(compareButton());
+    host.append(lessonLink(p.lesson));
   }
   // La ficha de un caso, de arriba abajo: quién lo cuenta, qué pasa, qué hay que conseguir, por dónde va y qué significa
   function paintCase(host) {
@@ -1130,12 +1151,15 @@
     p.path.forEach(node => route.append(el('li', '', node)));
     const info = el('details', 'more'), head = el('summary');
     head.append(el('b', '', '+ info'), el('small', '', '¿Quieres más reto? No lo abras.'));
-    info.append(head, el('h3', 'case-h', 'Por dónde va el sonido'), route, el('h3', 'case-h', 'Palabras'), wordList(p.words));
+    info.append(head);
+    if (p.meter) info.append(el('h3', 'case-h', 'Qué está pasando ahora'), drawMeter(P.readMeter(p.meter, S)));
+    info.append(el('h3', 'case-h', 'Por dónde va el sonido'), route, el('h3', 'case-h', 'Palabras'), wordList(p.words));
     info.open = infoOpen;
     info.addEventListener('toggle', () => { infoOpen = info.open; });
     host.append(info);
     p.hints.slice(0, hints).forEach((h, i) => host.append(el('p', 'hint', `Pista ${i + 1}. ${h}`)));
 
+    if (changedSince()) host.append(compareButton());
     const foot = el('div', 'row');
     foot.append(btn('key', 'Repetir', () => openPractice('case', p), 'Vuelve a empezar el caso.'), lessonLink(p.lesson));
     host.append(foot);
@@ -1152,12 +1176,84 @@
       host.append(actions);
     }
   }
+  // ¿Se ha tocado algo que suene desde que empezó el ejercicio?
+  const sound = s => JSON.stringify([s.channels, s.buses, s.main]);
+  const changedSince = () => !!practice && sound(practice.memo.start) !== sound(S);
+  // El dibujo que toca ahora, si el paso o el caso tienen uno
+  function currentMeter() {
+    const m = practice && (practice.kind === 'unit' ? !practice.finished && practice.p.steps[practice.at].meter : practice.p.meter);
+    return m ? P.readMeter(m, S) : null;
+  }
+  // Mientras se mantiene pulsado suena la mesa del principio; al soltar, la tuya. No cambia nada
+  function compareButton() {
+    const b = btn('key compare', 'Mantén pulsado: oír como estaba', () => {}, 'Comparar: mientras lo mantienes pulsado suena la mesa como estaba al empezar. Tus ajustes no se tocan.');
+    let on = false;
+    const hear = old => {
+      if (old === on || !practice) return;
+      on = old;
+      b.classList.toggle('on', old);
+      b.textContent = old ? 'Sonando como estaba…' : 'Mantén pulsado: oír como estaba';
+      M.sync(old ? practice.memo.start : S);
+    };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (!M.on()) powerOn().then(powerLabel); hear(true); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(t, () => hear(false));
+    for (const t of ['keydown', 'keyup']) b.addEventListener(t, e => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault();
+      if (!e.repeat) hear(t === 'keydown');
+    });
+    return b;
+  }
+  // El dibujo en vivo: una escala con la zona buena y dónde estás, o la curva del compresor
+  function drawMeter(m) {
+    const box = el('figure', 'gauge tone-' + m.tone), pct = v => E.clamp((v - m.min) / (m.max - m.min) * 100, 0, 100) + '%';
+    const at = (cls, v, text) => { const n = el('span', cls, text); n.style.left = pct(v); return n; };
+    const zone = ([a, b], cls) => { const n = el('i', cls); n.style.left = pct(a); n.style.width = `calc(${pct(b)} - ${pct(a)})`; return n; };
+    if (m.kind === 'comp') {
+      const x = v => (v - m.min) / (m.max - m.min) * 200, y = v => 100 - (E.clamp(v, m.min, m.max) - m.min) / (m.max - m.min) * 100;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 200 100');
+      svg.setAttribute('aria-hidden', 'true');
+      const line = (cls, points) => {
+        const n = document.createElementNS(svg.namespaceURI, 'polyline');
+        n.setAttribute('class', cls);
+        n.setAttribute('points', points.map(([a, b]) => `${x(a).toFixed(1)},${y(b).toFixed(1)}`).join(' '));
+        svg.append(n);
+      };
+      line('same', [[m.min, m.min], [m.max, m.max]]);
+      if (m.on) line('thr', [[m.thr, m.min], [m.thr, m.max]]);
+      line('curve', [m.min, m.on ? m.thr : 0, m.max].map(v => [v, P.compOut(m, v)]));
+      if (m.peak !== null) {
+        const dot = document.createElementNS(svg.namespaceURI, 'circle');
+        dot.setAttribute('cx', x(m.peak));
+        dot.setAttribute('cy', y(P.compOut(m, m.peak)));
+        dot.setAttribute('r', 4);
+        svg.append(dot);
+      }
+      box.append(svg, el('div', 'axis', 'Hacia la derecha, lo que entra; hacia arriba, lo que sale'));
+    } else {
+      const bar = el('div', 'scale');
+      if (m.kind === 'level') {
+        bar.append(zone([-18, -12], 'good'), zone([0, m.max], 'clip'));
+        if (m.peak !== null) bar.append(at('you', m.peak));
+      } else bar.append(zone(m.zone, 'good'), at('ref', m.bleed), at('ref', m.hit), at('you', m.thr));
+      const labels = el('div', 'scale-labels');
+      if (m.kind === 'level') labels.append(at('', -18, '−18'), at('', -12, '−12'), at('', 0, '0'));
+      else labels.append(at('', m.bleed, 'la caja'), at('', m.hit, 'el bombo'));
+      box.append(bar, labels);
+    }
+    const value = m.kind === 'level' ? (m.peak === null ? '' : `Picos en ${E.fmtDb(m.peak, ' dBFS')}. `)
+      : m.kind === 'gate' ? `Umbral en ${E.fmtDb(m.thr)}. ` : '';
+    box.append(el('figcaption', '', value + m.text + '.'));
+    return box;
+  }
+
   let practiceKey = '';
   function paintPractice() {
     const host = $('#practice'), now = practice;
     const st = now?.kind === 'unit' ? now.p.steps[now.at] : null;
     const key = JSON.stringify([now?.kind, now?.p.id, now?.at, now?.memo.done, now?.hints, now?.verdict?.why, now?.verdict?.solved, now?.verdict?.marks,
-      now?.finished, st?.feedback?.(S), done.size, learnTab]);
+      now?.finished, st?.feedback?.(S), done.size, learnTab, currentMeter(), changedSince()]);
     if (key !== practiceKey) {
       practiceKey = key;
       const top = host.scrollTop;
@@ -1179,11 +1275,13 @@
     const text = kind === 'unit'
       ? (finished ? '✓ Unidad completada' : `${at + 1}/${p.steps.length} · ${ok && !st.info ? '✓ ' : ''}${plain(st.text)}`)
       : (verdict ? (verdict.solved ? '✓ Resuelto' : verdict.why) : `${p.title}. ${p.goal}`);
-    const key = [kind, p.id, at, ok, finished, text].join('|');
+    const meter = kind === 'unit' ? currentMeter() : null;
+    const key = [kind, p.id, at, ok, finished, text, JSON.stringify(meter)].join('|');
     if (key === taskKey) return;
     taskKey = key;
     host.textContent = '';
     host.append(el('p', '', text));
+    if (meter) host.append(drawMeter(meter));
     if (kind === 'unit' && ok && !finished) host.append(btn('btn main', 'Siguiente', next));
     if (kind === 'case' && !verdict?.solved) host.append(btn('btn main', 'Comprobar', verifyCase));
     host.append(btn('key', 'Ver', () => narrow.matches ? showZone('practice') : setPractice(true)));
@@ -1326,6 +1424,39 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- Bienvenida: por dónde empezar. El mismo clic enciende el sonido ----------
+  function welcome() {
+    const box = $('#welcome'), unit = nextUp('unit'), started = done.size > 0;
+    const go = after => () => {
+      box.hidden = true;
+      powerOn().then(powerLabel);
+      after();
+    };
+    const open = tab => {
+      learnTab = tab;
+      store.set('pestana', tab);
+      setPractice(true);
+      if (narrow.matches) showZone('practice');
+    };
+    const choice = (cls, title, text, after) => {
+      const b = btn('choice ' + cls, '', go(after));
+      b.append(el('b', '', title), el('span', '', text));
+      return b;
+    };
+    const card = el('div', 'welcome-card');
+    card.append(el('h2', '', started ? '¿Por dónde sigues?' : '¿Por dónde empiezas?'),
+      el('p', '', 'Dentro de la mesa hay una banda tocando. Ponte los auriculares o sube un poco el volumen.'),
+      choice('first', started && unit ? 'Seguir: ' + unit.title : 'Empezar desde cero',
+        unit ? `Paso a paso, una cosa cada vez: ${unit.goal.toLowerCase().replace(/\.$/, '')}.` : 'Repasa cualquier unidad del paso a paso.',
+        () => { open('units'); if (unit) openPractice('unit', unit); }),
+      choice('', 'Resolver un caso real', 'Alguien te cuenta qué falla y tú lo arreglas en la mesa.', () => open('cases')),
+      choice('', 'Tocar a mi aire', 'La mesa entera, sin guion.', () => {}));
+    box.textContent = '';
+    box.append(card);
+    box.hidden = false;
+    card.querySelector('.choice').focus({ preventScroll: true });
+  }
+
   // ---------- Arranque ----------
   buildSurface();
   buildChannelStrip();
@@ -1366,7 +1497,7 @@
   };
   $('#guide').addEventListener('click', () => guide(!document.body.classList.contains('guide')));
   $('.app').addEventListener('click', e => { if (document.body.classList.contains('guide')) { e.stopPropagation(); e.preventDefault(); guide(false); } }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') guide(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { guide(false); $('#welcome').hidden = true; } });
   const canFull = document.fullscreenEnabled && matchMedia('(pointer:coarse)').matches;
   $('#full').hidden = !canFull;
   $('#full').addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
@@ -1384,5 +1515,6 @@
 
   showZone('faders');
   setPractice(wide.matches);
+  welcome();
   requestAnimationFrame(frame);
 })();

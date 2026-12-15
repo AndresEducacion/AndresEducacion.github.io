@@ -230,19 +230,21 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .strip.sofing .cap{background:linear-gradient(var(--sof) 45%,var(--cap-ink) 45% 55%,var(--sof) 55%)}
 
 /* ---------- Prácticas: una hoja, como los apuntes ---------- */
-.practice{display:none;flex:none;flex-direction:column;gap:9px;width:290px;overflow:auto;padding:12px;border-left:1px solid var(--edge);background:var(--paper)}
+.practice{display:none;flex:none;flex-direction:column;gap:9px;width:324px;overflow:auto;padding:12px;border-left:1px solid var(--edge);background:var(--paper)}
 .with-practice .practice{display:flex}
 .practice h2{font:600 18px/1.3 var(--sans);letter-spacing:-.01em}
-.practice .note{font-size:12px}
+.practice .note{font-size:12.5px}
 .goal{color:var(--mut)}
 .cards{display:flex;flex-direction:column;border-top:1px solid var(--edge)}
 .card{display:flex;flex-direction:column;gap:2px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--edge);background:none;text-align:left}
 .card:hover:not(:disabled){background:var(--screen-100)}
 .card small{color:var(--signal);font:500 10.5px var(--mono)}
 .card b{font-size:14px;font-weight:600}
-.card span{color:var(--mut);font-size:12.5px}
+.card span{color:var(--mut);font-size:13px}
+.card.next{padding-left:10px;box-shadow:inset 3px 0 0 var(--signal)}
+.stage{margin-top:8px;font:600 12px var(--mono)}
 .card.done small{color:var(--ok)}
-.learn-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.learn-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .learn-tabs .key[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
 .kicker{color:var(--signal);font:500 11px var(--mono)}
 .story{font-size:13px;line-height:1.5}
@@ -272,6 +274,45 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .words dt{margin-top:6px;font-weight:600}
 .words dd{margin:0;color:var(--mut);line-height:1.45}
 .case-actions{position:sticky;bottom:-12px;z-index:1;margin:auto -12px -12px;padding:9px 12px;border-top:1px solid var(--edge);background:var(--paper)}
+/* Dibujos en vivo: una escala con la zona buena en verde y la raya blanca donde estás; o la curva del compresor */
+.gauge{display:flex;flex-direction:column;gap:5px;margin:0}
+.scale{position:relative;height:16px;margin:3px 0;background:var(--screen-000);box-shadow:inset 0 0 0 1px var(--edge)}
+.scale i{position:absolute;top:0;bottom:0}
+.scale .good{background:color-mix(in srgb,var(--ok) 55%,transparent)}
+.scale .clip{background:color-mix(in srgb,var(--rec) 55%,transparent)}
+.scale .ref{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--mut)}
+.scale .you{position:absolute;top:-3px;bottom:-3px;width:4px;margin-left:-2px;background:var(--fg)}
+.scale-labels{position:relative;height:13px;color:var(--mut);font:400 10px/13px var(--mono)}
+.scale-labels span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.gauge svg{display:block;width:100%;max-height:130px;overflow:visible;background:var(--screen-000);box-shadow:0 0 0 1px var(--edge)}
+.gauge polyline{fill:none;vector-effect:non-scaling-stroke}
+.gauge .same{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+.gauge .thr{stroke:var(--mut);stroke-width:1}
+.gauge .curve{stroke:var(--signal);stroke-width:2.5}
+.gauge circle{fill:var(--fg)}
+.gauge .axis{color:var(--mut);font:400 10px var(--mono)}
+.gauge figcaption{font-size:12.5px;line-height:1.4}
+.gauge.tone-ok figcaption{color:#46c97d}
+.gauge.tone-warn figcaption{color:var(--solo)}
+.gauge.tone-bad figcaption{color:#ff6a5c}
+.compare{flex:none;min-height:32px;white-space:normal;touch-action:none;-webkit-touch-callout:none}
+.compare.on{background:var(--signal);border-color:var(--signal);color:#000}
+/* Cierre de unidad */
+.recap{display:flex;flex-direction:column;gap:5px}
+.recap li{position:relative;padding-left:14px}
+.recap li::before{content:"·";position:absolute;left:2px;font-weight:700}
+.think summary{cursor:pointer;color:var(--signal);font:500 12px var(--mono)}
+.think p{margin-top:5px}
+/* Bienvenida */
+.welcome{position:absolute;inset:0;z-index:10;display:flex;overflow:auto;padding:16px;background:rgba(0,0,0,.74)}
+.welcome-card{display:flex;flex-direction:column;gap:10px;width:min(460px,100%);margin:auto;padding:22px;background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge),0 18px 50px rgba(0,0,0,.5)}
+.welcome-card h2{font:600 22px/1.25 var(--sans);letter-spacing:-.01em}
+.welcome-card>p{margin-bottom:4px;color:var(--mut);font-size:13.5px;line-height:1.5}
+.choice{display:flex;flex-direction:column;gap:2px;width:100%;padding:11px 14px;border:1px solid var(--edge);border-radius:4px;background:var(--face);box-shadow:var(--shadow-key);text-align:left}
+.choice:hover{border-color:var(--fg)}
+.choice b{font-size:15px;font-weight:600}
+.choice span{font-size:12.5px;line-height:1.4;opacity:.75}
+.choice.first{background:var(--key);border-color:var(--key);color:var(--key-ink)}
 .dots{display:flex;flex-wrap:wrap;gap:4px}
 .dot{width:14px;height:14px;padding:0;border:0;border-radius:3px;background:var(--screen-100);box-shadow:inset 0 0 0 1px var(--edge)}
 .dot.ok{background:var(--ok)}
@@ -288,6 +329,10 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .task{display:flex;flex:none;align-items:center;gap:8px;padding:5px 9px;border-top:1px solid var(--signal);background:var(--screen-100);font-size:12px}
 .task[hidden]{display:none}
 .task p{flex:1;min-width:0}
+.task{flex-wrap:wrap}
+.task .gauge{order:-1;width:100%;gap:2px}
+.task .gauge svg{max-height:70px}
+.task .gauge .axis{display:none}
 .task .btn,.task .key{flex:none}
 .solved h3{font:600 12px var(--mono);color:var(--mut)}
 .why,.hint,.warn{margin-top:6px;padding:5px 8px;font-size:12px}
@@ -325,7 +370,7 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 
 /* ---------- Pantallas medianas: las prácticas se superponen ---------- */
 @media (max-width:1180px){
-  .practice{position:absolute;z-index:8;top:0;right:0;bottom:0;width:min(310px,100%);box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+  .practice{position:absolute;z-index:8;top:0;right:0;bottom:0;width:min(330px,100%);box-shadow:-8px 0 24px rgba(0,0,0,.18)}
   .disclaimer{order:3;width:100%}
 }
 /* ---------- Tablet en vertical y móvil: una zona cada vez ---------- */

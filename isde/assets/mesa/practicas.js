@@ -536,6 +536,98 @@
     }
   ];
 
+  // ---------- Dibujos en vivo ----------
+  // Qué pasa con lo que se está girando: qué dibujo acompaña a cada paso (según el mando que pide) y a cada caso
+  const level = { kind: 'level', ch: VOX }, gate = { kind: 'gate', ch: KICK }, comp = { kind: 'comp', ch: VOX };
+  const STEP_METERS = { previo: { gain: level }, puerta: { 'gate-thr': gate }, compresor: { 'comp-thr': comp, 'enc-dyn-ratio|dyn-view': comp, 'enc-dyn-gain|dyn-view': comp } };
+  for (const u of UNITS) for (const st of u.steps) if (!st.info && STEP_METERS[u.id]?.[st.look[0]]) st.meter = STEP_METERS[u.id][st.look[0]];
+  const CASE_METERS = { distorsion: level, bombo: gate, saltos: comp };
+  for (const c of CASES) if (CASE_METERS[c.id]) c.meter = CASE_METERS[c.id];
+
+  // Los números de cada dibujo y lo que significan ahora mismo. tone: ok, warn o bad
+  function readMeter(m, s) {
+    const c = s.channels[m.ch], peak = E.inputPeak(s, m.ch), silent = peak <= E.OFF;
+    const round = v => Math.round(v * 10) / 10;
+    if (m.kind === 'level') {
+      const [tone, text] = silent ? ['bad', 'No llega nada a la mesa'] : peak > 0 ? ['bad', 'Recorta: se está rompiendo']
+        : peak > -12 ? ['warn', 'Un poco alta: queda poco margen'] : peak < -18 ? ['warn', 'Un poco baja'] : ['ok', 'En su sitio'];
+      return { kind: m.kind, peak: silent ? null : round(peak), min: -48, max: 12, zone: [-18, -12], tone, text };
+    }
+    if (m.kind === 'gate') {
+      const zone = gateWindow(s), bleed = zone[0] - 2, thr = c.gate.thr;
+      const [tone, text] = !c.gate.on ? ['warn', 'La puerta está apagada: entra todo'] : thr < bleed ? ['bad', 'Se cuela la caja y la puerta no cierra']
+        : thr < zone[0] ? ['warn', 'Muy cerca de lo que se cuela'] : thr <= zone[1] ? ['ok', 'Abre con el bombo y cierra entre golpes']
+        : thr < peak ? ['warn', 'Los golpes flojos se quedan fuera'] : ['bad', 'No la abre ni el bombo'];
+      return { kind: m.kind, thr: round(thr), bleed: round(bleed), hit: round(peak), min: -50, max: 0, zone, tone, text };
+    }
+    const d = c.dyn, cut = d.on && !silent && peak > d.thr ? (peak - d.thr) * (1 - 1 / d.ratio) : 0;
+    const [tone, text] = !d.on ? ['warn', 'El compresor está apagado'] : cut < 1 ? ['warn', 'Todavía no actúa: nada supera el umbral']
+      : cut > 14 ? ['bad', `Quita unos ${Math.round(cut)} dB en los picos: aplasta`] : ['ok', `Quita unos ${Math.round(cut)} dB en los picos`];
+    return { kind: m.kind, on: d.on, thr: round(d.thr), ratio: d.ratio, makeup: round(d.makeup), peak: silent ? null : round(peak), min: -48, max: 12, tone, text };
+  }
+  // Lo que sale del compresor para una entrada dada (en dB): la línea del dibujo
+  const compOut = (m, db) => (m.on && db > m.thr ? m.thr + (db - m.thr) / m.ratio : db) + (m.on ? m.makeup : 0);
+
+  // ---------- Itinerario, cierre de cada unidad y glosario ----------
+  const STAGES = [
+    { title: 'Conocer la mesa', units: ['conocer', 'fader', 'solo'] },
+    { title: 'Dar forma a cada sonido', units: ['previo', 'puerta', 'eq', 'compresor'] },
+    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'escenas'] }
+  ];
+  // Al acabar: lo que te llevas y una situación para pensar (la respuesta se abre aparte; no puntúa)
+  const CLOSE = {
+    conocer: [['Cada micro o línea entra por su canal.', 'Select elige qué canal editan los mandos de arriba.', 'El Main es la sala; los buses, mezclas aparte.'],
+      'Giras un mando y no cambia lo que esperabas. ¿Qué miras primero?', 'El rótulo de arriba del Channel Strip: dice qué canal estás editando. Si no es el tuyo, pulsa Select en el que sí.'],
+    fader: [['El fader decide cuánto de un canal llega a la sala. En 0 dB ni suma ni resta.', 'Mute calla el canal sin perder la posición del fader.', 'Las capas cambian qué canales tienes en los ocho faders.'],
+      'Buscas el fader de los metales y no aparece. ¿Dónde está?', 'Es el canal 14, así que está en la capa Inputs 9-16. Antes de dar por perdido un canal, cambia de capa.'],
+    solo: [['El medidor dice si la señal llega a la mesa.', 'Solo manda un canal a tus auriculares y a nadie más.', 'Clear Solo quita todos de golpe.'],
+      'En plena actuación quieres revisar el micro del bombo. ¿Puedes sin que se note?', 'Sí: Solo en su canal. El público no se entera. Después, Clear Solo.'],
+    previo: [['El Gain es lo primero: picos entre −18 y −12 dBFS.', 'Si recorta, se rompe al entrar y el fader no lo arregla.', '48V para micros de condensador y cajas activas. Low Cut quita los graves que sobran.'],
+      'La voz suena rota y bajas su fader. ¿Se arregla?', 'No. El fader va después de la entrada: suena igual de rota, pero más floja. Hay que bajar el Gain.'],
+    puerta: [['La puerta cierra el canal cuando la señal no llega al Threshold.', 'El umbral va por encima de lo que se cuela y por debajo del golpe.', 'Release es lo que tarda en cerrarse; Range, cuánto atenúa.'],
+      'Con la puerta puesta se pierden los golpes suaves del bombo. ¿Qué haces?', 'Bajar un poco el Threshold, sin llegar al nivel en el que se cuela la caja.'],
+    eq: [['Freq dice dónde, Gain cuánto y Q cómo de ancho.', 'Suele sonar más natural quitar lo que sobra que subir lo que falta.', 'Apaga y enciende la EQ para comparar.'],
+      'La voz suena «a caja». ¿Subes o bajas, y por dónde empiezas?', 'Baja una banda alrededor de 400 Hz y mueve Freq hasta que el oído diga dónde está.'],
+    compresor: [['Lo que pasa del Threshold sale reducido según el Ratio.', 'Un Attack lento deja pasar el principio de cada sílaba.', 'El make-up devuelve el volumen que se pierde.'],
+      'Quien canta pasa del susurro al grito. ¿Fader o compresor?', 'El compresor para los saltos rápidos. El fader, para el nivel general de la canción.'],
+    sala: [['Pan reparte el canal entre izquierda y derecha.', 'Main LR Bus decide si el canal va a la sala.', 'El fader del Main sube o baja todo a la vez.'],
+      'Un canal se oye en tus auriculares con Solo, pero no en la sala. ¿Qué revisas?', 'Su Mute, su fader, el botón Main LR Bus y el Main.'],
+    monitores: [['Cada bus es una mezcla independiente.', 'Con Sends on Fader, los faders pasan a ser envíos.', 'Apágalo antes de seguir mezclando la sala.'],
+      'Quien toca el bajo pide oírse más en su monitor. ¿Subes su fader?', 'El de la sala, no: activa Sends on Fader con su bus seleccionado y sube ahí el envío del bajo.'],
+    escenas: [['Una escena es una foto de toda la mesa.', 'Guarda al terminar la prueba de sonido.', 'El Modo profe escribe la mesa para revisarla.'],
+      'Alguien toca la mesa en el descanso. ¿Cómo vuelves a lo de antes?', 'Cargando la escena que guardaste al acabar la prueba.']
+  };
+  for (const u of UNITS) [u.recap, ...u.think] = CLOSE[u.id];
+
+  // Glosario: las palabras de los casos y las que salen en el paso a paso, sin repetir
+  const EXTRA_WORDS = [
+    ['Gate (puerta de ruido)', 'Cierra el canal cuando la señal baja de un nivel, para que no se cuele lo de al lado.'],
+    ['Threshold (umbral)', 'El nivel a partir del cual actúan la puerta o el compresor.'],
+    ['Range', 'Cuánto atenúa la puerta cuando está cerrada.'],
+    ['Attack', 'Lo que tarda en actuar.'],
+    ['Release', 'Lo que tarda en soltar.'],
+    ['Ratio', 'Cuánto reduce el compresor. Con 4:1, de cada 4 dB que pasan del umbral sale 1.'],
+    ['Make-up', 'Ganancia que devuelve el volumen que quita el compresor.'],
+    ['EQ (ecualizador)', 'Sube o baja zonas de graves, medios o agudos.'],
+    ['Q', 'Lo ancha que es la zona que toca una banda de EQ.'],
+    ['Pan', 'Reparte un canal entre los altavoces izquierdo y derecho.'],
+    ['Bus', 'Una mezcla aparte, por ejemplo la de un monitor.'],
+    ['Sends on Fader', 'Modo en el que los faders controlan lo que cada canal manda a un bus.'],
+    ['Escena', 'Todos los ajustes de la mesa guardados de golpe.'],
+    ['Mute', 'Silencia un canal sin mover su fader.'],
+    // Estas sustituyen a las de los casos, que hablan de su situación concreta
+    ['Medidor', 'La barrita que hay junto a cada fader: enseña cuánta señal está entrando.'],
+    ['Main', 'La mezcla que va a los altavoces del público. Su fader está a la derecha del todo.'],
+    ['Capas', 'Hay más canales que faders: los botones de capa cambian cuáles tienes delante.'],
+    ['Caja de inyección (DI)', 'La cajita que conecta un instrumento, como el bajo, con la mesa. Las activas necesitan corriente.']
+  ];
+  const WORDS = [];
+  // «Puerta (Gate)» y «Gate (puerta de ruido)» son la misma: basta con que coincida uno de los nombres
+  const names = term => term.toLowerCase().split(/[()]/).map(n => n.trim()).filter(Boolean);
+  for (const word of [...EXTRA_WORDS, ...CASES.flatMap(c => c.words)])
+    if (!word[0].startsWith('Bus 1') && !WORDS.some(w => names(w[0]).some(n => names(word[0]).includes(n)))) WORDS.push(word);
+  WORDS.sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }));
+
   // Prepara una unidad o un caso: su escena y lo que hay que recordar de ella
   function start(p) {
     const state = p.setup();
@@ -565,7 +657,7 @@
     return { solved: !why && !damage, why: why || damage, marks };
   }
 
-  const api = { UNITS, CASES, start, stepDone, goalNames, verify, gateWindow };
+  const api = { UNITS, CASES, STAGES, WORDS, start, stepDone, goalNames, verify, gateWindow, readMeter, compOut };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Practicas = api;
 })();
