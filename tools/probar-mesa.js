@@ -84,6 +84,9 @@ const FIX = {
   distorsion: [ch(VOX, c => { c.gain = 27; }), ch(VOX, c => { c.fader = 0; })],
   guitarra: [ch(GTR, c => { c.fader = -3; })],
   monitor: [s => { s.buses[0].mute = false; }, ch(VOX, c => { c.sends[0] = -3; }), ch(BASS, c => { c.sends[0] = -15; })],
+  dca: [s => { for (const i of [0, 1, 2, 8, 9, 10]) s.channels[i].dca[0] = true; s.dca[0].fader = -10; }],
+  mutegrp: [s => { for (const i of [7, 11, 12]) s.channels[i].mg[0] = true; s.mg[0].on = true; }],
+  acople: [ch(VOX, c => { const b = c.eq.bands[2]; b.f = 2800; b.g = -8; b.q = 8; c.sends[0] = -5; })],
   bombo: [ch(KICK, c => { c.lowcut.on = false; }), gate('on', true), gate('thr', -26)],
   barro: [ch(VOX, c => { c.lowcut.on = true; c.lowcut.f = 120; }), eq(1, 'g', -3), eq(0, 'g', 0)],
   saltos: [dyn('on', true), dyn('thr', -24), dyn('ratio', 3)],
@@ -131,6 +134,87 @@ v = attempt('monitor', ...FIX.monitor, ch(VOX, c => { c.fader = -20; }));
 check(!v.solved, 'mover la sala anula la mezcla de monitor');
 v = attempt('monitor', ...FIX.monitor, ch(BASS, c => { c.sends[0] = -3; }));
 check(!v.solved, 'el bajo tan alto como la voz no vale');
+// DCA y Mute Groups: lo que le llega a un canal de sus grupos
+{
+  const s = E.blank();
+  s.channels[0].dca[0] = s.channels[1].dca[0] = true; s.dca[0].fader = -10; s.channels[0].fader = 3;
+  check(Math.abs(E.effFader(s, 0) - -7) < 1e-9 && E.effFader(s, 2) === s.channels[2].fader, 'DCA: el fader se suma y solo a sus canales');
+  s.dca[0].fader = E.OFF;
+  check(E.effFader(s, 0) === E.OFF, 'DCA: en −∞ calla a sus canales');
+  s.dca[0].fader = 8; s.channels[0].fader = 8;
+  check(E.effFader(s, 0) === 10, 'DCA: nunca pasa de +10 dB');
+  s.dca[0].fader = 0; s.dca[0].mute = true;
+  check(E.muted(s, 0) && E.muted(s, 1) && !E.muted(s, 2) && !s.channels[0].mute, 'DCA: su Mute calla a sus canales sin tocar su Mute');
+  s.dca[0].mute = false; s.channels[2].mg[1] = true; s.mg[1].on = true;
+  check(E.muted(s, 2) && !s.channels[2].mute && !E.muted(s, 3), 'Mute Group: calla a los suyos sin tocar su Mute');
+  s.mg[1].on = false;
+  check(!E.muted(s, 2), 'Mute Group: al apagarlo vuelven');
+  // Una escena con grupos vuelve igual, y un archivo con grupos raros no rompe nada
+  s.dca[3].name = 'Coros'; s.channels[5].dca[3] = true; s.mg[0].on = true;
+  const back = E.unpack(JSON.parse(JSON.stringify(E.pack(s))));
+  check(JSON.stringify(back.dca) === JSON.stringify(s.dca) && JSON.stringify(back.mg) === JSON.stringify(s.mg) && back.channels.every((c, i) => JSON.stringify(c.dca) === JSON.stringify(s.channels[i].dca) && JSON.stringify(c.mg) === JSON.stringify(s.channels[i].mg)), 'escena con grupos: ida y vuelta');
+  const odd = JSON.parse(JSON.stringify(E.pack(s)));
+  odd.escena.dca = 'x'; odd.escena.mg = [null, { on: 5, name: 7 }]; odd.escena.channels[0].dca = 'sí'; odd.escena.channels[1].mg = [1, 2];
+  const ok = E.unpack(odd);
+  check(ok.dca.length === 8 && ok.mg.length === 6 && ok.channels[0].dca.every(v => v === false) && ok.mg[1].on === false && /^MG 2$/.test(ok.mg[1].name), 'escena con grupos raros: se queda con lo válido');
+  check(/DCA 1 «DCA 1»/.test(E.describe(s)) && /MUTE GROUP 1 .*ACTIVO/.test(E.describe(s)), 'modo profe: cuenta los grupos');
+  const snap = E.mixSnapshot(E.blank()), tocado = E.blank();
+  tocado.channels[2].dca[0] = true; tocado.dca[0].fader = -10; tocado.channels[3].mg[0] = true; tocado.mg[0].on = true;
+  check(E.mixDiff(tocado, snap).length === 2, 'mezcla de sala: un DCA o un grupo cuentan como cambio: ' + E.mixDiff(tocado, snap).join(' | '));
+  const cut = E.blank();
+  cut.ring = { bus: 0, ch: 7, k: -35, modes: [{ f: 2800, g: 14, q: 12 }] }; cut.channels[7].sends[0] = -3;
+  const w = E.ringMargin(cut).worst;
+  cut.channels[7].mg[0] = true; cut.mg[0].on = true;
+  check(w > 0 && E.ringMargin(cut).worst <= E.OFF, 'acople: un Mute Group sobre el micro lo corta');
+}
+
+// Casos de grupos: cada atajo tiene su aviso
+{
+  v = attempt('dca', s => { for (const i of [0, 1, 2]) s.channels[i].dca[0] = true; s.dca[0].fader = -10; });
+  check(!v.solved && /todavía no tiene/.test(v.why) && /Charles/.test(v.why), 'dca: faltan canales y lo dice: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10, 7]) s.channels[i].dca[0] = true; s.dca[0].fader = -10; });
+  check(!v.solved && /no son de la batería/.test(v.why), 'dca: sobra la voz: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10]) s.channels[i].dca[0] = true; });
+  check(!v.solved && /apenas/.test(v.why), 'dca: sin bajar no vale: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10]) s.channels[i].dca[0] = true; s.dca[0].fader = -40; });
+  check(!v.solved && /demasiado/.test(v.why), 'dca: quitarla no vale: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10]) s.channels[i].dca[0] = true; s.dca[0].mute = true; });
+  check(!v.solved && /Mute del DCA/.test(v.why), 'dca: callarla no vale: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10]) s.channels[i].fader -= 10; });
+  check(!v.solved && /Ningún canal/.test(v.why), 'dca: bajar los seis a mano no vale: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10]) { s.channels[i].dca[0] = true; s.channels[i].fader -= 10; } s.dca[0].fader = -10; });
+  check(!v.solved && /Has movido el fader/.test(v.why), 'dca: moverlos a mano además no vale: ' + v.why);
+  v = attempt('dca', s => { for (const i of [0, 1, 2, 8, 9, 10, 3]) s.channels[i].dca[1] = true; s.dca[1].fader = -10; });
+  check(!v.solved && /no son de la batería/.test(v.why), 'dca: vale cualquier DCA, y el bajo sobra: ' + v.why);
+  v = attempt('mutegrp', s => { for (const i of [7, 11, 12]) s.channels[i].mg[0] = true; });
+  check(!v.solved && /pulsa su botón/.test(v.why), 'mutegrp: sin pulsar el botón no vale: ' + v.why);
+  v = attempt('mutegrp', s => { for (const i of [7, 11, 12]) { s.channels[i].mg[0] = true; s.channels[i].mute = true; } s.mg[0].on = true; });
+  check(!v.solved && /Mute de cada canal/.test(v.why), 'mutegrp: callar uno a uno no vale: ' + v.why);
+  v = attempt('mutegrp', s => { for (const i of [7, 11, 12]) s.channels[i].mg[0] = true; s.channels[4].mg[0] = true; s.mg[0].on = true; });
+  check(!v.solved && /no son de voz/.test(v.why), 'mutegrp: sobra la guitarra: ' + v.why);
+  v = attempt('mutegrp', s => { for (const i of [7, 11, 12]) s.channels[i].mg[0] = true; s.channels[4].mg[1] = true; s.mg[0].on = true; s.mg[1].on = true; });
+  check(!v.solved && /canal 5/.test(v.why), 'mutegrp: callar otro canal con otro grupo también se nota: ' + v.why);
+  v = attempt('presentacion', s => { s.channels.slice(0, 14).forEach(c => { c.mg[0] = true; }); s.mg[0].on = true; s.channels[14].fader = 0; });
+  check(v.solved, 'presentación: un Mute Group con los catorce canales también vale: ' + v.why);
+}
+
+// Acople: se pita de partida, y cada atajo tiene su aviso
+{
+  const s = P.start(byId('acople')).state, m = E.ringMargin(s);
+  check(m.worst > 3 && m.at === 2800 && m.modes.length === 2, 'el acople de partida pita en 2,8 kHz: ' + JSON.stringify(m));
+  v = attempt('acople', ch(VOX, c => { c.sends[0] = -12; }));
+  check(!v.solved && /monitor casi sin voz|límite|silbando/.test(v.why), 'bajar solo el envío no vale: ' + v.why);
+  v = attempt('acople', s => { s.buses[0].mute = true; });
+  check(!v.solved && /sin voz/.test(v.why), 'apagar el monitor no vale: ' + v.why);
+  v = attempt('acople', ch(VOX, c => { c.gain = 10; }));
+  check(!v.solved && /bajando la entrada/.test(v.why), 'bajar el Gain no vale: ' + v.why);
+  v = attempt('acople', ch(VOX, c => { c.eq.bands[2].f = 2800; c.eq.bands[2].g = -12; c.eq.bands[2].q = 1; c.sends[0] = -5; }));
+  check(!v.solved && /estrecho/.test(v.why), 'un corte ancho no vale: ' + v.why);
+  v = attempt('acople', ch(VOX, c => { const b = c.eq.bands[2]; b.f = 2800; b.g = -8; b.q = 8; }));
+  check(!v.solved && /límite/.test(v.why), 'cortar solo 2,8 kHz deja el eco de 1 kHz: ' + v.why);
+  // La EQ calculada aquí coincide con la de Web Audio (se comprueba en el navegador): referencias exactas
+  check(Math.abs(E.biquadDb('peaking', 1000, 6, 1, 1000) - 6) < 1e-9 && Math.abs(E.biquadDb('highpass', 100, 0, -3, 100) + 3) < 1e-6, 'biquad: el centro del peaking y la esquina del corte');
+}
 for (const [thr, text] of [[-40, /súbelo/], [-10, /bájalo/]]) {
   v = attempt('bombo', ...FIX.bombo, gate('thr', thr));
   check(!v.solved && text.test(v.why), `puerta con el umbral en ${thr}: ${v.why}`);

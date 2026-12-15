@@ -494,3 +494,28 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .jump-step:hover{background:var(--screen-100)}
 .jump-step.here{box-shadow:inset 3px 0 0 var(--signal)}
 .jump-note{padding:5px 8px;background:var(--screen-000);box-shadow:inset 3px 0 0 var(--signal);color:var(--mut);font-size:12px;line-height:1.4}
+.rta{display:block;width:100%;height:auto;margin:4px 0 6px;background:var(--screen-000);box-shadow:inset 0 0 0 1px var(--edge)}
+
+/* Grupos: la fila de DCA y Mute al pie del Home de cada canal, y la pantalla Mute Grp */
+.groups{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.grp-row{display:flex;align-items:center;gap:2px}
+.grp-row>span{flex:none;width:34px;color:var(--mut);font:500 10px/1 var(--mono);text-transform:lowercase}
+.grp{flex:1 1 0;min-width:0;padding:2px 0;border:1px solid var(--edge);background:var(--screen-100);color:var(--fg);font:500 11px/1.4 var(--mono)}
+.grp:hover{border-color:var(--signal)}
+.grp[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
+.mg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0 6px}
+.mg{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border:1px solid var(--edge);background:var(--screen-100);color:var(--fg);font:500 11px/1.3 var(--mono)}
+.mg small{color:var(--mut);font-size:9px;font-weight:600}
+.mg b{font-size:13px;font-weight:600}
+.mg span{color:var(--mut);font-size:10px}
+.mg:hover{border-color:var(--signal)}
+.mg[aria-pressed=true]{background:var(--mute);border-color:var(--mute);color:var(--cap-ink)}
+.mg[aria-pressed=true] small,.mg[aria-pressed=true] span{color:var(--cap-ink)}
+/* Con el dedo: los botones de grupo y las páginas de la pantalla, más altos */
+@media (pointer:coarse){
+  .grp{min-height:34px}
+  .grp-row{gap:3px}
+  .groups{gap:4px}
+  .subtabs .tab{min-height:30px}
+  .mg{min-height:64px}
+}

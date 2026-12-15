@@ -3,7 +3,7 @@
 // (tools/probar-mesa.js). La interfaz (interfaz.js) lo modifica y el motor (audio.js) lo hace sonar.
 (() => {
   const OFF = -90;                 // −∞ dB (un número, para que quepa en JSON)
-  const NCH = 16, NBUS = 8;
+  const NCH = 16, NBUS = 8, NDCA = 8, NMG = 6;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // ---------- Escala de los faders ----------
@@ -97,7 +97,8 @@
     gate: { on: false, thr: -40, range: 40, att: 1, hold: 80, rel: 150 },
     eq: { on: true, bands: BANDS.map(([type, f]) => ({ type, f, g: 0, q: 1 })) },
     dyn: { on: false, pre: false, thr: -20, ratio: 3, att: 10, hold: 10, rel: 150, makeup: 0 },
-    pan, fader, mute: false, solo: false, lr: true, sends: Array(NBUS).fill(OFF)
+    pan, fader, mute: false, solo: false, lr: true, sends: Array(NBUS).fill(OFF),
+    dca: Array(NDCA).fill(false), mg: Array(NMG).fill(false)   // a qué DCA y a qué Mute Groups pertenece
   });
 
   function blank() {
@@ -105,7 +106,10 @@
       channels: PATCH.map(channel),
       buses: BUSES.map(([name, color]) => ({ name, color, fader: 0, mute: false, solo: false })),
       main: { name: 'Main LR', color: 'wh', fader: 0, mute: false, solo: false },
-      sel: { t: 'ch', i: 0 }, layerL: 0, layerR: 'bus', sof: false
+      dca: Array.from({ length: NDCA }, (_, i) => ({ name: 'DCA ' + (i + 1), color: 'off', fader: 0, mute: false })),
+      mg: Array.from({ length: NMG }, (_, i) => ({ name: 'MG ' + (i + 1), color: 'off', on: false })),
+      sel: { t: 'ch', i: 0 }, layerL: 0, layerR: 'bus', sof: false,
+      ring: null   // el camino del acople (solo lo pone un caso): ver ringMargin
     };
   }
   const copy = x => JSON.parse(JSON.stringify(x));
@@ -117,8 +121,66 @@
   const clipping = (s, i) => inputPeak(s, i) > 0;
   const anySolo = s => s.channels.some(c => c.solo) || s.buses.some(b => b.solo) || s.main.solo;
 
+  // ---------- DCA y Mute Groups ----------
+  // Un DCA mueve a la vez el fader de todos sus canales: se suma a su propio fader (en dB) y su Mute los calla.
+  // Un Mute Group, cuando está activo, calla a sus canales sin tocar su Mute. Los envíos a buses salen antes del fader, así que
+  // el DCA no los mueve; el Mute (propio, de DCA o de grupo) sí los calla.
+  const inDca = (s, i) => s.dca.filter((_, n) => s.channels[i].dca[n]);
+  const inMg = (s, i) => s.mg.filter((_, n) => s.channels[i].mg[n]);
+  const muted = (s, i) => s.channels[i].mute || inDca(s, i).some(d => d.mute) || inMg(s, i).some(g => g.on);
+  const effFader = (s, i) => {
+    const f = s.channels[i].fader, ds = inDca(s, i);
+    return f <= OFF || ds.some(d => d.fader <= OFF) ? OFF : Math.min(10, f + ds.reduce((t, d) => t + d.fader, 0));
+  };
+  // Los canales de un grupo, para decirlo en palabras: [índices]
+  const members = (s, kind, n) => s.channels.map((c, i) => c[kind][n] ? i : -1).filter(i => i >= 0);
+
+  // ---------- Respuesta de los filtros (las fórmulas de Web Audio, para calcular sin el navegador) ----------
+  // Módulo en dB de un biquad en la frecuencia f. En los cortes (highpass, lowpass), q va en dB, como en Web Audio
+  function biquadDb(type, f0, gain, q, f, fs = 48000) {
+    const w0 = 2 * Math.PI * Math.min(f0, fs / 2 - 100) / fs, cos = Math.cos(w0), sin = Math.sin(w0), A = Math.pow(10, gain / 40);
+    let b, a;
+    if (type === 'peaking') {
+      const al = sin / (2 * q);
+      b = [1 + al * A, -2 * cos, 1 - al * A]; a = [1 + al / A, -2 * cos, 1 - al / A];
+    } else if (type === 'lowshelf' || type === 'highshelf') {
+      const al = sin / 2 * Math.SQRT2, r = 2 * Math.sqrt(A) * al, hi = type === 'highshelf' ? 1 : -1;
+      b = [A * ((A + 1) + hi * (A - 1) * cos + r), -hi * 2 * A * ((A - 1) + hi * (A + 1) * cos), A * ((A + 1) + hi * (A - 1) * cos - r)];
+      a = [(A + 1) - hi * (A - 1) * cos + r, hi * 2 * ((A - 1) - hi * (A + 1) * cos), (A + 1) - hi * (A - 1) * cos - r];
+    } else {
+      const al = sin / (2 * Math.pow(10, q / 20)), up = type === 'highpass' ? 1 : -1;
+      b = [(1 + up * cos) / 2, -up * (1 + up * cos), (1 + up * cos) / 2]; a = [1 + al, -2 * cos, 1 - al];
+    }
+    const w = 2 * Math.PI * f / fs, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    const mag = k => Math.hypot(k[0] + k[1] * c1 + k[2] * c2, -k[1] * s1 - k[2] * s2);
+    return 20 * Math.log10(mag(b) / mag(a));
+  }
+  const WEB = { peq: 'peaking', lshv: 'lowshelf', hshv: 'highshelf', lcut: 'highpass', hcut: 'lowpass' };
+  // Lo que hace la EQ de un canal (con su Low Cut) en la frecuencia f, en dB
+  function eqDb(c, f) {
+    let t = c.lowcut.on ? biquadDb('highpass', c.lowcut.f, 0, -3, f) : 0;
+    if (c.eq.on) for (const b of c.eq.bands) t += biquadDb(WEB[b.type], b.f, b.g, WEB[b.type].endsWith('pass') ? -3 : b.q, f);
+    return t;
+  }
+
+  // ---------- Acople: un bus que suena delante de un micro ----------
+  // s.ring = { bus, ch, k, modes: [{ f, g, q }] }. El sonido del bus llega al micrófono del canal ch con k dB de pérdida
+  // (altavoz, distancia, sensibilidad) y la sala lo refuerza en unas pocas frecuencias (modes). Si lo que da la vuelta
+  // completa a ese camino no llega a perder nada (0 dB o más) en alguna frecuencia, ahí empieza a pitar.
+  // La ganancia de la vuelta en cada una, en dB: previo + EQ del canal + envío + fader del bus + camino + refuerzo
+  function ringMargin(s) {
+    const r = s.ring;
+    if (!r) return null;
+    const c = s.channels[r.ch], b = s.buses[r.bus], send = c.sends[r.bus];
+    if (muted(s, r.ch) || b.mute || send <= OFF || b.fader <= OFF) return { worst: OFF, at: 0, modes: r.modes.map(m => ({ f: m.f, lg: OFF })) };
+    const base = c.gain + send + b.fader + r.k;
+    const modes = r.modes.map(m => ({ f: m.f, lg: base + eqDb(c, m.f) + r.modes.reduce((t, n) => t + biquadDb('peaking', n.f, n.g, n.q, m.f), 0) }));
+    const w = modes.reduce((a, m) => m.lg > a.lg ? m : a);
+    return { worst: w.lg, at: w.f, modes };
+  }
+
   // ---------- La mezcla de sala: para comprobar que una mezcla de monitor no la ha movido ----------
-  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, ch: s.channels.map(c => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr })) });
+  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, ch: s.channels.map((c, i) => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr, eff: effFader(s, i), silent: muted(s, i) })) });
   function mixDiff(s, snap) {
     const out = [];
     const db = (who, was, now) => { if (Math.abs(was - now) > .6) out.push(`el fader ${who} estaba en ${fmtDb(was)} y está en ${fmtDb(now)}`); };
@@ -128,6 +190,8 @@
       const w = snap.ch[i], who = `del canal ${i + 1} (${c.name})`;
       db(who, w.fader, c.fader);
       if (w.mute !== c.mute) out.push(`has cambiado el Mute ${who}`);
+      else if (w.silent !== muted(s, i)) out.push(`con tus grupos, el canal ${i + 1} (${c.name}) ha cambiado: ahora ${muted(s, i) ? 'está callado' : 'suena'}`);
+      if (Math.abs(w.fader - c.fader) <= .6 && Math.abs(w.eff - effFader(s, i)) > .6) out.push(`con tus DCA, el canal ${i + 1} (${c.name}) ha pasado de ${fmtDb(w.eff)} a ${fmtDb(effFader(s, i))}`);
       if (Math.abs(w.pan - c.pan) > 2) out.push(`has cambiado el Pan ${who}`);
       if (w.lr !== c.lr) out.push(`has cambiado el envío a LR ${who}`);
     });
@@ -170,7 +234,10 @@
       for (const k in RANGES.dyn) c.dyn[k] = num(f.dyn?.[k], RANGES.dyn[k], c.dyn[k]);
       c.pan = num(f.pan, RANGES.pan, c.pan); c.lr = bool(f.lr, c.lr);
       c.sends = c.sends.map((d, n) => num(f.sends?.[n], RANGES.fader, d));
+      c.dca = c.dca.map((d, n) => bool(f.dca?.[n], d)); c.mg = c.mg.map((d, n) => bool(f.mg?.[n], d));
     });
+    s.dca.forEach((d, i) => strip(d, from.dca?.[i]));
+    s.mg.forEach((g, i) => { const f = from.mg?.[i]; if (!f) return; g.name = name(f.name, g.name); g.color = color(f.color, g.color); g.on = bool(f.on, g.on); });
     s.buses.forEach((b, i) => strip(b, from.buses?.[i]));
     strip(s.main, from.main);
     s.main.name = 'Main LR';
@@ -184,9 +251,11 @@
     const yn = v => v ? 'sí' : 'no';
     const out = [`MAIN LR: fader ${fmtDb(s.main.fader)}${s.main.mute ? ' · MUTE' : ''}`, ''];
     s.buses.forEach((b, i) => out.push(`BUS ${i + 1} «${b.name}»: fader ${fmtDb(b.fader)}${b.mute ? ' · MUTE' : ''}${b.solo ? ' · SOLO' : ''}`));
+    s.dca.forEach((d, n) => { const m = members(s, 'dca', n); if (m.length || d.fader !== 0 || d.mute) out.push(`DCA ${n + 1} «${d.name}»: fader ${fmtDb(d.fader)}${d.mute ? ' · MUTE' : ''} · canales: ${m.map(i => i + 1).join(', ') || 'ninguno'}`); });
+    s.mg.forEach((g, n) => { const m = members(s, 'mg', n); if (m.length || g.on) out.push(`MUTE GROUP ${n + 1} «${g.name}»${g.on ? ' · ACTIVO' : ''} · canales: ${m.map(i => i + 1).join(', ') || 'ninguno'}`); });
     s.channels.forEach((c, i) => {
       const pk = inputPeak(s, i);
-      out.push('', `CANAL ${i + 1} «${c.name}»: fader ${fmtDb(c.fader)}${c.mute ? ' · MUTE' : ''}${c.solo ? ' · SOLO' : ''}${c.lr ? '' : ' · SIN ENVÍO A LR'}`);
+      out.push('', `CANAL ${i + 1} «${c.name}»: fader ${fmtDb(c.fader)}${effFader(s, i) !== c.fader ? ` (con DCA, ${fmtDb(effFader(s, i))})` : ''}${c.mute ? ' · MUTE' : muted(s, i) ? ' · CALLADO POR UN GRUPO' : ''}${c.solo ? ' · SOLO' : ''}${c.lr ? '' : ' · SIN ENVÍO A LR'}`);
       out.push(`  Gain ${fmtDb(c.gain)} (picos ${fmtDb(pk, ' dBFS')}${pk > 0 ? ', RECORTA' : ''}) · 48V ${yn(c.p48)} · Ø ${yn(c.phase)} · Low Cut ${c.lowcut.on ? hz(c.lowcut.f) : 'no'} · Pan ${fmtPan(c.pan)}`);
       if (c.gate.on) out.push(`  Gate: threshold ${fmtDb(c.gate.thr)}, range ${Math.round(c.gate.range)} dB, attack ${c.gate.att.toFixed(1)} ms, hold ${Math.round(c.gate.hold)} ms, release ${Math.round(c.gate.rel)} ms`);
       const eq = c.eq.bands.map((b, n) => b.type === 'lcut' || b.type === 'hcut' ? `${BAND_NAMES[n]} ${EQ_TYPES[b.type]} ${hz(b.f)}` : Math.abs(b.g) >= .5 ? `${BAND_NAMES[n]} ${EQ_TYPES[b.type]} ${hz(b.f)} ${fmtDb(b.g)} Q ${b.q.toFixed(1)}` : '').filter(Boolean);
@@ -198,8 +267,8 @@
     return out.join('\n');
   }
 
-  const api = { OFF, NCH, NBUS, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
-    SOURCES, LOOPS, SONGS, loopOf, blank, copy, powered, inputPeak, clipping, anySolo, mixSnapshot, mixDiff, pack, unpack, describe };
+  const api = { OFF, NCH, NBUS, NDCA, NMG, inDca, inMg, muted, effFader, members, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
+    SOURCES, LOOPS, SONGS, loopOf, blank, copy, powered, inputPeak, clipping, anySolo, biquadDb, eqDb, ringMargin, mixSnapshot, mixDiff, pack, unpack, describe };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Estado = api;
 })();

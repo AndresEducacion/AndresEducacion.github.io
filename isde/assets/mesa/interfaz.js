@@ -160,7 +160,7 @@
   const done = new Set(store.get('hechas', []));
   const progress = store.get('avance', {});   // por dónde va cada unidad sin terminar: { id: número de paso }
   const jumpOpen = new Set();                 // unidades con la lista de pasos desplegada en el índice
-  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false };
+  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, meters: 'bars' };
   let learnTab = store.get('pestana', 'units');
   let infoOpen = false;                 // el «+ info» del caso: cerrado al empezar, para quien quiera más reto
   const PAGE_HELP = {
@@ -187,8 +187,8 @@
   }
 
   const selCh = () => S.sel.t === 'ch' ? S.channels[S.sel.i] : null;
-  const selStrip = () => S.sel.t === 'ch' ? S.channels[S.sel.i] : S.sel.t === 'bus' ? S.buses[S.sel.i] : S.main;
-  const selLabel = () => S.sel.t === 'ch' ? `Canal ${S.sel.i + 1}` : S.sel.t === 'bus' ? `Bus ${S.sel.i + 1}` : 'Main LR';
+  const selStrip = () => S.sel.t === 'ch' ? S.channels[S.sel.i] : S.sel.t === 'bus' ? S.buses[S.sel.i] : S.sel.t === 'dca' ? S.dca[S.sel.i] : S.main;
+  const selLabel = () => S.sel.t === 'ch' ? `Canal ${S.sel.i + 1}` : S.sel.t === 'bus' ? `Bus ${S.sel.i + 1}` : S.sel.t === 'dca' ? `DCA ${S.sel.i + 1}` : 'Main LR';
   const select = (t, i) => { S.sel = { t, i }; if (t !== 'ch' && !['overview', 'config'].includes(ui.page)) ui.page = 'overview'; changed(); };
 
   // ---------- Mandos giratorios y faders: arrastre vertical, rueda, teclado y doble toque ----------
@@ -329,7 +329,7 @@
   // ---------- Capas y tiras de fader ----------
   // Como en la mesa: las capas cambian qué controlan los ocho faders de cada lado
   const LAYERS_IN = [['Inputs 1-8', 0], ['Inputs 9-16', 1], ['Inputs 17-24'], ['Inputs 25-32'], ['Aux In USB'], ['FX Returns'], ['Bus 1-8', 'bus'], ['Bus 9-16']];
-  const LAYERS_GRP = [['DCA 1-8'], ['Bus 1-8', 'bus'], ['Bus 9-16'], ['Mtx 1-6 Main C']];
+  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16'], ['Mtx 1-6 Main C']];
 
   // Qué controla cada tira ahora mismo (depende de la capa y de Sends on Fader)
   function busTarget(n) {
@@ -352,7 +352,16 @@
       set: v => { if (toBus >= 0) c.sends[toBus] = v; else c.fader = v; }
     };
   }
-  const groupTarget = n => S.layerR === 'bus' ? busTarget(n) : null;
+  // Un DCA: un fader que mueve a la vez a todos sus canales. No tiene Solo ni sonido propio
+  function dcaTarget(n) {
+    const d = S.dca[n], m = E.members(S, 'dca', n);
+    return {
+      t: 'dca', i: n, num: 'DCA ' + (n + 1), obj: d, noSolo: true,
+      label: `Fader del DCA ${n + 1}, ${d.name}: mueve a la vez ${m.length ? m.length + ' canales' : 'ningún canal todavía'}`,
+      get: () => d.fader, set: v => { d.fader = v; }
+    };
+  }
+  const groupTarget = n => S.layerR === 'bus' ? busTarget(n) : S.layerR === 'dca' ? dcaTarget(n) : null;
   const mainTarget = () => ({ t: 'main', i: 0, num: 'MAIN', obj: S.main, label: 'Fader Main LR', get: () => S.main.fader, set: v => { S.main.fader = v; } });
 
   const stripRefresh = [], stripLeds = [];
@@ -377,6 +386,7 @@
       const t = target(), at = t ? `${t.t}-${t.i}` : '';
       node.classList.toggle('empty', !t);
       for (const b of [sel, solo, scribble, mute]) b.disabled = !t;
+      solo.disabled = !t || !!t.noSolo;
       sel.dataset.at = 'sel-' + at;
       solo.dataset.at = 'solo-' + at;
       slide.dataset.at = 'fader-' + at;
@@ -385,7 +395,7 @@
       scribble.style.setProperty('--c', E.COLORS[t ? t.obj.color : 'off']);
       press(sel, t && S.sel.t === t.t && S.sel.i === t.i);
       press(solo, t?.obj.solo);
-      press(mute, t?.obj.mute);
+      press(mute, t && (t.obj.mute || (t.t === 'ch' && E.muted(S, t.i))));   // también si lo calla un DCA o un Mute Group
       node.classList.toggle('sofing', !!t?.sof);
       slide.refresh();
       value.textContent = t ? E.fmtDb(t.get(), '') : '';
@@ -518,7 +528,7 @@
   // ---------- Pantalla ----------
   // Los botones de categoría, en el orden de la mesa. El tercero explica por qué no está
   const CATS = [['home', 'Home'], ['meters', 'Meters'], ['routing', 'Routing', 'llega en una fase posterior'], ['setup', 'Setup', 'no está en el simulador'],
-    ['library', 'Library', 'no está en el simulador'], ['effects', 'Effects', 'llega en la fase 3'], ['mute', 'Mute Grp', 'llega en la fase 2'],
+    ['library', 'Library', 'no está en el simulador'], ['effects', 'Effects', 'llega en la fase 3'], ['mute', 'Mute Grp'],
     ['utility', 'Utility', 'no está en el simulador'], ['scenes', 'Scenes']];
   const PAGES = [['overview', 'Home'], ['config', 'Config'], ['gate', 'Gate'], ['dyn', 'Dyn'], ['eq', 'EQ'], ['sends', 'Sends'], ['main', 'Main']];
   let screenKey = '', screenRefresh = () => {};
@@ -540,12 +550,12 @@
   }
   function paintScreen() {
     $$('#screen .cat').forEach(b => press(b, b.dataset.tab === ui.tab));
-    const key = [ui.tab, ui.page, S.sel.t, S.sel.i, ui.sends, ui.tab === 'scenes' ? !!practice : ''].join(' ');
+    const key = [ui.tab, ui.page, ui.meters, S.sel.t, S.sel.i, ui.sends, ui.tab === 'scenes' ? !!practice : ''].join(' ');
     if (key !== screenKey) {
       screenKey = key;
       const page = $('#screen .page');
       page.textContent = '';
-      const made = ({ home: homeScreen, meters: metersScreen, scenes: scenesScreen })[ui.tab](page) || {};
+      const made = ({ home: homeScreen, meters: metersScreen, mute: muteScreen, scenes: scenesScreen })[ui.tab](page) || {};
       const knobs = encoders(made.enc || []);
       screenRefresh = () => { made.paint?.(); knobs(); };
     }
@@ -637,9 +647,40 @@
   // Las barras se repintan con los medidores
   const live = new Set();
 
+  // Los grupos a los que pertenece un canal: en la mesa, dos filas de botones al pie de su pantalla Home
+  function groupsRow(i) {
+    const box = el('div', 'groups'), paints = [];
+    [['dca', 'DCA', E.NDCA, 'Pulsa un número para meter este canal en ese DCA (o sacarlo). Un DCA mueve a la vez a todos sus canales con un solo fader.'],
+      ['mg', 'Mute', E.NMG, 'Pulsa un número para meter este canal en ese Mute Group (o sacarlo). Un Mute Group calla a todos sus canales con un solo botón.']].forEach(([kind, label, n, help]) => {
+      const row = el('div', 'grp-row');
+      row.append(el('span', '', label));
+      for (let k = 0; k < n; k++) {
+        const b = btn('grp', String(k + 1), () => { S.channels[i][kind][k] = !S.channels[i][kind][k]; changed(); }, `${label} ${k + 1}: ${help}`);
+        b.dataset.at = `grp-${kind}-${k}`;
+        row.append(b);
+        paints.push(() => press(b, S.channels[i][kind][k]));
+      }
+      box.append(row);
+    });
+    box.paint = () => paints.forEach(f => f());
+    return box;
+  }
+
   // HOME: el recorrido de la señal por el canal, en orden. Cada bloque abre su página
   function overviewPage(body) {
     const i = S.sel.i;
+    if (S.sel.t === 'dca') {
+      const note = el('p', 'note', 'Un DCA es un fader que mueve a la vez a todos los canales que le asignes: se suma al fader de cada uno y su Mute los calla. No tiene sonido propio, por eso no tiene medidor ni Solo. Los canales se asignan desde el Home de cada canal.');
+      const list = el('p', 'note');
+      body.append(note, list);
+      return {
+        enc: [null, null, null, null, null, faderEnc()],
+        paint: () => {
+          const m = E.members(S, 'dca', i).map(n => S.channels[n].name);
+          list.textContent = m.length ? 'Controla: ' + m.join(', ') + '.' : 'No controla ningún canal todavía.';
+        }
+      };
+    }
     if (S.sel.t !== 'ch') {
       const level = hbar('Salida', l => S.sel.t === 'bus' ? l.bus[i] : Math.max(...l.main));
       const what = el('p', 'note', S.sel.t === 'bus'
@@ -654,7 +695,8 @@
     branch.type = 'button';
     branch.dataset.help = HELP.busSends;
     branch.addEventListener('click', () => openPage('sends'));
-    body.append(input, path, branch);
+    const groups = groupsRow(i);
+    body.append(input, path, branch, groups);
     live.add(input);
     const block = (title, value, lit, page, warn) => {
       const b = btn('block', '', () => openPage(page), PAGE_HELP[page]);
@@ -673,12 +715,13 @@
         block('Low Cut', c.lowcut.on ? E.hz(c.lowcut.f) : 'off', c.lowcut.on, 'config'),
         block('Gate', c.gate.on ? E.fmtDb(c.gate.thr) : 'off', c.gate.on, 'gate'),
         ...(c.dyn.pre ? [comp, eq] : [eq, comp]),
-        block('Fader', c.mute ? 'MUTE' : E.fmtDb(c.fader), !c.mute && c.fader > E.OFF, 'main'),
+        block('Fader', E.muted(S, i) ? 'MUTE' : E.fmtDb(E.effFader(S, i)), !E.muted(S, i) && E.effFader(S, i) > E.OFF, 'main'),
         block('Pan', panText(c.pan), true, 'main'),
         block('Main LR', c.lr ? 'sala' : 'no va', c.lr, 'main'));
       const sends = c.sends.map((v, n) => v > E.OFF ? `${S.buses[n].name} ${E.fmtDb(v, '')}` : '').filter(Boolean);
-      branch.textContent = '↳ Bus Sends (salen antes del fader): ' + (c.mute ? 'canal en Mute' : sends.join(' · ') || 'ninguno');
-      branch.classList.toggle('off', c.mute || !sends.length);
+      branch.textContent = '↳ Bus Sends (salen antes del fader): ' + (E.muted(S, i) ? 'canal en Mute' : sends.join(' · ') || 'ninguno');
+      branch.classList.toggle('off', E.muted(S, i) || !sends.length);
+      groups.paint();
     };
     return {
       paint,
@@ -740,7 +783,7 @@
         mine.textContent = file ? 'Archivo: ' + file : 'Tu archivo de audio…';
         feed.value = file ? 'file' : t.feed;
         feed.refresh();
-        credit.textContent = file ? 'El archivo solo está en este navegador; al recargar vuelve la fuente generada.' : E.loopOf(t.feed, M.song())?.credit || '';
+        credit.textContent = file ? 'El archivo solo está en este navegador; al recargar vuelve la fuente generada.' : M.degraded() && t.feed !== 'gen' ? 'La grabación no se ha podido cargar: suena la fuente generada.' : E.loopOf(t.feed, M.song())?.credit || '';
       },
       enc: isCh ? [
         { k: gainEnc() },
@@ -890,7 +933,7 @@
       paint: () => {
         const c = selCh();
         stats.textContent = '';
-        stats.append(stat('Main LR', c.lr ? 'enviado' : 'sin envío'), stat('Pan', panText(c.pan)), stat('Fader', E.fmtDb(c.fader)), stat('Mute', c.mute ? 'sí' : 'no'));
+        stats.append(stat('Main LR', c.lr ? 'enviado' : 'sin envío'), stat('Pan', panText(c.pan)), stat('Fader', E.fmtDb(c.fader)), stat('Mute', E.muted(S, S.sel.i) ? 'sí' : 'no'));
       },
       enc: [
         { k: panEnc(), push: E_ON.lr() },
@@ -901,7 +944,84 @@
     };
   }
 
+  // RTA: cuánta señal hay en cada frecuencia de lo seleccionado, en barras de un sexto de octava (de 20 Hz a 20 kHz)
+  function rtaScreen(page) {
+    const title = el('p', 'title'), canvas = el('canvas', 'rta'), read = el('p', 'note');
+    canvas.width = 640;
+    canvas.height = 220;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Espectro de lo seleccionado, de graves a agudos');
+    page.append(title, canvas, read);
+    const g = canvas.getContext('2d'), BARS = 60, edge = k => 20 * Math.pow(2, k / 6);
+    const x = f => Math.log(f / 20) / Math.log(1024) * canvas.width;
+    const y = db => canvas.height - 16 - E.clamp((db + 110) / 100, 0, 1) * (canvas.height - 16);
+    let text = '';
+    canvas.paint = () => {
+      const W = canvas.width, H = canvas.height, sp = M.spectrum(S.sel), t = selStrip();
+      title.textContent = `RTA · ${selLabel()} · ${t.name}`;
+      g.fillStyle = '#0b0b0b';
+      g.fillRect(0, 0, W, H);
+      g.font = '11px "Geist Mono", monospace';
+      for (const [f, label] of [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']]) {
+        g.fillStyle = '#262626';
+        g.fillRect(Math.round(x(f)), 0, 1, H - 16);
+        g.fillStyle = '#9a9a94';
+        g.fillText(label, x(f) + 3, H - 4);
+      }
+      let next = S.sel.t === 'dca' ? 'Un DCA no tiene sonido propio: selecciona un canal, un bus o el Main.' : 'Enciende la mesa para ver el espectro.';
+      if (sp) {
+        const bw = sp.rate / 8192, level = [];
+        for (let k = 0; k < BARS; k++) {
+          const i0 = Math.min(sp.data.length - 1, Math.floor(edge(k) / bw)), i1 = Math.max(i0, Math.ceil(edge(k + 1) / bw) - 1);
+          let v = -120;
+          for (let i = i0; i <= Math.min(i1, sp.data.length - 1); i++) v = Math.max(v, sp.data[i]);
+          level.push(v);
+        }
+        const top = level.indexOf(Math.max(...level));
+        level.forEach((v, k) => {
+          g.fillStyle = k === top && v > -85 ? '#ff5a00' : '#6e6e69';
+          g.fillRect(Math.round(x(edge(k))) + 1, y(v), Math.max(1, Math.round(x(edge(k + 1)) - x(edge(k))) - 2), H - 16 - y(v));
+        });
+        next = level[top] > -85 ? `Pico: ${E.hz(Math.sqrt(edge(top) * edge(top + 1)))} (barra naranja). Una raya mucho más alta que las demás suele ser un acople.`
+          : 'No llega señal a lo que tienes seleccionado.';
+      }
+      if (next !== text) read.textContent = text = next;
+    };
+    live.add(canvas);
+  }
+
+  // Mute Grp: seis botones, cada uno calla a la vez a los canales que tiene asignados
+  function muteScreen(page) {
+    page.append(el('p', 'title', 'Mute Groups'));
+    const grid = el('div', 'mg-grid'), paints = [];
+    for (let n = 0; n < E.NMG; n++) {
+      const b = btn('mg', '', () => { S.mg[n].on = !S.mg[n].on; changed(); }, `Mute Group ${n + 1}: calla o devuelve de golpe a todos los canales que tiene asignados. No toca el Mute de cada canal.`);
+      b.dataset.at = 'mg-on-' + n;
+      const name = el('b'), who = el('span');
+      b.append(el('small', '', 'MUTE GROUP ' + (n + 1)), name, who);
+      grid.append(b);
+      paints.push(() => {
+        const m = E.members(S, 'mg', n).map(i => i + 1);
+        name.textContent = S.mg[n].on ? 'CALLADO' : 'abierto';
+        who.textContent = m.length ? 'canales ' + m.join(', ') : 'sin canales';
+        press(b, S.mg[n].on);
+      });
+    }
+    page.append(grid, el('p', 'note', 'Para meter un canal en un grupo: Select en el canal, pestaña Home y fila Mute. Un canal puede estar en varios grupos.'));
+    return { paint: () => paints.forEach(f => f()) };
+  }
+
   function metersScreen(page) {
+    const nav = el('div', 'subtabs');
+    [['bars', 'Meters', 'Meters: los medidores de todos los canales y buses.'],
+      ['rta', 'RTA', 'RTA: analizador de espectro. Dibuja cuánta señal hay en cada frecuencia de lo que tienes seleccionado.']].forEach(([id, label, help]) => {
+      const b = btn('tab', label, () => { ui.meters = id; render(); }, help);
+      b.dataset.at = 'meters-' + id;
+      press(b, ui.meters === id);
+      nav.append(b);
+    });
+    page.append(nav);
+    if (ui.meters === 'rta') return rtaScreen(page);
     const wrap = el('div', 'bridge');
     const group = (label, list) => {
       const g = el('div', 'group');
@@ -1053,7 +1173,7 @@
     practice = { kind, p, memo: started.memo, at: 0, hints: 0, verdict: null, finished: false, jumped: 0 };
     S = started.state;
     infoOpen = false;
-    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, phone: matchMedia('(max-width: 600px)').matches });
+    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, meters: 'bars', phone: matchMedia('(max-width: 600px)').matches });
     if (kind === 'unit' && at > 0 && at < p.steps.length) {
       P.skipTo(p, at, S, started.memo, ui);
       practice.at = practice.jumped = at;
@@ -1362,14 +1482,18 @@
       if (m.kind === 'level') {
         bar.append(zone([-18, -12], 'good'), zone([0, m.max], 'clip'));
         if (m.peak !== null) bar.append(at('you', m.peak));
+      } else if (m.kind === 'ring') {
+        bar.append(zone([m.min, -3], 'good'), zone([0, m.max], 'clip'));
+        if (m.worst !== null) bar.append(at('you', m.worst));
       } else bar.append(zone(m.zone, 'good'), at('ref', m.bleed), at('ref', m.hit), at('you', m.thr));
       const labels = el('div', 'scale-labels');
       if (m.kind === 'level') labels.append(at('', -18, '−18'), at('', -12, '−12'), at('', 0, '0'));
+      else if (m.kind === 'ring') labels.append(at('', -3, 'margen'), at('', 0, 'pita'));
       else labels.append(at('', m.bleed, 'la caja'), at('', m.hit, 'el bombo'));
       box.append(bar, labels);
     }
     const value = m.kind === 'level' ? (m.peak === null ? '' : `Picos en ${E.fmtDb(m.peak, ' dBFS')}. `)
-      : m.kind === 'gate' ? `Umbral en ${E.fmtDb(m.thr)}. ` : '';
+      : m.kind === 'gate' ? `Umbral en ${E.fmtDb(m.thr)}. ` : m.kind === 'ring' && m.worst !== null ? `Lo que da la vuelta, en ${E.fmtDb(m.worst)}: a partir de 0 dB, pita. ` : '';
     box.append(el('figcaption', '', value + m.text + '.'));
     return box;
   }
@@ -1439,14 +1563,15 @@
     'El medidor de cada canal está junto al fader; en la real es una columna de pilotos entre Select y Solo.',
     'En la pantalla, los seis encoders se arrastran y el botón de debajo hace de pulsación del encoder.',
     'Sin 48V no llegan los aéreos, el bajo ni el ambiente; quitarlo o ponerlo no hace ningún golpe.',
+    'El acople es una simulación sencilla: un solo camino de un bus a un micro, con dos frecuencias de refuerzo fijas. Una sala real tiene muchas, y cambian si te mueves.',
     'El Solo de canal es siempre PFL y el de bus, después de su fader. No hay Talkback, Dim, USB, Assign ni Link.',
-    'No hay faders motorizados, inserts, delay, efectos, DCA, mute groups, matrices ni ruteo (algunos llegan en otras fases).',
+    'Hay 8 DCA y 6 Mute Groups, pero los DCA no tienen Solo y los grupos se asignan desde el Home de cada canal (en la real, con View y Select). No hay faders motorizados, inserts, delay, efectos, matrices ni ruteo (algunos llegan en otras fases).',
     'El audio son unos compases grabados que se repiten (o fuentes generadas): no hay músicos en directo, acoples ni el sonido de una sala.'
   ];
   function differences() {
     const list = el('ul');
     for (const d of DIFFERENCES) list.append(el('li', '', d));
-    const credit = el('p', '', 'All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.');
+    const credit = el('p', '', M.degraded() ? 'La grabación no se ha podido cargar: el audio lo genera la mesa.' : 'All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.');
     credit.lang = 'en';
     const box = el('div');
     box.append(list, credit);
@@ -1526,8 +1651,8 @@
         if (found.length) break;
       }
       // Si el canal está en otra capa, se señala el botón de la capa
-      const m = !found.length && key.match(/^(?:sel|solo|fader)-(ch|bus)-(\d+)$/);
-      if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : 'layer-grp-bus'}"]`);
+      const m = !found.length && key.match(/^(?:sel|solo|fader)-(ch|bus|dca)-(\d+)$/);
+      if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : 'layer-grp-' + m[1]}"]`);
       for (const n of found) {
         n.classList.add('look');
         // En una pantalla pequeña puede estar en otra zona: se señala también su botón
@@ -1540,10 +1665,19 @@
   }
 
   let lastLevels = null, lastTime = 0;
+  // El crédito de arriba dice la verdad: si la grabación no ha cargado, el audio lo genera la mesa
+  const disclaimer = document.querySelector('.disclaimer');
+  const creditBase = disclaimer.textContent.replace(/ · Audio:.*$/, '');
+  let creditShown = '';
+  function creditLine() {
+    const now = creditBase + (M.degraded() ? ' · Audio: generado por la mesa (no se ha podido cargar la grabación)' : ' · Audio: TELEFUNKEN Elektroakustik');
+    if (now !== creditShown) disclaimer.textContent = creditShown = now;
+  }
   function frame(now) {
     const dt = Math.min(.1, (now - lastTime) / 1000);
     lastTime = now;
     lastLevels = M.levels();
+    creditLine();
     paintMeters(lastLevels, now, dt);
     stripLeds.forEach(f => f());
     for (const n of live) n.isConnected ? n.paint() : live.delete(n);

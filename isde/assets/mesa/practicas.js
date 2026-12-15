@@ -10,6 +10,7 @@
   const between = (v, a, b) => v >= a && v <= b;
 
   const KICK = 0, SNARE = 1, OH = 2, BASS = 3, GTR = 4, VOX = 7, HAT = 8, HORNS = 13, HOST = 14;
+  const DRUMS = [KICK, SNARE, OH, HAT, 9, 10], VOICES = [VOX, 11, 12];   // la batería (6 canales) y las voces (voz y dos coros)
 
   // Umbral correcto para la puerta del bombo: por encima de lo que se cuela y por debajo del golpe.
   // Tocando, no todos los golpes llegan igual de fuertes: de ahí el margen de arriba
@@ -36,6 +37,13 @@
     return '';
   };
   const goodGain = (s, i) => between(E.inputPeak(s, i), -18, -12);
+  // Acople: por qué todavía pita, y si la EQ de un canal le quita cuerpo o brillo en una zona ancha
+  const ringWhy = s => {
+    const w = E.ringMargin(s).worst;
+    return w > 0 ? 'Sigue silbando: lo que da la vuelta gana fuerza en cada ciclo. El RTA enseña en qué frecuencia.'
+      : 'Ya no se dispara, pero está al límite: cada sílaba deja un eco metálico. Dale algo más de margen.';
+  };
+  const dulled = c => c.eq.on && c.eq.bands.some(b => b.type === 'hcut' ? b.f < 9000 : b.type === 'lcut' ? b.f > 200 : b.g < -3 && b.q < 2.5);
 
   // ---------- Paso a paso ----------
   // Un paso: qué hacer (una sola cosa), para qué, dónde está y cuándo se da por hecho
@@ -212,6 +220,30 @@
       ]
     },
     {
+      id: 'grupos', title: 'DCA y Mute Groups', goal: 'Mover o callar varios canales a la vez.',
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' },
+      setup: fresh(),
+      steps: [
+        info('Mover seis faders de la batería uno a uno es lento. Un **DCA** es un fader que los mueve todos a la vez.', 'No tiene sonido propio: solo manda sobre los canales que le asignes.'),
+        pick(KICK, 'Bombo', 'Los grupos se asignan canal a canal, desde su pantalla Home.'),
+        step('En la pantalla, fila **DCA**, pulsa el **1**.', 'Así el bombo pasa a depender del DCA 1.', ['grp-dca-0'], s => s.channels[KICK].dca[0]),
+        pick(SNARE, 'Caja'),
+        step('Pulsa también el **1** en la fila DCA.', 'Ya hay dos canales en el mismo DCA.', ['grp-dca-0'], s => s.channels[SNARE].dca[0]),
+        step('Pulsa la capa **DCA 1-8**, a la derecha, junto a los buses.', 'Esos ocho faders pasan a ser los DCA.', ['layer-grp-dca'], s => s.layerR === 'dca'),
+        step('Baja el fader del **DCA 1** a unos −10 dB.', 'Bombo y caja bajan a la vez. El fader de cada uno no se ha movido: el del DCA se suma al suyo.', ['fader-dca-0'], s => between(s.dca[0].fader, -14, -6)),
+        step('Pulsa **Mute** en el DCA 1.', 'Calla de golpe a todos sus canales.', ['fader-dca-0'], s => s.dca[0].mute),
+        step('Quita el Mute y devuelve el DCA 1 a 0 dB.', 'Un DCA se deja a 0 dB, listo para cuando haga falta.', ['fader-dca-0'], s => !s.dca[0].mute && between(s.dca[0].fader, -1, 1)),
+        pick(VOX, 'Voz', 'Ahora, los Mute Groups.'),
+        step('En la fila **Mute**, pulsa el **1**.', 'La voz pasa a formar parte del Mute Group 1.', ['grp-mg-0'], s => s.channels[VOX].mg[0]),
+        pick(GTR, 'Guitarra'),
+        step('Pulsa también el **1** en la fila Mute.', 'Un Mute Group calla a todos los canales que tiene dentro.', ['grp-mg-0'], s => s.channels[GTR].mg[0]),
+        step('Pulsa **Mute Grp**, a la derecha de la pantalla.', 'Aquí están los seis botones de los grupos.', ['cat-mute'], (s, ui) => ui.tab === 'mute'),
+        step('Pulsa **MUTE GROUP 1**.', 'La voz y la guitarra se callan de golpe; bombo y caja siguen sonando.', ['mg-on-0'], s => s.mg[0].on),
+        info('Cada canal conserva su propio Mute: el grupo no lo toca.', 'Por eso, al volver a pulsar el botón, todo queda como estaba.'),
+        step('Pulsa **MUTE GROUP 1** otra vez para devolverlos.', 'Vuelve a sonar todo.', ['mg-on-0'], s => !s.mg[0].on)
+      ]
+    },
+    {
       id: 'escenas', title: 'Guardar la mesa', goal: 'Escenas y la mesa escrita.',
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
       setup: fresh(),
@@ -237,12 +269,20 @@
     for (let i = 0; i < s.channels.length; i++) {
       if (allow.includes(i)) continue;
       const c = s.channels[i], w = start.channels[i];
-      if (Math.abs(c.fader - w.fader) > 3 || c.mute !== w.mute || c.lr !== w.lr)
+      if (Math.abs(c.fader - w.fader) > 3 || c.mute !== w.mute || c.lr !== w.lr || Math.abs(E.effFader(s, i) - E.effFader(start, i)) > 3 || E.muted(s, i) !== E.muted(start, i))
         return `Has cambiado el canal ${i + 1} (${c.name}), que no tenía ningún problema. Devuélvelo a como estaba.`;
     }
     return '';
   }
   const inRoom = c => !c.mute && c.lr && c.fader > -20;
+  // El grupo (DCA o Mute Group) que más canales de `want` tiene; cuáles le faltan y cuáles sobran
+  function groupOf(s, kind, want) {
+    const has = n => s.channels.map((c, i) => c[kind][n] ? i : -1).filter(i => i >= 0);
+    let n = 0, count = 0;
+    (kind === 'dca' ? s.dca : s.mg).forEach((_, k) => { const c = has(k).filter(i => want.includes(i)).length; if (c > count) { count = c; n = k; } });
+    return { n, count, missing: want.filter(i => !s.channels[i][kind][n]), extra: has(n).filter(i => !want.includes(i)) };
+  }
+  const canales = (s, list) => list.map(i => `canal ${i + 1} (${s.channels[i].name})`).join(', ');
   const MAINS = [KICK, SNARE, OH, BASS, GTR, 5, 6, VOX];
   // Los dos aparatos que se repiten en varios casos
   const W_LAYERS = ['Capas', 'Hay 16 canales y 8 faders: los botones Inputs 1-8 y 9-16 cambian cuáles tienes delante.'];
@@ -394,6 +434,42 @@
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
     },
     {
+      id: 'acople', title: 'Un pitido en el monitor', topic: 'Acoples',
+      goal: 'Quitar el silbido del monitor sin que quien canta se quede sin oírse.',
+      who: 'Quien canta, desde el escenario', says: '¡Ese pitido! Cada vez que me suben la voz en mi monitor se pone a silbar.',
+      story: 'Quien canta tiene su monitor en el suelo, justo delante del micro. Con la voz alta ahí, el micro recoge lo que sale del monitor y lo manda otra vez al monitor: el sonido da vueltas y crece hasta pitar. Tienes que cortarlo, pero sin quitarle el monitor: necesita oírse.',
+      path: ['Voz', 'Micro', 'Canal 8', 'Envío', 'Bus 1', 'Monitor', 'Micro (otra vez)'],
+      words: [
+        ['Acople (realimentación)', 'El sonido del altavoz vuelve a entrar por el micro, se amplifica otra vez y el ciclo crece hasta pitar. Ocurre en una frecuencia concreta.'],
+        ['RTA', 'Analizador que dibuja cuánta señal hay en cada frecuencia, de graves a agudos. Un acople sale como una raya mucho más alta que el resto. Está en Meters.'],
+        ['Corte estrecho (notch)', 'Un corte de EQ con la Q alta: quita una frecuencia muy concreta sin tocar el resto de la voz.']
+      ],
+      setup: fresh(s => {
+        s.sel = { t: 'bus', i: 0 };
+        s.ring = { bus: 0, ch: VOX, k: -35, modes: [{ f: 2800, g: 14, q: 12 }, { f: 1000, g: 8, q: 10 }] };
+        s.channels[VOX].sends[0] = -3;
+        s.channels[BASS].sends[0] = -15;
+      }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['El silbido desaparece', [[s => E.ringMargin(s).worst <= -3, ringWhy]]],
+        ['Quien canta se sigue oyendo en su monitor', [[s => !s.buses[0].mute && s.buses[0].fader > -20 && s.channels[VOX].sends[0] >= -8,
+          'Has dejado el monitor casi sin voz para que no pite, y así quien canta no se oye. Hay que cortar la frecuencia que silba, no el volumen.']]],
+        ['La voz sigue sonando natural', [
+          [s => inRoom(s.channels[VOX]), 'La voz ya no está saliendo por los altavoces de la sala.'],
+          [s => goodGain(s, VOX), s => 'Has quitado el silbido bajando la entrada de la voz, y ahora llega floja a la mesa. ' + gainAdvice(VOX)(s)],
+          [s => !dulled(s.channels[VOX]), 'La EQ de la voz le quita cuerpo o brillo en una zona ancha. Para un silbido vale más un corte estrecho (Q alta) justo en su frecuencia.']
+        ]]
+      ],
+      hints: ['Un silbido que crece solo es un acople: el monitor suena, el micro lo recoge y vuelve a entrar. Solo se dispara en una frecuencia concreta.',
+        'Con el Bus 1 seleccionado, pulsa Meters y luego RTA: la raya más alta es la frecuencia que silba, y el «Pico» te dice cuál es.',
+        'Select en el canal 8 y, en su EQ, elige una banda (High Mid) y ponla en esa frecuencia, con Q de 6 o más y Gain de −8 dB. Si aún queda un eco más grave, baja un poco el envío de la voz al Bus 1 o corta también esa frecuencia.'],
+      look: ['sel-bus-0', 'cat-meters', 'meters-rta', 'sel-ch-7', 'eq-view'],
+      after: ['Había un acople hacia 2,8 kHz, y otro más flojo hacia 1 kHz: el monitor volvía al micro y se amplificaba. Un corte estrecho en esas frecuencias quita el silbido y deja la voz casi como estaba.',
+        'En un montaje se hace antes de abrir puertas: se sube el monitor hasta que asoma el primer pitido y se corta esa frecuencia. Así queda margen para el directo. Acercar el micro y colocar bien el monitor ayuda aún más.'],
+      lesson: { tema: 'montaje', sec: 'acoples', label: 'Montaje · Acoples' }
+    },
+    {
       id: 'bombo', title: 'El bombo suena a cartón', topic: 'Limpiar un micro',
       goal: 'Un bombo con pegada y sin otros tambores colándose.',
       who: 'Quien toca la batería', says: 'Mi bombo suena a cartón, no tiene golpe. Y por su micro se cuela la caja.',
@@ -492,14 +568,83 @@
       setup: fresh(),
       allow: null,
       goals: [
-        ['Ningún micro de la banda está abierto (canales 1 a 14)', [[s => s.channels.slice(0, HOST).every(c => c.mute || c.fader <= -60 || !c.lr), 'Todavía hay micros de la banda abiertos.']]],
+        ['Ningún micro de la banda está abierto (canales 1 a 14)', [[s => s.channels.slice(0, HOST).every((c, i) => E.muted(s, i) || E.effFader(s, i) <= -60 || !c.lr), 'Todavía hay micros de la banda abiertos.']]],
         ['La sala sigue encendida', [[s => !s.main.mute && s.main.fader > -20, 'Has cerrado la sala entera: así tampoco se oye a quien presenta.']]],
-        ['A quien presenta se le oye', [[s => between(s.channels[HOST].fader, -8, 8) && !s.channels[HOST].mute && s.channels[HOST].lr, 'A quien presenta todavía no se le oye como debe: mira el canal 15.']]]
+        ['A quien presenta se le oye', [[s => between(E.effFader(s, HOST), -8, 8) && !E.muted(s, HOST) && s.channels[HOST].lr, 'A quien presenta todavía no se le oye como debe: mira el canal 15.']]]
       ],
       hints: ['No todos los canales están en los ocho faders que ves: hay que mirar las dos capas.', 'Hay que callar los canales 1 a 14, uno a uno, sin tocar el Main.', 'Mute en los canales 1 a 8, pasa a Inputs 9-16, Mute del 9 al 14 y sube el fader del canal 15 a 0 dB.'],
       look: ['layer-in-1', 'fader-ch-14'],
-      after: ['Había que callar los catorce canales de la banda y subir el de presentación, que estaba abajo y en la segunda capa.', 'En la mesa real, un Mute Group calla a toda la banda con un solo botón. Y tener guardada una escena de presentación ahorra carreras.'],
+      after: ['Había que callar los catorce canales de la banda y subir el de presentación, que estaba abajo y en la segunda capa.', 'Aquí también valía meter los catorce canales en un Mute Group y pulsarlo: en la mesa real es lo habitual. Y tener guardada una escena de presentación ahorra carreras.'],
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
+      id: 'dca', title: 'Bajar la batería de un golpe', topic: 'Grupos',
+      goal: 'Mover toda la batería con un solo fader, sin tocar el fader de cada canal.',
+      who: 'Quien dirige el concierto', says: 'En la balada la batería tiene que bajar un poco, toda a la vez y sin que se descuadre.',
+      story: 'La batería entra por seis canales: bombo, caja, aéreo, charles y dos toms. Bajarla tocando seis faders es lento y descuadra el equilibrio entre ellos. Con un DCA se baja de una vez y, al terminar, los seis faders siguen donde estaban.',
+      path: ['Seis canales de batería', 'DCA', 'Fader de cada canal', 'Main', 'Altavoces'],
+      words: [
+        ['DCA', 'Fader que mueve a la vez a todos los canales que tiene asignados. Se suma al fader de cada canal, y su Mute los calla.'],
+        ['Asignar', 'Meter un canal en un grupo. Se hace en el Home de cada canal, en las filas DCA y Mute.'],
+        W_LAYERS
+      ],
+      setup: fresh(),
+      allow: DRUMS, keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['Los seis canales de la batería están en un mismo DCA', [[s => groupOf(s, 'dca', DRUMS).missing.length === 0, s => {
+          const g = groupOf(s, 'dca', DRUMS);
+          return g.count ? `El DCA ${g.n + 1} todavía no tiene: ${canales(s, g.missing)}. Se asignan canal a canal, en Home, fila DCA.`
+            : 'Ningún canal de la batería está todavía en un DCA. Se asignan canal a canal, en Home, fila DCA.';
+        }]]],
+        ['Solo la batería está en ese DCA', [[s => groupOf(s, 'dca', DRUMS).extra.length === 0, s => `En ese DCA hay canales que no son de la batería: ${canales(s, groupOf(s, 'dca', DRUMS).extra)}.`]]],
+        ['La batería baja unos 10 dB de una vez', [
+          [s => !s.dca[groupOf(s, 'dca', DRUMS).n].mute, 'No se trata de callarla: quita el Mute del DCA.'],
+          [s => between(s.dca[groupOf(s, 'dca', DRUMS).n].fader, -16, -6), s => s.dca[groupOf(s, 'dca', DRUMS).n].fader > -6
+            ? 'El DCA apenas baja la batería: llévalo hacia −10 dB.' : 'Has bajado la batería demasiado: se pedía bajarla unos 10 dB, no quitarla.']
+        ]],
+        ['El equilibrio entre los canales de la batería no se ha tocado', [[s => DRUMS.every(i => Math.abs(s.channels[i].fader - E.blank().channels[i].fader) <= 1),
+          s => `Has movido el fader de ${canales(s, DRUMS.filter(i => Math.abs(s.channels[i].fader - E.blank().channels[i].fader) > 1))}: de eso se encarga el DCA. Devuélvelo a como estaba.`]]]
+      ],
+      hints: ['Un DCA es un fader que manda sobre varios canales. Hay que meter los seis de la batería en el mismo DCA y bajar solo ese.',
+        'Select en un canal de la batería y, en su Home, pulsa 1 en la fila DCA. Repite con bombo, caja y aéreo; el charles y los toms están en Inputs 9-16.',
+        'Con los seis dentro, pulsa la capa DCA 1-8 y baja el fader del DCA 1 a unos −10 dB. No toques los faders de cada canal.'],
+      look: ['grp-dca-0', 'layer-grp-dca', 'fader-dca-0'],
+      after: ['Con un solo fader ha bajado la batería entera y el equilibrio entre sus canales sigue igual: el fader del DCA se suma al de cada uno.',
+        'En un directo los DCA se preparan antes de abrir puertas: batería, coros, metales… Así, durante el concierto, se mueven grupos en vez de canales sueltos.'],
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' }
+    },
+    {
+      id: 'mutegrp', title: 'Callar las voces entre actuaciones', topic: 'Grupos',
+      goal: 'Preparar un botón que calle todos los micros de voz, y usarlo.',
+      who: 'Quien coordina el escenario', says: 'Entre una actuación y otra se cuelan voces por los micros. ¿Puedes callarlos todos con un solo botón?',
+      story: 'La banda hace una pausa y quienes cantan se quedan hablando delante de los micros: la voz y los dos coros. Callarlos uno a uno es lento y siempre se olvida alguno. Un Mute Group los calla juntos, sin tocar el Mute de cada canal.',
+      path: ['Voz, Coro 1 y Coro 2', 'Mute Group', 'Mute del canal', 'Main'],
+      words: [
+        ['Mute Group', 'Botón que calla a la vez a todos los canales que tiene asignados. Cada canal conserva su propio Mute y su fader.'],
+        ['Asignar', 'Meter un canal en un grupo. Se hace en el Home de cada canal, en las filas DCA y Mute.'],
+        W_LAYERS
+      ],
+      setup: fresh(),
+      allow: VOICES, keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['La voz y los dos coros están en un mismo Mute Group', [[s => groupOf(s, 'mg', VOICES).missing.length === 0, s => {
+          const g = groupOf(s, 'mg', VOICES);
+          return g.count ? `El Mute Group ${g.n + 1} todavía no tiene: ${canales(s, g.missing)}. Se asignan en Home, fila Mute.`
+            : 'Ningún micro de voz está todavía en un Mute Group. Se asignan canal a canal, en Home, fila Mute.';
+        }]]],
+        ['Solo ellos están en ese grupo', [[s => groupOf(s, 'mg', VOICES).extra.length === 0, s => `En ese grupo hay canales que no son de voz: ${canales(s, groupOf(s, 'mg', VOICES).extra)}.`]]],
+        ['El grupo está activado: las voces quedan calladas', [
+          [s => s.mg[groupOf(s, 'mg', VOICES).n].on, 'El grupo está preparado, pero las voces siguen abiertas: pulsa su botón en Mute Grp.'],
+          [s => VOICES.every(i => !s.channels[i].mute), 'Has callado con el Mute de cada canal: tiene que hacerlo el grupo, para que se pueda devolver con un solo botón.']
+        ]]
+      ],
+      hints: ['Un Mute Group calla a la vez a todos los canales que tiene dentro. Primero hay que meter ahí las voces y luego pulsar su botón.',
+        'Select en la voz (canal 8) y, en Home, pulsa 1 en la fila Mute. Los coros son los canales 12 y 13, en Inputs 9-16.',
+        'Con los tres dentro, pulsa Mute Grp, a la derecha de la pantalla, y después MUTE GROUP 1. No pulses el Mute de cada canal.'],
+      look: ['grp-mg-0', 'cat-mute', 'mg-on-0'],
+      after: ['Las tres voces se han callado con un solo botón, y el Mute y el fader de cada canal siguen como estaban: al pulsarlo otra vez, todo vuelve.',
+        'Es lo habitual entre actuaciones: un Mute Group para las voces y otro para los instrumentos. Así no se queda ningún micro abierto.'],
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' }
     },
     {
       id: 'prueba', title: 'Prueba de sonido desde cero', topic: 'Todo junto',
@@ -541,7 +686,7 @@
   const level = { kind: 'level', ch: VOX }, gate = { kind: 'gate', ch: KICK }, comp = { kind: 'comp', ch: VOX };
   const STEP_METERS = { previo: { gain: level }, puerta: { 'gate-thr': gate }, compresor: { 'comp-thr': comp, 'enc-dyn-ratio|dyn-view': comp, 'enc-dyn-gain|dyn-view': comp } };
   for (const u of UNITS) for (const st of u.steps) if (!st.info && STEP_METERS[u.id]?.[st.look[0]]) st.meter = STEP_METERS[u.id][st.look[0]];
-  const CASE_METERS = { distorsion: level, bombo: gate, saltos: comp };
+  const CASE_METERS = { distorsion: level, bombo: gate, saltos: comp, acople: { kind: 'ring', ch: VOX } };
   for (const c of CASES) if (CASE_METERS[c.id]) c.meter = CASE_METERS[c.id];
 
   // Los números de cada dibujo y lo que significan ahora mismo. tone: ok, warn o bad
@@ -560,6 +705,12 @@
         : thr < peak ? ['warn', 'Los golpes flojos se quedan fuera'] : ['bad', 'No la abre ni el bombo'];
       return { kind: m.kind, thr: round(thr), bleed: round(bleed), hit: round(peak), min: -50, max: 0, zone, tone, text };
     }
+    if (m.kind === 'ring') {
+      const w = E.ringMargin(s)?.worst ?? E.OFF, quiet = w <= E.OFF;
+      const [tone, text] = quiet ? ['warn', 'El monitor no suena: no pita, pero quien canta tampoco se oye'] : w > 0 ? ['bad', 'Pita: lo que da la vuelta gana fuerza']
+        : w > -3 ? ['warn', 'Al límite: no se dispara, pero deja un eco metálico'] : ['ok', 'Con margen: no pita'];
+      return { kind: m.kind, worst: quiet ? null : round(w), min: -24, max: 8, tone, text };
+    }
     const d = c.dyn, cut = d.on && !silent && peak > d.thr ? (peak - d.thr) * (1 - 1 / d.ratio) : 0;
     const [tone, text] = !d.on ? ['warn', 'El compresor está apagado'] : cut < 1 ? ['warn', 'Todavía no actúa: nada supera el umbral']
       : cut > 14 ? ['bad', `Quita unos ${Math.round(cut)} dB en los picos: aplasta`] : ['ok', `Quita unos ${Math.round(cut)} dB en los picos`];
@@ -572,7 +723,7 @@
   const STAGES = [
     { title: 'Conocer la mesa', units: ['conocer', 'fader', 'solo'] },
     { title: 'Dar forma a cada sonido', units: ['previo', 'puerta', 'eq', 'compresor'] },
-    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'escenas'] }
+    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'grupos', 'escenas'] }
   ];
   // Al acabar: lo que te llevas y una situación para pensar (la respuesta se abre aparte; no puntúa)
   const CLOSE = {
@@ -594,6 +745,8 @@
       'Un canal se oye en tus auriculares con Solo, pero no en la sala. ¿Qué revisas?', 'Su Mute, su fader, el botón Main LR Bus y el Main.'],
     monitores: [['Cada bus es una mezcla independiente.', 'Con Sends on Fader, los faders pasan a ser envíos.', 'Apágalo antes de seguir mezclando la sala.'],
       'Quien toca el bajo pide oírse más en su monitor. ¿Subes su fader?', 'El de la sala, no: activa Sends on Fader con su bus seleccionado y sube ahí el envío del bajo.'],
+    grupos: [['Un DCA es un fader que mueve a la vez a todos sus canales; se suma al de cada uno.', 'Un Mute Group calla de golpe a todos los suyos sin tocar su Mute.', 'Los canales se asignan desde su Home, en las filas DCA y Mute.'],
+      'Quieres bajar toda la batería en la balada. ¿Seis faders o un DCA?', 'Un DCA: asignas los seis canales una vez y, durante el concierto, mueves uno. El equilibrio entre ellos no se descuadra.'],
     escenas: [['Una escena es una foto de toda la mesa.', 'Guarda al terminar la prueba de sonido.', 'El Modo profe escribe la mesa para revisarla.'],
       'Alguien toca la mesa en el descanso. ¿Cómo vuelves a lo de antes?', 'Cargando la escena que guardaste al acabar la prueba.']
   };
@@ -615,6 +768,7 @@
     ['Sends on Fader', 'Modo en el que los faders controlan lo que cada canal manda a un bus.'],
     ['Escena', 'Todos los ajustes de la mesa guardados de golpe.'],
     ['Mute', 'Silencia un canal sin mover su fader.'],
+    ['DCA', 'Fader que mueve a la vez a todos los canales que tiene asignados.'],
     // Estas sustituyen a las de los casos, que hablan de su situación concreta
     ['Medidor', 'La barrita que hay junto a cada fader: enseña cuánta señal está entrando.'],
     ['Main', 'La mezcla que va a los altavoces del público. Su fader está a la derecha del todo.'],
@@ -657,6 +811,9 @@
       inCh(GTR, c => { c.lr = true; }), clearSolo, s => { s.main.fader = -10; }, s => { s.main.fader = 0; }],
     monitores: [pickS('bus', 0), s => { s.buses[0].solo = true; }, s => { s.sof = true; }, inCh(VOX, c => { c.sends[0] = -3; }), inCh(KICK, c => { c.sends[0] = -15; }),
       null, s => { s.sof = false; }, clearSolo],
+    grupos: [null, pickS('ch', KICK), inCh(KICK, c => { c.dca[0] = true; }), pickS('ch', SNARE), inCh(SNARE, c => { c.dca[0] = true; }), s => { s.layerR = 'dca'; },
+      s => { s.dca[0].fader = -10; }, s => { s.dca[0].mute = true; }, s => { s.dca[0].mute = false; s.dca[0].fader = 0; }, pickS('ch', VOX), inCh(VOX, c => { c.mg[0] = true; }),
+      pickS('ch', GTR), inCh(GTR, c => { c.mg[0] = true; }), showPage('mute', 'overview'), s => { s.mg[0].on = true; }, null, s => { s.mg[0].on = false; }],
     escenas: [inCh(VOX, c => { c.fader = -10; }), showPage('scenes', 'overview'), null, (s, ui) => { ui.teacher = true; }]
   };
 

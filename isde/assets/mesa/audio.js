@@ -12,11 +12,13 @@ window.Motor = (() => {
   const BIQUAD = { peq: 'peaking', lshv: 'lowshelf', hshv: 'highshelf', lcut: 'highpass', hcut: 'lowpass' };
 
   let ctx = null, ready = null, state = null, t0 = 0, volume = .8, worklets = true;
-  let channels = [], buses = [], main = null, out = null;
+  let channels = [], buses = [], main = null, out = null, ring = null;
+  // Lo más alto que llega a pitar un acople, a la entrada del micro: así suena fuerte pero no hace daño
+  const RING_CAP = .005;
   const buffers = new Map();   // audio ya generado o cargado
   const files = [];            // archivo propio elegido en cada canal (no se guarda)
   const loading = new Map();   // loops que se están descargando
-  let song = E.SONGS[0].key, turn = 0, changing = false;
+  let song = E.SONGS[0].key, turn = 0, changing = false, degraded = false;   // degraded: no se ha podido cargar alguna grabación
   // Con qué nombre se guarda un loop: el de la banda es distinto en cada canción
   const tag = key => E.LOOPS[key]?.track ? key + '@' + song : key;
   const sample = new Float32Array(2048);
@@ -65,6 +67,9 @@ window.Motor = (() => {
 
   function buildChannel() {
     const input = gain(null), level = gain(null), pre = gain(null), phase = gain(null);
+    // Entrada del acople: lo que el micro recoge de un monitor entra después de la fuente y antes del Gain
+    const fb = gain(pre, 0);
+    ring.out.connect(fb);
     const clip = ctx.createWaveShaper();
     clip.curve = new Float32Array([-1, 1]);   // todo lo que pasa de 0 dBFS se recorta
     const filters = Array.from({ length: 5 }, () => ctx.createBiquadFilter());
@@ -75,7 +80,7 @@ window.Motor = (() => {
     post.connect(solo);
     mute.connect(fader).connect(pan).connect(lr);
     const sends = buses.map(b => { const g = gain(b.sum, 0); mute.connect(g); return g; });
-    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends, an: analyser(clip), src: null, key: '', order: null };
+    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends, fb, an: analyser(clip), src: null, key: '', order: null };
   }
   // Coloca la dinámica antes o después de la EQ
   function route(ch, pre) {
@@ -115,6 +120,16 @@ window.Motor = (() => {
       s.connect(fader).connect(solo);
       return { sum: s, fader, solo, an: analyser(fader) };
     });
+
+    // Acople: el sonido de un bus vuelve a un micro por el aire (unos 8 ms), la sala refuerza dos frecuencias y, si la
+    // vuelta no pierde nada, crece hasta el tope. Los canales y buses lo conectan solo cuando una escena lo pide (sync)
+    const sum2 = gain(null), delay = ctx.createDelay(.05), modes = [0, 1].map(() => ctx.createBiquadFilter()), cap = ctx.createWaveShaper();
+    delay.delayTime.value = .008;
+    cap.curve = Float32Array.from({ length: 2049 }, (_, i) => RING_CAP * Math.tanh((i / 1024 - 1) / RING_CAP));
+    sum2.connect(delay).connect(modes[0]).connect(modes[1]).connect(cap);
+    for (const m of modes) { m.type = 'peaking'; m.gain.value = 0; }
+    ring = { modes, out: cap };
+    for (const b of buses) { b.fb = gain(sum2, 0); b.fader.connect(b.fb); }
   }
 
   // ---------- Fuentes ----------
@@ -177,6 +192,7 @@ window.Motor = (() => {
       buffer = files[i] ? files[i].buffer : c.feed === 'gen' ? synth(c.src) : await loop(c.feed);
       if (!files[i]) region = E.loopOf(c.feed, song);
     } catch {
+      if (E.LOOPS[c.feed]) degraded = true;   // sin la grabación, suena la fuente generada
       buffer = synth(c.src);
     }
     if (ch.key === key) play(ch, buffer, region);
@@ -185,6 +201,7 @@ window.Motor = (() => {
   async function setSong(key) {
     if (key === song) return;
     song = key;
+    degraded = false;
     if (!channels.length) return;
     const mine = ++turn;
     changing = true;
@@ -215,8 +232,12 @@ window.Motor = (() => {
       set(buses[i].fader.gain, b.mute ? 0 : lin(b.fader));
       set(buses[i].solo.gain, b.solo ? 1 : 0);
     });
+    const r = s.ring;
+    if (r) r.modes.forEach((m, n) => { const f = ring.modes[n]; f.frequency.value = m.f; f.gain.value = m.g; f.Q.value = m.q; });
+    buses.forEach((b, i) => set(b.fb.gain, r?.bus === i ? lin(r.k) : 0));
     s.channels.forEach((c, i) => {
       const ch = channels[i];
+      set(ch.fb.gain, r?.ch === i ? 1 : 0);
       if (c.feed !== 'gen' && files[i]) files[i] = null;
       source(i);
       set(ch.level.gain, E.powered(c) ? lin(E.SOURCES[c.src].peak) : 0);
@@ -226,8 +247,8 @@ window.Motor = (() => {
       ch.gate.send(c.gate);
       ch.comp.send({ on: c.dyn.on, thr: c.dyn.thr, ratio: c.dyn.ratio, att: c.dyn.att, hold: c.dyn.hold, rel: c.dyn.rel, makeup: c.dyn.makeup });
       route(ch, c.dyn.pre);
-      set(ch.mute.gain, c.mute ? 0 : 1);
-      set(ch.fader.gain, lin(c.fader));
+      set(ch.mute.gain, E.muted(s, i) ? 0 : 1);   // su Mute, el de un DCA o el de un Mute Group
+      set(ch.fader.gain, lin(E.effFader(s, i)));   // su fader más el de sus DCA
       set(ch.pan.pan, c.pan / 100);
       set(ch.lr.gain, c.lr ? 1 : 0);
       set(ch.solo.gain, c.solo ? 1 : 0);
@@ -266,9 +287,26 @@ window.Motor = (() => {
     };
   }
 
+  // Espectro (para el RTA) de lo que está seleccionado: un canal después de su EQ, un bus o el Main
+  let spec = null, specFrom = null;
+  function spectrum(sel) {
+    if (!ctx || ctx.state !== 'running' || !channels.length || sel.t === 'dca') return null;
+    const node = sel.t === 'ch' ? channels[sel.i].post : sel.t === 'bus' ? buses[sel.i].fader : main.fader;
+    if (!spec) {
+      spec = ctx.createAnalyser();
+      spec.fftSize = 8192;
+      spec.smoothingTimeConstant = .7;
+      spec.minDecibels = -120;
+      spec.data = new Float32Array(spec.frequencyBinCount);
+    }
+    if (node !== specFrom) { specFrom?.disconnect(spec); node.connect(spec); specFrom = node; }
+    spec.getFloatFrequencyData(spec.data);
+    return { data: spec.data, rate: ctx.sampleRate };
+  }
+
   return {
-    power, sync, levels, curve,
-    setSong, song: () => song,
+    power, sync, levels, curve, spectrum,
+    setSong, song: () => song, degraded: () => degraded,
     on: () => !!ctx && ctx.state === 'running',
     pause: () => ctx?.suspend(),
     resume: () => ctx?.resume(),
