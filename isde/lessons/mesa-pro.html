@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="negro">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesa a escala | ISDE</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Simulador educativo de mesa de mezclas digital: ganancia, puerta, EQ, compresor y mezclas de monitor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/consola/tokens.css?v=20261212">
+<link rel="stylesheet" href="../assets/mesa/mesa.css?v=20261215f">
+<link rel="stylesheet" href="../assets/mesa/pro.css?v=1">
+</head>
+<body class="pro" data-zone="faders">
+<header class="top">
+  <h1>Mesa a escala</h1>
+  <p class="disclaimer">Simulador educativo no oficial, inspirado en la X32 · Audio: TELEFUNKEN Elektroakustik</p>
+  <div class="actions">
+    <button type="button" class="btn main" id="power">▶ Encender</button>
+    <label class="song" data-help="Qué canción toca la banda. La mesa y tus ajustes se quedan como están."><span>Canción</span><select id="song"></select></label>
+    <label class="vol" data-help="Volumen de tus auriculares o altavoces. No cambia nada en la mesa."><span>Escucha</span><input type="range" id="volume" min="0" max="1" step="0.01"></label>
+    <button type="button" class="btn guide-btn" id="guide" data-at="guide-btn" aria-pressed="false">¿Qué es cada zona?</button>
+    <button type="button" class="btn" id="teacher" data-at="teacher-btn">Modo profe</button>
+    <button type="button" class="btn" id="diff">Diferencias</button>
+    <button type="button" class="btn" id="toggle-practice" aria-pressed="true">Aprender</button>
+    <button type="button" class="btn" id="full" hidden>Ampliar</button>
+    <button type="button" class="btn" id="exit">Salir</button>
+  </div>
+</header>
+
+<p class="narrow-note">Esta vista necesita una pantalla de ordenador. En el móvil usa la mesa normal.</p>
+<nav class="zones" aria-label="Zona de la mesa">
+  <button type="button" data-zone="faders">Faders</button>
+  <button type="button" data-zone="strip">Canal</button>
+  <button type="button" data-zone="screen">Pantalla</button>
+  <button type="button" data-zone="practice">Aprender</button>
+</nav>
+
+<main class="app">
+  <div class="desk">
+    <section class="channel" id="strip" data-at="strip-area" aria-label="Channel Strip"></section>
+    <section class="screen" id="screen" data-at="screen-area" aria-label="Pantalla">
+      <div class="view-col">
+        <div class="page"></div>
+        <div class="encoders" aria-label="Encoders de la pantalla"></div>
+      </div>
+      <div class="side-meters" aria-label="Medidores Main y Solo"></div>
+      <div class="cats" aria-label="Pantallas"></div>
+    </section>
+    <section class="surface" aria-label="Faders">
+      <div class="bank" id="bank-in" data-at="bank-in">
+        <h2 class="bank-title"><b>Inputs</b> un fader por micro o línea</h2>
+        <div class="bank-body">
+          <div class="layers" id="layers-in" aria-label="Capas de entrada"></div>
+          <div class="strips"></div>
+        </div>
+      </div>
+      <div class="middle">
+        <button type="button" class="key sof" id="sof" data-at="sof" data-help="Sends on Fader: los faders pasan a controlar los envíos al bus seleccionado (o los envíos del canal seleccionado). Así se hacen las mezclas de monitor.">Sends on<br>Fader</button>
+        <div class="layers" id="layers-grp" aria-label="Capas de grupo y bus"></div>
+      </div>
+      <div class="bank" id="bank-grp" data-at="bank-grp">
+        <h2 class="bank-title"><b>Buses</b> monitores</h2>
+        <div class="bank-body"><div class="strips"></div></div>
+      </div>
+      <div class="bank master" id="bank-main" data-at="bank-main">
+        <h2 class="bank-title"><b>Main</b> sala</h2>
+        <button type="button" class="key solo" id="clear-solo" data-at="clear-solo" data-help="Clear Solo: quita todos los Solo. Si hay alguno puesto, estás oyendo solo eso y no la sala.">Clear Solo</button>
+        <div class="bank-body"><div class="strips"></div></div>
+      </div>
+    </section>
+  </div>
+  <aside class="practice" id="practice" aria-label="Aprender"></aside>
+  <div class="welcome" id="welcome" role="dialog" aria-label="Por dónde empezar" hidden></div>
+</main>
+
+<div class="task" id="task" hidden></div>
+<p class="help" id="help" role="status">Pasa por encima de un control, o tócalo, y aquí verás para qué sirve.</p>
+<dialog class="dlg" id="dlg"></dialog>
+<input type="file" id="file" hidden>
+
+<noscript><p>La mesa necesita JavaScript.</p></noscript>
+<script src="../assets/mesa/estado.js?v=20261215c"></script>
+<script src="../assets/mesa/practicas.js?v=20261215e"></script>
+<script src="../assets/mesa/fuentes.js?v=20261214i"></script>
+<script src="../assets/mesa/audio.js?v=20261215d"></script>
+<script src="../assets/mesa/interfaz.js?v=20261216b"></script>
+<script src="../assets/mesa/pro.js?v=1"></script>
+</body>
+</html>

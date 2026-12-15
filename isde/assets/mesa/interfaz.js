@@ -287,7 +287,7 @@
     draggable(node, {
       get: () => E.dbToPos(target()?.get() ?? E.OFF),
       set: n => apply(E.posToDb(n)),
-      travel: () => track.clientHeight || 150,
+      travel: () => track.getBoundingClientRect().height || 150,
       reset: () => apply(0)
     });
     node.refresh = () => {
@@ -1633,6 +1633,7 @@
     paintScreen();
     paintPractice();
     paintLooks();
+    hooks.forEach(f => f());
   }
   // Señala en la mesa dónde está lo que pide el paso (o la última pista de un caso)
   function paintLooks() {
@@ -1664,6 +1665,7 @@
     }
   }
 
+  const hooks = [];
   let lastLevels = null, lastTime = 0;
   // El crédito de arriba dice la verdad: si la grabación no ha cargado, el audio lo genera la mesa
   const disclaimer = document.querySelector('.disclaimer');
@@ -1718,6 +1720,9 @@
     box.hidden = false;
     card.querySelector('.choice').focus({ preventScroll: true });
   }
+
+  // Lo que necesita la vista a escala (pro.js) para sus propios mandos
+  window.Mesa = { get state() { return S; }, get levels() { return lastLevels; }, changed, render, meter, onRender: f => hooks.push(f) };
 
   // ---------- Arranque ----------
   buildSurface();
