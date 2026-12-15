@@ -40,9 +40,18 @@ ul,ol{list-style:none}
 .disclaimer{color:var(--mut);font:400 11px/1.3 var(--mono)}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
 .vol{display:flex;align-items:center;gap:6px;color:var(--mut);font:500 11px var(--mono);text-transform:lowercase}
-.vol input{width:80px;accent-color:var(--signal)}
 .song{display:flex;align-items:center;gap:6px;color:var(--mut);font:500 11px var(--mono);text-transform:lowercase}
-.song select{max-width:190px;padding:3px 4px;border:1px solid var(--line);border-radius:4px;background:#17181b;color:#e8e8e6;font:500 11px var(--mono)}
+/* El volumen: una ranura con el tramo naranja hasta donde está, y una tecla como mando (la del fader, de lado) */
+.vol input{--v:80%;-webkit-appearance:none;appearance:none;width:92px;height:20px;margin:0;background:transparent;cursor:pointer}
+.vol input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--signal) var(--v),#000 var(--v));box-shadow:0 0 0 1px #3a3a3a}
+.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:20px;margin-top:-8px;border:1px solid #6a6a66;border-radius:3px;
+  background:linear-gradient(to right,#3a3a37 0 calc(50% - 1px),var(--fg) calc(50% - 1px) calc(50% + 1px),#3a3a37 calc(50% + 1px));box-shadow:0 2px 5px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.16)}
+.vol input::-moz-range-track{height:4px;border-radius:2px;background:#000;box-shadow:0 0 0 1px #3a3a3a}
+.vol input::-moz-range-progress{height:4px;border-radius:2px;background:var(--signal)}
+.vol input::-moz-range-thumb{box-sizing:border-box;width:12px;height:20px;border:1px solid #6a6a66;border-radius:3px;
+  background:linear-gradient(to right,#3a3a37 0 calc(50% - 1px),var(--fg) calc(50% - 1px) calc(50% + 1px),#3a3a37 calc(50% + 1px))}
+.vol input:hover::-webkit-slider-thumb{border-color:var(--fg)}
+.vol input:focus-visible{outline-offset:4px}
 .zones{display:none}
 .app{position:relative;flex:1;min-height:0;display:flex}
 /* La barra de ayuda: siempre dice qué es lo que estás tocando */
@@ -137,7 +146,10 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .config{display:flex;flex-direction:column;gap:7px}
 .field{display:flex;align-items:center;gap:8px}
 .field>span{width:52px;color:var(--mut);font-size:11px;text-transform:lowercase}
-.field input,.field select,.slot input{min-width:0;flex:1;padding:3px 6px;border:1px solid var(--edge);border-radius:var(--radius-0);background:var(--paper)}
+.field input,.slot input{min-width:0;flex:1;min-height:24px;padding:3px 8px;border:1px solid var(--edge);border-radius:4px;background:var(--oled);font:500 11px var(--mono)}
+.field input:hover,.slot input:hover{border-color:var(--mut)}
+.field input:focus,.slot input:focus{border-color:var(--signal);outline:none}
+.field input:disabled{opacity:.45}
 .swatches{display:flex;gap:5px;padding-left:60px}
 .swatch{width:20px;height:20px;border:2px solid transparent;border-radius:4px;background:var(--c)}
 .swatch[aria-pressed=true]{border-color:var(--fg);box-shadow:0 0 0 2px var(--signal)}
@@ -220,14 +232,23 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .fader{position:relative;width:30px;max-width:calc(100% - 9px);cursor:ns-resize;touch-action:none;border-radius:4px}
 .fader[aria-disabled=true]{cursor:default}
 .track{position:absolute;inset:4px 0}
-.track::before{content:"";position:absolute;left:calc(50% + 4px);top:0;bottom:0;width:3px;margin-left:-2px;border-radius:2px;background:#000;box-shadow:0 0 0 1px #333}
+.track::before{content:"";position:absolute;left:calc(50% + 4px);top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:#000;box-shadow:0 0 0 1px #3a3a3a,inset 0 1px 2px #000}
 .tick{position:absolute;left:0;width:100%;height:1px;color:var(--mut);font:400 7.5px/1px var(--mono);font-style:normal}
 .tick::after{content:"";position:absolute;right:2px;width:30%;height:1px;background:#9a9a94}
 .tick.unity{color:var(--fg);font-weight:600}
 .tick.unity::after{background:var(--fg)}
-.cap{position:absolute;left:calc(50% + 4px);width:18px;height:24px;margin:0 0 -12px -9px;border-radius:3px;
-  background:linear-gradient(#f2f2ee,#b9b9b3 45%,#111 45% 55%,#d8d8d2 55%,#8c8c86);box-shadow:0 2px 5px #000}
-.strip.sofing .cap{background:linear-gradient(var(--sof) 45%,var(--cap-ink) 45% 55%,var(--sof) 55%)}
+/* La tecla del fader: oscura, con estrías para agarrarla y la raya clara que marca dónde está. Naranja mientras la tocas */
+.cap{position:absolute;left:calc(50% + 4px);width:20px;height:28px;margin:0 0 -14px -10px;border:1px solid #6a6a66;border-radius:3px;
+  background:linear-gradient(#52524e,#343431 14%,#262624 50%,#343431 86%,#42423e);box-shadow:0 3px 6px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.16)}
+.cap::before{content:"";position:absolute;inset:3px 2px;background:repeating-linear-gradient(#000 0 1px,transparent 1px 4px);opacity:.4}
+.cap::after{content:"";position:absolute;left:2px;right:2px;top:calc(50% - 1px);height:2px;background:var(--fg)}
+.fader:not([aria-disabled=true]):hover .cap{border-color:var(--fg)}
+.fader:active .cap,.fader:focus-visible .cap{border-color:var(--signal)}
+.fader:active .cap::after,.fader:focus-visible .cap::after{background:var(--signal)}
+.fader:focus-visible{outline:none}
+.fader[aria-disabled=true] .cap{opacity:.5}
+.strip.sofing .cap{border-color:var(--sof)}
+.strip.sofing .cap::after{background:var(--sof)}
 
 /* ---------- Prácticas: una hoja, como los apuntes ---------- */
 .practice{display:none;flex:none;flex-direction:column;gap:9px;width:324px;overflow:auto;padding:12px;border-left:1px solid var(--edge);background:var(--paper)}
@@ -413,9 +434,9 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
   .actions{width:100%;gap:4px;margin:0}
   .actions .btn{padding:3px 5px;font-size:10px}
   .guide-btn{display:none}
-  .vol span,.song span{display:none}
-  .song select{max-width:104px}
-  .vol input{width:36px}
+  .vol span,.song>span:first-child{display:none}
+  .song .lista-btn{max-width:116px}
+  .vol input{width:44px}
   .zones{padding:3px 8px}
   .zones button{min-height:28px}
   .strip .key{min-height:23px}
@@ -437,3 +458,39 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
   .send-line{line-height:11px}
   .sends{gap:1px}
 }
+
+/* ---------- Desplegables: botón como una tecla y lista como una hoja de la mesa ---------- */
+.lista{position:relative;display:inline-flex;min-width:0}
+.field>.lista{flex:1;width:auto;color:inherit;font:inherit}
+.lista-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;max-width:200px;min-height:24px;padding:2px 8px;
+  border:1px solid var(--edge);border-radius:4px;background:var(--face);box-shadow:var(--shadow-key);color:var(--fg);font:500 11px/1.3 var(--mono);text-align:left;text-transform:none}
+.field .lista-btn{max-width:none}
+.lista-btn:hover{border-color:var(--fg)}
+.lista-btn[aria-expanded=true]{border-color:var(--signal)}
+.lista-text{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lista-btn::after{content:"";flex:none;width:6px;height:6px;margin-top:-3px;border:solid var(--mut);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.lista-btn[aria-expanded=true]::after{margin-top:3px;border-color:var(--signal);transform:rotate(-135deg)}
+.lista-pop{position:fixed;z-index:50;max-height:min(260px,60vh);margin:0;padding:3px;overflow:auto;border:1px solid var(--edge);border-radius:6px;
+  background:var(--screen-100);box-shadow:0 10px 28px rgba(0,0,0,.65);font:500 11.5px/1.3 var(--mono);text-transform:none}
+.lista-pop li{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:3px;color:var(--fg);cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none}
+.lista-pop li::before{content:"";flex:none;width:3px;height:12px;border-radius:2px;background:transparent}
+.lista-pop li[aria-selected=true]::before{background:var(--signal)}
+.lista-pop li.on{background:var(--key);color:var(--key-ink)}
+
+/* ---------- Barras de desplazamiento finas y oscuras ---------- */
+*{scrollbar-width:thin;scrollbar-color:#3a3a3a transparent}
+
+/* ---------- Entrar por un paso: la lista de pasos de cada unidad ---------- */
+.cards li{border-bottom:1px solid var(--edge)}
+.cards li .card{border-bottom:0}
+.jump summary{padding:0 4px 8px 10px;color:var(--mut);font:500 11px var(--mono);list-style:none;cursor:pointer}
+.jump summary::-webkit-details-marker{display:none}
+.jump summary::before{content:"▸ "}
+.jump[open] summary::before{content:"▾ "}
+.jump summary:hover{color:var(--fg)}
+.jump-list{display:flex;flex-direction:column;padding-bottom:8px}
+.jump-step{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;width:100%;padding:5px 6px 5px 10px;border:0;background:none;color:var(--fg);font:400 12px/1.4 var(--sans);text-align:left}
+.jump-step i{color:var(--signal);font:500 10.5px/1.6 var(--mono);font-style:normal}
+.jump-step:hover{background:var(--screen-100)}
+.jump-step.here{box-shadow:inset 3px 0 0 var(--signal)}
+.jump-note{padding:5px 8px;background:var(--screen-000);box-shadow:inset 3px 0 0 var(--signal);color:var(--mut);font-size:12px;line-height:1.4}

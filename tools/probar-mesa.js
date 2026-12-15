@@ -44,26 +44,8 @@ const gate = (k, v) => ch(KICK, c => { c.gate[k] = v; });
 const dyn = (k, v) => ch(VOX, c => { c.dyn[k] = v; });
 const eq = (n, k, v) => ch(VOX, c => { c.eq.bands[n][k] = v; });
 const clear = s => { s.channels.forEach(c => { c.solo = false; }); s.buses.forEach(b => { b.solo = false; }); };
-// Un null es un paso de solo lectura: se pasa con «Siguiente»
-const SOL = {
-  conocer: [null, (s, ui) => { ui.guided = true; }, null, null, null, sel('ch', VOX), null, sel('ch', KICK), null],
-  fader: [ch(VOX, c => { c.fader = E.OFF; }), ch(VOX, c => { c.fader = 0; }), ch(VOX, c => { c.mute = true; }), ch(VOX, c => { c.mute = false; }),
-    s => { s.layerL = 1; }, ch(HORNS, c => { c.fader = E.OFF; }), s => { s.layerL = 0; }],
-  solo: [null, ch(KICK, c => { c.solo = true; }), ch(VOX, c => { c.solo = true; }), clear, null],
-  previo: [sel('ch', VOX), ch(VOX, c => { c.gain = 27; }), ch(VOX, c => { c.gain = 55; }), ch(VOX, c => { c.gain = 27; }), sel('ch', BASS),
-    ch(BASS, c => { c.p48 = false; }), ch(BASS, c => { c.p48 = true; }), sel('ch', VOX), ch(VOX, c => { c.lowcut.on = true; }), ch(VOX, c => { c.lowcut.f = 120; }), null],
-  puerta: [sel('ch', KICK), ch(KICK, c => { c.solo = true; }), gate('on', true), view('home', 'gate'), gate('thr', -60), gate('thr', -5), gate('thr', -26),
-    gate('range', 20), gate('rel', 1000), gate('rel', 150), clear],
-  eq: [sel('ch', VOX), ch(VOX, c => { c.solo = true; }), view('home', 'eq'), band(1), eq(1, 'g', -6), eq(1, 'f', 400), eq(1, 'q', 4), band(3), eq(3, 'g', 4),
-    ch(VOX, c => { c.eq.on = false; }), ch(VOX, c => { c.eq.on = true; }), band(0), eq(0, 'type', 'lcut'), clear],
-  compresor: [sel('ch', VOX), ch(VOX, c => { c.solo = true; }), dyn('on', true), view('home', 'dyn'), dyn('thr', -28), dyn('ratio', 4), dyn('ratio', 20),
-    dyn('ratio', 3), dyn('att', 40), dyn('makeup', 5), clear],
-  sala: [sel('ch', GTR), ch(GTR, c => { c.solo = true; }), ch(GTR, c => { c.pan = -100; }), ch(GTR, c => { c.pan = 0; }), ch(GTR, c => { c.lr = false; }), null,
-    ch(GTR, c => { c.lr = true; }), clear, s => { s.main.fader = -10; }, s => { s.main.fader = 0; }],
-  monitores: [sel('bus', 0), s => { s.buses[0].solo = true; }, s => { s.sof = true; }, ch(VOX, c => { c.sends[0] = -3; }), ch(KICK, c => { c.sends[0] = -15; }),
-    null, s => { s.sof = false; }, clear],
-  escenas: [ch(VOX, c => { c.fader = -10; }), view('scenes', 'overview'), null, (s, ui) => { ui.teacher = true; }]
-};
+// Las soluciones viven en practicas.js (P.HOW): un null es un paso de solo lectura
+const SOL = P.HOW;
 const freshUi = () => ({ tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false });
 for (const u of P.UNITS) {
   const sol = SOL[u.id];
@@ -83,6 +65,15 @@ for (const u of P.UNITS) {
     check(!/undefined|NaN/.test(why), n + ': texto raro ' + why);
   });
 }
+
+// Entrar por un paso cualquiera: los anteriores quedan hechos, ese no, y «como estaba» es la mesa de entrada
+for (const u of P.UNITS) u.steps.forEach((st, at) => {
+  const { state, memo } = P.start(u), ui = freshUi(), n = `${u.id}, entrando por el paso ${at + 1}`;
+  P.skipTo(u, at, state, memo, ui);
+  check(memo.done.length === at && memo.done.every(Boolean), n + ': los anteriores no quedan hechos');
+  check(st.info || !P.stepDone(u, at, state, memo, ui), n + ': ya viene hecho');
+  check(JSON.stringify(memo.start) === JSON.stringify(state), n + ': la mesa de partida no es la de entrada');
+});
 
 // ---------- Casos reales ----------
 const gainOk = i => ch(i, (c, s) => { c.gain += -15 - E.inputPeak(s, i); });

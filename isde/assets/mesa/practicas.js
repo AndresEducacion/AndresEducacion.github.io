@@ -628,10 +628,47 @@
     if (!word[0].startsWith('Bus 1') && !WORDS.some(w => names(w[0]).some(n => names(word[0]).includes(n)))) WORDS.push(word);
   WORDS.sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }));
 
+  // ---------- Cómo se hace cada paso ----------
+  // Lo que haría quien practica en cada paso de cada unidad (null: solo se lee). Sirve para entrar a mitad de una unidad
+  // con la mesa preparada como si ya se hubieran hecho los anteriores, y para que tools/probar-mesa.js compruebe que
+  // cada paso se da por hecho al hacerlo. Al añadir un paso, añade aquí su solución.
+  const pickS = (t, i) => s => { s.sel = { t, i }; };
+  const inCh = (i, change) => s => change(s.channels[i], s);
+  const showPage = (tab, page) => (s, ui) => Object.assign(ui, { tab, page });
+  const bandN = n => (s, ui) => { ui.band = n; };
+  const gateSet = (k, v) => inCh(KICK, c => { c.gate[k] = v; });
+  const dynSet = (k, v) => inCh(VOX, c => { c.dyn[k] = v; });
+  const eqSet = (n, k, v) => inCh(VOX, c => { c.eq.bands[n][k] = v; });
+  const clearSolo = s => { s.channels.forEach(c => { c.solo = false; }); s.buses.forEach(b => { b.solo = false; }); };
+  const HOW = {
+    conocer: [null, (s, ui) => { ui.guided = true; }, null, null, null, pickS('ch', VOX), null, pickS('ch', KICK), null],
+    fader: [inCh(VOX, c => { c.fader = E.OFF; }), inCh(VOX, c => { c.fader = 0; }), inCh(VOX, c => { c.mute = true; }), inCh(VOX, c => { c.mute = false; }),
+      s => { s.layerL = 1; }, inCh(HORNS, c => { c.fader = E.OFF; }), s => { s.layerL = 0; }],
+    solo: [null, inCh(KICK, c => { c.solo = true; }), inCh(VOX, c => { c.solo = true; }), clearSolo, null],
+    previo: [pickS('ch', VOX), inCh(VOX, c => { c.gain = 27; }), inCh(VOX, c => { c.gain = 55; }), inCh(VOX, c => { c.gain = 27; }), pickS('ch', BASS),
+      inCh(BASS, c => { c.p48 = false; }), inCh(BASS, c => { c.p48 = true; }), pickS('ch', VOX), inCh(VOX, c => { c.lowcut.on = true; }), inCh(VOX, c => { c.lowcut.f = 120; }), null],
+    puerta: [pickS('ch', KICK), inCh(KICK, c => { c.solo = true; }), gateSet('on', true), showPage('home', 'gate'), gateSet('thr', -60), gateSet('thr', -5), gateSet('thr', -26),
+      gateSet('range', 20), gateSet('rel', 1000), gateSet('rel', 150), clearSolo],
+    eq: [pickS('ch', VOX), inCh(VOX, c => { c.solo = true; }), showPage('home', 'eq'), bandN(1), eqSet(1, 'g', -6), eqSet(1, 'f', 400), eqSet(1, 'q', 4), bandN(3), eqSet(3, 'g', 4),
+      inCh(VOX, c => { c.eq.on = false; }), inCh(VOX, c => { c.eq.on = true; }), bandN(0), eqSet(0, 'type', 'lcut'), clearSolo],
+    compresor: [pickS('ch', VOX), inCh(VOX, c => { c.solo = true; }), dynSet('on', true), showPage('home', 'dyn'), dynSet('thr', -28), dynSet('ratio', 4), dynSet('ratio', 20),
+      dynSet('ratio', 3), dynSet('att', 40), dynSet('makeup', 5), clearSolo],
+    sala: [pickS('ch', GTR), inCh(GTR, c => { c.solo = true; }), inCh(GTR, c => { c.pan = -100; }), inCh(GTR, c => { c.pan = 0; }), inCh(GTR, c => { c.lr = false; }), null,
+      inCh(GTR, c => { c.lr = true; }), clearSolo, s => { s.main.fader = -10; }, s => { s.main.fader = 0; }],
+    monitores: [pickS('bus', 0), s => { s.buses[0].solo = true; }, s => { s.sof = true; }, inCh(VOX, c => { c.sends[0] = -3; }), inCh(KICK, c => { c.sends[0] = -15; }),
+      null, s => { s.sof = false; }, clearSolo],
+    escenas: [inCh(VOX, c => { c.fader = -10; }), showPage('scenes', 'overview'), null, (s, ui) => { ui.teacher = true; }]
+  };
+
   // Prepara una unidad o un caso: su escena y lo que hay que recordar de ella
   function start(p) {
     const state = p.setup();
     return { state, memo: { done: [], start: E.copy(state) } };
+  }
+  // Entra en la unidad por el paso «at»: la mesa queda como si se hubieran hecho los anteriores
+  function skipTo(unit, at, state, memo, ui) {
+    HOW[unit.id].slice(0, at).forEach((how, i) => { how?.(state, ui); memo.done[i] = true; });
+    memo.start = E.copy(state);
   }
   // ¿Está hecho el paso i? Una vez conseguido, queda hecho
   function stepDone(unit, i, s, memo, ui = {}) {
@@ -657,7 +694,7 @@
     return { solved: !why && !damage, why: why || damage, marks };
   }
 
-  const api = { UNITS, CASES, STAGES, WORDS, start, stepDone, goalNames, verify, gateWindow, readMeter, compOut };
+  const api = { UNITS, CASES, STAGES, WORDS, HOW, start, skipTo, stepDone, goalNames, verify, gateWindow, readMeter, compOut };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Practicas = api;
 })();

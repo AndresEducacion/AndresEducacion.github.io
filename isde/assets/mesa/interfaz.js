@@ -18,6 +18,91 @@
     return b;
   };
   const press = (b, on) => b.setAttribute('aria-pressed', !!on);
+  // Desplegable propio, vestido como las teclas de la mesa (el de serie no se puede). El <select> sigue guardando el valor y
+  // avisando del cambio: se oculta y este botón lo maneja. Si el valor cambia desde fuera, select.refresh() lo repinta.
+  function lista(select, label) {
+    const wrap = el('span', 'lista'), trigger = el('button', 'lista-btn'), text = el('span', 'lista-text');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-label', label);
+    if (select.dataset.help) trigger.dataset.help = select.dataset.help;
+    trigger.append(text);
+    select.hidden = true;
+    select.parentNode.insertBefore(wrap, select);
+    wrap.append(trigger, select);
+    let pop = null, at = -1;
+    const sync = () => { text.textContent = select.selectedOptions[0]?.textContent || ''; };
+    const outside = e => { if (!pop?.contains(e.target) && !trigger.contains(e.target)) close(); };
+    function close(back) {
+      if (!pop) return;
+      pop.remove();
+      pop = null;
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.removeAttribute('aria-activedescendant');
+      document.removeEventListener('pointerdown', outside, true);
+      removeEventListener('resize', close);
+      if (back === true) trigger.focus();
+    }
+    const mark = i => {
+      at = i;
+      [...pop.children].forEach((li, n) => li.classList.toggle('on', n === i));
+      const li = pop.children[i];
+      if (li) { trigger.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' }); }
+    };
+    const choose = i => {
+      select.selectedIndex = i;
+      sync();
+      close(true);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    function open() {
+      pop = el('ul', 'lista-pop');
+      pop.setAttribute('role', 'listbox');
+      [...select.options].forEach((o, i) => {
+        const li = el('li', '', o.textContent);
+        li.id = 'op-' + Math.random().toString(36).slice(2, 8);
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', o.selected);
+        li.addEventListener('pointermove', () => { if (at !== i) mark(i); });
+        li.addEventListener('click', () => choose(i));
+        pop.append(li);
+      });
+      document.body.append(pop);
+      // Debajo del botón, o encima si abajo no cabe
+      const r = trigger.getBoundingClientRect(), w = Math.max(r.width, pop.offsetWidth), h = pop.offsetHeight;
+      pop.style.minWidth = r.width + 'px';
+      pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+      pop.style.top = (r.bottom + 4 + h > innerHeight - 8 && r.top - 4 - h > 8 ? r.top - 4 - h : r.bottom + 4) + 'px';
+      trigger.setAttribute('aria-expanded', 'true');
+      mark(select.selectedIndex);
+      document.addEventListener('pointerdown', outside, true);
+      addEventListener('resize', close);
+    }
+    trigger.addEventListener('click', () => pop ? close() : open());
+    // El espacio pulsa el botón al soltarse: si acaba de elegir, que no lo vuelva a abrir
+    let swallow = false;
+    trigger.addEventListener('keyup', e => { if (swallow && e.key === ' ') { e.preventDefault(); swallow = false; } });
+    trigger.addEventListener('keydown', e => {
+      const last = select.options.length - 1;
+      if (!pop) {
+        if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); open(); }
+        return;
+      }
+      if (e.key === 'ArrowDown') mark(Math.min(last, at + 1));
+      else if (e.key === 'ArrowUp') mark(Math.max(0, at - 1));
+      else if (e.key === 'Home') mark(0);
+      else if (e.key === 'End') mark(last);
+      else if (e.key === 'Enter' || e.key === ' ') { swallow = e.key === ' '; choose(at); }
+      else if (e.key === 'Escape') { e.stopPropagation(); close(true); }
+      else if (e.key === 'Tab') close();
+      else return;
+      e.preventDefault();
+    });
+    select.refresh = sync;
+    sync();
+    return wrap;
+  }
   const store = {
     get(k, d) { try { return JSON.parse(localStorage.getItem('isde-mesa-' + k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('isde-mesa-' + k, JSON.stringify(v)); } catch {} }
@@ -73,6 +158,8 @@
   let S = own;
   let practice = null;                  // el ejercicio abierto: { kind: 'unit' | 'case', p, memo, at, hints, verdict }
   const done = new Set(store.get('hechas', []));
+  const progress = store.get('avance', {});   // por dónde va cada unidad sin terminar: { id: número de paso }
+  const jumpOpen = new Set();                 // unidades con la lista de pasos desplegada en el índice
   const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false };
   let learnTab = store.get('pestana', 'units');
   let infoOpen = false;                 // el «+ info» del caso: cerrado al empezar, para quien quiera más reto
@@ -641,6 +728,7 @@
       });
       credit = el('p', 'credit');
       wrap.append(field('Fuente', feed), credit);
+      lista(feed, 'Fuente del canal');
     }
     body.append(wrap);
     return {
@@ -651,6 +739,7 @@
         const file = M.fileName(i);
         mine.textContent = file ? 'Archivo: ' + file : 'Tu archivo de audio…';
         feed.value = file ? 'file' : t.feed;
+        feed.refresh();
         credit.textContent = file ? 'El archivo solo está en este navegador; al recargar vuelve la fuente generada.' : E.loopOf(t.feed, M.song())?.credit || '';
       },
       enc: isCh ? [
@@ -949,14 +1038,27 @@
   // Lo que cuenta de la mesa para saber si un caso ha cambiado desde que se comprobó
   const mesa = () => JSON.stringify([S.channels, S.buses, S.main]);
 
-  function openPractice(kind, p) {
+  // Se acuerda de por dónde va cada unidad para poder seguir donde se dejó
+  const remember = () => {
+    if (practice.kind !== 'unit') return;
+    if (practice.finished || !practice.at) delete progress[practice.p.id];
+    else progress[practice.p.id] = practice.at;
+    store.set('avance', progress);
+  };
+  // «at»: el paso por el que se entra. La mesa queda como si se hubieran hecho los anteriores
+  function openPractice(kind, p, at = 0) {
     if (!practice) store.set('estado', E.pack(own = S));
     clearTimeout(saveTimer);
     const started = P.start(p);
-    practice = { kind, p, memo: started.memo, at: 0, hints: 0, verdict: null, finished: false };
+    practice = { kind, p, memo: started.memo, at: 0, hints: 0, verdict: null, finished: false, jumped: 0 };
     S = started.state;
     infoOpen = false;
     Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, phone: matchMedia('(max-width: 600px)').matches });
+    if (kind === 'unit' && at > 0 && at < p.steps.length) {
+      P.skipTo(p, at, S, started.memo, ui);
+      practice.at = practice.jumped = at;
+    }
+    remember();
     screenKey = '';
     changed();
     $('#practice').scrollTop = 0;
@@ -970,6 +1072,7 @@
   function goTo(at) {
     practice.at = at;
     practice.finished = false;
+    remember();
     Object.assign(ui, { guided: false, teacher: false });
     render();
     $('#practice').scrollTop = 0;
@@ -980,6 +1083,7 @@
     if (at < p.steps.length - 1) return goTo(at + 1);
     practice.finished = true;
     mark();
+    remember();
     render();
   }
   function check() {
@@ -1058,13 +1162,34 @@
     }
     const upNext = nextUp(kind);
     const card = p => {
-      const n = LISTS[kind].indexOf(p), ok = done.has(doneKey(kind, p)), li = el('li'), b = btn('card', '', () => openPractice(kind, p));
-      b.append(el('small', '', (units ? `${n + 1} · ${p.steps.length} pasos` : `Caso ${n + 1} · ${p.topic}`) + (ok ? ' · ✓ hecho' : p === upNext ? ' · sigue por aquí' : '')),
-        el('b', '', p.title), el('span', '', p.goal));
+      const n = LISTS[kind].indexOf(p), ok = done.has(doneKey(kind, p)), li = el('li');
+      const left = units && !ok ? progress[p.id] || 0 : 0;            // el paso por el que se dejó
+      const b = btn('card', '', () => openPractice(kind, p, left));
+      b.append(el('small', '', (units ? `${n + 1} · ${p.steps.length} pasos` : `Caso ${n + 1} · ${p.topic}`)
+        + (ok ? ' · ✓ hecho' : left ? ` · vas por el paso ${left + 1}` : p === upNext ? ' · sigue por aquí' : '')),
+        el('b', '', p.title), el('span', '', left ? `Sigues donde lo dejaste: ${plain(p.steps[left].text)}` : p.goal));
       b.classList.toggle('done', ok);
-      b.classList.toggle('next', p === upNext);
+      b.classList.toggle('next', p === upNext || !!left);
       li.append(b);
+      if (units) li.append(stepList(p, left));
       return li;
+    };
+    // Entrar por cualquier paso, para retomar una clase donde se dejó: la mesa queda preparada como si ya se hubieran hecho los anteriores
+    const stepList = (p, left) => {
+      const d = el('details', 'jump'), ol = el('ol', 'jump-list');
+      d.append(el('summary', '', 'Ir a un paso'));
+      p.steps.forEach((st, i) => {
+        const b = btn('jump-step', '', () => openPractice('unit', p, i));
+        b.append(el('i', '', String(i + 1)), el('span', '', plain(st.text)));
+        b.classList.toggle('here', i === left && left > 0);
+        const li = el('li');
+        li.append(b);
+        ol.append(li);
+      });
+      d.append(ol);
+      d.open = jumpOpen.has(p.id);
+      d.addEventListener('toggle', () => { d.open ? jumpOpen.add(p.id) : jumpOpen.delete(p.id); });
+      return d;
     };
     const groups = units ? P.STAGES.map(g => [g.title, P.UNITS.filter(u => g.units.includes(u.id))]) : [['', P.CASES]];
     for (const [title, items] of groups) {
@@ -1106,6 +1231,7 @@
     });
     const card = el('div', 'step-card');
     card.append(el('small', '', `Paso ${at + 1} de ${p.steps.length}`), rich('p', 'what', st.text), rich('p', 'why-for', st.note));
+    if (practice.jumped === at) card.append(el('p', 'jump-note', 'Entras por aquí: la mesa está preparada como si ya hubieras hecho los pasos anteriores.'));
     const ok = st.info || memo.done[at];
     if (!st.info) {
       // Con el medidor dibujado debajo, repetir los picos en texto sobra
@@ -1426,7 +1552,8 @@
 
   // ---------- Bienvenida: por dónde empezar. El mismo clic enciende el sonido ----------
   function welcome() {
-    const box = $('#welcome'), unit = nextUp('unit'), started = done.size > 0;
+    const box = $('#welcome'), pending = P.UNITS.find(u => progress[u.id] > 0 && !done.has(doneKey('unit', u)));
+    const unit = pending || nextUp('unit'), left = pending ? progress[pending.id] : 0, started = done.size > 0 || !!pending;
     const go = after => () => {
       box.hidden = true;
       powerOn().then(powerLabel);
@@ -1447,8 +1574,9 @@
     card.append(el('h2', '', started ? '¿Por dónde sigues?' : '¿Por dónde empiezas?'),
       el('p', '', 'Dentro de la mesa hay una banda tocando. Ponte los auriculares o sube un poco el volumen.'),
       choice('first', started && unit ? 'Seguir: ' + unit.title : 'Empezar desde cero',
-        unit ? `Paso a paso, una cosa cada vez: ${unit.goal.toLowerCase().replace(/\.$/, '')}.` : 'Repasa cualquier unidad del paso a paso.',
-        () => { open('units'); if (unit) openPractice('unit', unit); }),
+        left ? `Vas por el paso ${left + 1} de ${unit.steps.length}. Sigues donde lo dejaste.`
+          : unit ? `Paso a paso, una cosa cada vez: ${unit.goal.toLowerCase().replace(/\.$/, '')}.` : 'Repasa cualquier unidad del paso a paso.',
+        () => { open('units'); if (unit) openPractice('unit', unit, left); }),
       choice('', 'Resolver un caso real', 'Alguien te cuenta qué falla y tú lo arreglas en la mesa.', () => open('cases')),
       choice('', 'Tocar a mi aire', 'La mesa entera, sin guion.', () => {}));
     box.textContent = '';
@@ -1477,10 +1605,13 @@
   songs.value = E.SONGS.some(s => s.key === chosen) ? chosen : E.SONGS[0].key;
   M.setSong(songs.value);
   songs.addEventListener('change', () => { store.set('cancion', songs.value); M.setSong(songs.value); render(); });
+  lista(songs, 'Canción');
   const volume = $('#volume');
+  const volumeFill = () => volume.style.setProperty('--v', volume.value * 100 + '%');
   volume.value = store.get('volumen', .8);
+  volumeFill();
   M.volume(+volume.value);
-  volume.addEventListener('input', () => { M.volume(+volume.value); store.set('volumen', +volume.value); });
+  volume.addEventListener('input', () => { volumeFill(); M.volume(+volume.value); store.set('volumen', +volume.value); });
   $('#teacher').addEventListener('click', teacher);
   $('#diff').addEventListener('click', differences);
   const wide = matchMedia('(min-width:1181px)');
