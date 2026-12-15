@@ -39,13 +39,21 @@
   // Loops reales, para sustituir a la fuente generada de un canal. Los de la banda (audio/, ver su CREDITS.md) son
   // el mismo tramo de cada pista de una grabación multipista: suenan a la vez y en su sitio
   const TF = '../assets/banco/audio/rock/', LAB = '../../laboratorio-de-mezcla/audio/';
-  const TFC = 'Jeffery John Band, «Pull Yourself Together» · solo uso educativo y no comercial. All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.';
-  // start y len (segundos): el trozo que se repite; antes y después hay margen para que el MP3 no deje un hueco
+  // Canciones de la banda: las mismas pistas en cada carpeta de audio/. Cambiar de canción cambia lo que suena, no la mesa.
+  // len (segundos): el trozo que se repite; antes y después hay margen para que el MP3 no deje un hueco
+  const SONGS = [
+    { key: 'pull', name: 'Pull Yourself Together', dir: '', len: 73.631 },
+    { key: 'chase', name: 'Chase The Blues Away', dir: 'chase/', len: 73.402 },
+    { key: 'devil', name: 'Devil Of Doubt', dir: 'devil/', len: 70.532 },
+    { key: 'anybody', name: 'Anybody Out There', dir: 'anybody/', len: 71.574 }
+  ];
+  const credit = name => `Jeffery John Band, «${name}» · solo uso educativo y no comercial. All audio files have been engineered and recorded by TELEFUNKEN Elektroakustik and are presented for educational and demonstrational purposes only.`;
+  const TFC = credit(SONGS[0].name);   // los loops de rock del banco de montaje salen de esta misma canción
   const BAND = [['bombo', 'Bombo'], ['caja', 'Caja'], ['aereo', 'Aéreos'], ['bajo', 'Bajo'], ['guitarra', 'Guitarra'],
     ['piano-l', 'Piano L'], ['piano-r', 'Piano R'], ['voz', 'Voz principal'], ['charles', 'Charles'], ['tom1', 'Tom 1'], ['tom2', 'Tom 2'],
     ['coro1', 'Coro 1'], ['coro2', 'Coro 2'], ['metales', 'Metales']];
   const LOOPS = {
-    ...Object.fromEntries(BAND.map(([k, label]) => ['banda-' + k, { label: 'Banda · ' + label, url: `../assets/mesa/audio/${k}.mp3`, start: .1, len: 73.631, credit: TFC }])),
+    ...Object.fromEntries(BAND.map(([k, label]) => ['banda-' + k, { label: 'Banda · ' + label, track: k, start: .1 }])),
     'tf-voz': { label: 'Voz real (rock)', url: TF + 'voz.mp3', credit: TFC },
     'tf-bajo': { label: 'Bajo real (rock)', url: TF + 'bajo.mp3', credit: TFC },
     'tf-bateria': { label: 'Batería real (rock)', url: TF + 'bateria.mp3', credit: TFC },
@@ -56,6 +64,15 @@
     'fs-piano': { label: 'Piano', url: LAB + 'piano.mp3', credit: 'danlucaz, Freesound (CC0)' },
     'fs-bateria': { label: 'Batería de rock', url: LAB + 'bateria_rock.mp3', credit: 'lennartgreen, Freesound (CC0)' }
   };
+
+  // Lo que hay que cargar para un loop: el de una pista de la banda depende además de la canción elegida
+  function loopOf(key, song) {
+    const l = LOOPS[key];
+    if (!l?.track) return l;
+    const s = SONGS.find(x => x.key === song) || SONGS[0];
+    return { ...l, url: `../assets/mesa/audio/${s.dir}${l.track}.mp3`, len: s.len,
+      credit: credit(s.name) };
+  }
 
   // ---------- Escena de partida: la banda de la lista de canales de la lección de Montaje, ya sonando ----------
   // [nombre, color, fuente, fader, pan, necesita 48V, loop]. La fuente fija el nivel de entrada y es la que suena
@@ -182,7 +199,7 @@
   }
 
   const api = { OFF, NCH, NBUS, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
-    SOURCES, LOOPS, blank, copy, powered, inputPeak, clipping, anySolo, mixSnapshot, mixDiff, pack, unpack, describe };
+    SOURCES, LOOPS, SONGS, loopOf, blank, copy, powered, inputPeak, clipping, anySolo, mixSnapshot, mixDiff, pack, unpack, describe };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Estado = api;
 })();

@@ -173,5 +173,11 @@ check(c0.gain === 60 && c0.fader === s0.channels[0].fader && c0.name.length === 
 const text = E.describe(back);
 check(/Overhead/.test(text) && !/undefined|NaN/.test(text), 'modo profe sin huecos');
 
+// Canciones: cada una tiene todas las pistas de la banda
+for (const s of E.SONGS) for (const key of Object.keys(E.LOOPS).filter(k => E.LOOPS[k].track)) {
+  const info = E.loopOf(key, s.key), file = require('path').join(__dirname, '../isde/lessons', info.url);
+  check(require('fs').existsSync(file) && info.len === s.len && info.credit.includes(s.name), `${s.name}: falta ${key}`);
+}
+
 console.log(fail ? fail + ' fallos' : 'todo bien', count, 'comprobaciones');
 process.exitCode = fail ? 1 : 0;

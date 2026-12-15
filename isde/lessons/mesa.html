@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../../assets/consola/tokens.css?v=20261212">
-<link rel="stylesheet" href="../assets/mesa/mesa.css?v=20261214j">
+<link rel="stylesheet" href="../assets/mesa/mesa.css?v=20261215a">
 <script src="../../assets/contador.js"></script>
 </head>
 <body data-zone="faders">
@@ -19,6 +19,7 @@
   <p class="disclaimer">Simulador educativo no oficial, inspirado en la X32 · Audio: TELEFUNKEN Elektroakustik</p>
   <div class="actions">
     <button type="button" class="btn main" id="power">▶ Encender</button>
+    <label class="song" data-help="Qué canción toca la banda. La mesa y tus ajustes se quedan como están."><span>Canción</span><select id="song"></select></label>
     <label class="vol" data-help="Volumen de tus auriculares o altavoces. No cambia nada en la mesa."><span>Escucha</span><input type="range" id="volume" min="0" max="1" step="0.01"></label>
     <button type="button" class="btn guide-btn" id="guide" data-at="guide-btn" aria-pressed="false">¿Qué es cada zona?</button>
     <button type="button" class="btn" id="teacher" data-at="teacher-btn">Modo profe</button>
@@ -79,10 +80,10 @@
 <input type="file" id="file" hidden>
 
 <noscript><p>La mesa necesita JavaScript.</p></noscript>
-<script src="../assets/mesa/estado.js?v=20261214j"></script>
+<script src="../assets/mesa/estado.js?v=20261215a"></script>
 <script src="../assets/mesa/practicas.js?v=20261214j"></script>
 <script src="../assets/mesa/fuentes.js?v=20261214i"></script>
-<script src="../assets/mesa/audio.js?v=20261214j"></script>
-<script src="../assets/mesa/interfaz.js?v=20261214j"></script>
+<script src="../assets/mesa/audio.js?v=20261215a"></script>
+<script src="../assets/mesa/interfaz.js?v=20261215a"></script>
 </body>
 </html>

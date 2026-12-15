@@ -41,6 +41,8 @@ ul,ol{list-style:none}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
 .vol{display:flex;align-items:center;gap:6px;color:var(--mut);font:500 11px var(--mono);text-transform:lowercase}
 .vol input{width:80px;accent-color:var(--signal)}
+.song{display:flex;align-items:center;gap:6px;color:var(--mut);font:500 11px var(--mono);text-transform:lowercase}
+.song select{max-width:190px;padding:3px 4px;border:1px solid var(--line);border-radius:4px;background:#17181b;color:#e8e8e6;font:500 11px var(--mono)}
 .zones{display:none}
 .app{position:relative;flex:1;min-height:0;display:flex}
 /* La barra de ayuda: siempre dice qué es lo que estás tocando */
@@ -366,7 +368,8 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
   .actions{width:100%;gap:4px;margin:0}
   .actions .btn{padding:3px 5px;font-size:10px}
   .guide-btn{display:none}
-  .vol span{display:none}
+  .vol span,.song span{display:none}
+  .song select{max-width:104px}
   .vol input{width:36px}
   .zones{padding:3px 8px}
   .zones button{min-height:28px}

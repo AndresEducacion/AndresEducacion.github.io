@@ -651,7 +651,7 @@
         const file = M.fileName(i);
         mine.textContent = file ? 'Archivo: ' + file : 'Tu archivo de audio…';
         feed.value = file ? 'file' : t.feed;
-        credit.textContent = file ? 'El archivo solo está en este navegador; al recargar vuelve la fuente generada.' : E.LOOPS[t.feed]?.credit || '';
+        credit.textContent = file ? 'El archivo solo está en este navegador; al recargar vuelve la fuente generada.' : E.loopOf(t.feed, M.song())?.credit || '';
       },
       enc: isCh ? [
         { k: gainEnc() },
@@ -1340,6 +1340,12 @@
   });
   // El primer toque en la mesa la enciende: los navegadores no dejan sonar nada antes
   $('.app').addEventListener('pointerdown', () => { if (!powering) powerOn(); }, { once: true, capture: true });
+  const songs = $('#song');
+  for (const s of E.SONGS) { const o = el('option', '', s.name); o.value = s.key; songs.append(o); }
+  const chosen = store.get('cancion', null);
+  songs.value = E.SONGS.some(s => s.key === chosen) ? chosen : E.SONGS[0].key;
+  M.setSong(songs.value);
+  songs.addEventListener('change', () => { store.set('cancion', songs.value); M.setSong(songs.value); render(); });
   const volume = $('#volume');
   volume.value = store.get('volumen', .8);
   M.volume(+volume.value);

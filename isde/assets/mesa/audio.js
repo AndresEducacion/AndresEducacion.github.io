@@ -15,6 +15,10 @@ window.Motor = (() => {
   let channels = [], buses = [], main = null, out = null;
   const buffers = new Map();   // audio ya generado o cargado
   const files = [];            // archivo propio elegido en cada canal (no se guarda)
+  const loading = new Map();   // loops que se están descargando
+  let song = E.SONGS[0].key, turn = 0, changing = false;
+  // Con qué nombre se guarda un loop: el de la banda es distinto en cada canción
+  const tag = key => E.LOOPS[key]?.track ? key + '@' + song : key;
   const sample = new Float32Array(2048);
 
   const set = (param, v) => param.setTargetAtTime(v, ctx.currentTime, .012);
@@ -133,14 +137,19 @@ window.Motor = (() => {
     }
     return toBuffer(F.normalize(mono), audio.sampleRate);
   }
-  async function loop(key) {
-    if (!buffers.has(key)) {
-      const r = await fetch(E.LOOPS[key].url);
-      if (!r.ok) throw new Error(r.status);
-      // A 32 kHz: un minuto largo de catorce pistas cabe así en bastante menos memoria
-      buffers.set(key, await decode(await r.arrayBuffer(), new OfflineAudioContext(1, 1, 32000)));
-    }
-    return buffers.get(key);
+  async function fetchLoop(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    // A 32 kHz: un minuto largo de catorce pistas cabe así en bastante menos memoria
+    return decode(await r.arrayBuffer(), new OfflineAudioContext(1, 1, 32000));
+  }
+  function loop(key) {
+    const id = tag(key);
+    if (buffers.has(id)) return buffers.get(id);
+    if (!loading.has(id)) loading.set(id, fetchLoop(E.loopOf(key, song).url)
+      .then(buffer => { buffers.set(id, buffer); return buffer; })
+      .finally(() => loading.delete(id)));
+    return loading.get(id);
   }
   // start y len: el trozo que se repite (todo el audio si no se dice)
   function play(ch, buffer, { start = 0, len = buffer.duration } = {}) {
@@ -158,17 +167,39 @@ window.Motor = (() => {
   }
   async function source(i) {
     const c = state.channels[i], ch = channels[i];
-    const key = files[i] ? 'file:' + files[i].name : c.feed;
+    // Mientras se carga otra canción, sus pistas esperan para entrar todas a la vez
+    if (changing && !files[i] && E.LOOPS[c.feed]?.track) return;
+    const key = files[i] ? 'file:' + files[i].name : tag(c.feed);
     if (ch.key === key) return;
     ch.key = key;
     let buffer, region;
     try {
       buffer = files[i] ? files[i].buffer : c.feed === 'gen' ? synth(c.src) : await loop(c.feed);
-      if (!files[i]) region = E.LOOPS[c.feed];
+      if (!files[i]) region = E.loopOf(c.feed, song);
     } catch {
       buffer = synth(c.src);
     }
     if (ch.key === key) play(ch, buffer, region);
+  }
+
+  async function setSong(key) {
+    if (key === song) return;
+    song = key;
+    if (!channels.length) return;
+    const mine = ++turn;
+    changing = true;
+    for (const ch of channels) {
+      if (!ch.key.includes('@')) continue;
+      if (ch.src) { ch.src.stop(); ch.src.disconnect(); ch.src = null; }
+      ch.key = '';
+    }
+    // Se sueltan las otras canciones: cada una ocupa mucha memoria
+    for (const id of buffers.keys()) if (id.includes('@') && !id.endsWith('@' + key)) buffers.delete(id);
+    await Promise.allSettled(state.channels.filter(c => E.LOOPS[c.feed]?.track).map(c => loop(c.feed)));
+    if (mine !== turn) return;
+    changing = false;
+    t0 = ctx.currentTime + .25;
+    sync(state);
   }
 
   // ---------- Poner la mesa como diga el estado ----------
@@ -237,6 +268,7 @@ window.Motor = (() => {
 
   return {
     power, sync, levels, curve,
+    setSong, song: () => song,
     on: () => !!ctx && ctx.state === 'running',
     pause: () => ctx?.suspend(),
     resume: () => ctx?.resume(),
