@@ -209,6 +209,9 @@
 .pro.guide .deck .middle::after,.pro.guide .deck #bank-main::after{font-size:14px}
 .pro .deck .look{outline-width:6px!important}
 .pro.with-practice .practice{display:flex;position:static;width:324px;box-shadow:none}
+/* La cabecera cabe en una línea también dentro de la ventana de ISDE */
+.pro .actions{gap:4px}
+.pro .actions .btn{padding-inline:8px}
 .pro .narrow-note{display:none}
 @media (max-width:760px){
   .pro .narrow-note{display:block;padding:8px 12px;background:var(--paper);color:var(--mut);font-size:12px}

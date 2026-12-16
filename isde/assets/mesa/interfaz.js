@@ -103,9 +103,11 @@
     sync();
     return wrap;
   }
+  // La mesa a escala guarda lo suyo aparte: enseñarla no cambia la mezcla, las escenas ni el avance de la mesa normal
+  const PREFIX = document.body.classList.contains('pro') ? 'isde-mesa-pro-' : 'isde-mesa-';
   const store = {
-    get(k, d) { try { return JSON.parse(localStorage.getItem('isde-mesa-' + k)) ?? d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('isde-mesa-' + k, JSON.stringify(v)); } catch {} }
+    get(k, d) { try { return JSON.parse(localStorage.getItem(PREFIX + k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch {} }
   };
 
   // ---------- Ayudas ----------
