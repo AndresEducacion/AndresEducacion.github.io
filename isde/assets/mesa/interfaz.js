@@ -329,7 +329,9 @@
   // ---------- Capas y tiras de fader ----------
   // Como en la mesa: las capas cambian qué controlan los ocho faders de cada lado
   const LAYERS_IN = [['Inputs 1-8', 0], ['Inputs 9-16', 1], ['Inputs 17-24'], ['Inputs 25-32'], ['Aux In USB'], ['FX Returns'], ['Bus 1-8', 'bus'], ['Bus 9-16']];
-  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16'], ['Mtx 1-6 Main C']];
+  // La capa MTX / Main C y el DAW Remote solo están en la mesa a escala
+  const PRO = document.body.classList.contains('pro');
+  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16'], ['Mtx 1-6 Main C', PRO ? 'mtx' : undefined]];
 
   // Qué controla cada tira ahora mismo (depende de la capa y de Sends on Fader)
   function busTarget(n) {
@@ -361,7 +363,12 @@
       get: () => d.fader, set: v => { d.fader = v; }
     };
   }
-  const groupTarget = n => S.layerR === 'bus' ? busTarget(n) : S.layerR === 'dca' ? dcaTarget(n) : null;
+  // Main C: el fader del bus Mono, en la última posición de su capa (las seis Matrix no están)
+  const mcTarget = () => ({ t: 'mc', i: 0, num: 'M/C', obj: S.mc, noSel: true, noSolo: true, label: 'Fader del bus Mono/Center', get: () => S.mc.fader, set: v => { S.mc.fader = v; } });
+  // DAW Remote: los faders mandan en el programa de grabación; en la mesa no cambian nada
+  const daw = Array.from({ length: 8 }, (_, n) => ({ name: 'Pista ' + (n + 1), color: 'cy', fader: 0, mute: false, solo: false }));
+  const dawTarget = n => ({ t: 'daw', i: n, num: 'DAW ' + (n + 1), obj: daw[n], noSel: true, noSolo: true, label: `DAW Remote, pista ${n + 1}: no cambia la mesa`, get: () => daw[n].fader, set: v => { daw[n].fader = v; } });
+  const groupTarget = n => S.layerR === 'bus' ? busTarget(n) : S.layerR === 'dca' ? dcaTarget(n) : S.layerR === 'daw' ? dawTarget(n) : S.layerR === 'mtx' && n === 7 ? mcTarget() : null;
   const mainTarget = () => ({ t: 'main', i: 0, num: 'MAIN', obj: S.main, label: 'Fader Main LR', get: () => S.main.fader, set: v => { S.main.fader = v; } });
 
   const stripRefresh = [], stripLeds = [];
@@ -387,6 +394,7 @@
       node.classList.toggle('empty', !t);
       for (const b of [sel, solo, scribble, mute]) b.disabled = !t;
       solo.disabled = !t || !!t.noSolo;
+      sel.disabled = !t || !!t.noSel;
       sel.dataset.at = 'sel-' + at;
       solo.dataset.at = 'solo-' + at;
       slide.dataset.at = 'fader-' + at;
@@ -423,7 +431,7 @@
     layers('#layers-grp', LAYERS_GRP, 'layerR', 'grp');
     for (let n = 0; n < 8; n++) {
       buildStrip($('#bank-in .strips'), () => inputTarget(n), l => S.layerL === 'bus' ? l.bus[n] : l.ch[S.layerL * 8 + n]);
-      buildStrip($('#bank-grp .strips'), () => groupTarget(n), l => S.layerR === 'bus' ? l.bus[n] : E.OFF);
+      buildStrip($('#bank-grp .strips'), () => groupTarget(n), l => S.layerR === 'bus' ? l.bus[n] : S.layerR === 'mtx' && n === 7 ? l.mc : E.OFF);
     }
     buildStrip($('#bank-main .strips'), mainTarget, l => Math.max(...l.main));
     $('#sof').addEventListener('click', () => {
@@ -532,6 +540,7 @@
     ['utility', 'Utility', 'no está en el simulador'], ['scenes', 'Scenes']];
   const PAGES = [['overview', 'Home'], ['config', 'Config'], ['gate', 'Gate'], ['dyn', 'Dyn'], ['eq', 'EQ'], ['sends', 'Sends'], ['main', 'Main']];
   let screenKey = '', screenRefresh = () => {};
+  const screens = {};   // páginas que añade la mesa a escala
 
   function buildScreen() {
     CATS.forEach(([id, label, why]) => {
@@ -542,7 +551,7 @@
       b.disabled = !!why;
       $('#screen .cats').append(b);
     });
-    [['L', l => l.main[0]], ['R', l => l.main[1]], ['S', l => l.solo]].forEach(([name, read]) => {
+    [['L', l => l.main[0]], ['R', l => l.main[1]], ['S', l => l.solo > E.OFF ? l.solo : l.mc]].forEach(([name, read]) => {
       const m = el('div', 'm');
       m.append(meter(read), el('small', '', name));
       $('#screen .side-meters').append(m);
@@ -555,7 +564,7 @@
       screenKey = key;
       const page = $('#screen .page');
       page.textContent = '';
-      const made = ({ home: homeScreen, meters: metersScreen, mute: muteScreen, scenes: scenesScreen })[ui.tab](page) || {};
+      const made = ({ home: homeScreen, meters: metersScreen, mute: muteScreen, scenes: scenesScreen, ...screens })[ui.tab](page) || {};
       const knobs = encoders(made.enc || []);
       screenRefresh = () => { made.paint?.(); knobs(); };
     }
@@ -1037,12 +1046,11 @@
   function scenesScreen(page) {
     const list = el('div', 'slots');
     if (practice) page.append(el('p', 'note', 'Estás en un ejercicio: sal de él para guardar o cargar escenas.'));
-    const slots = () => { const s = store.get('escenas', []); return Array.isArray(s) ? s : []; };
     const paint = () => {
       list.textContent = '';
       const saved = slots();
       for (let n = 0; n < 6; n++) {
-        const slot = saved[n], row = el('div', 'slot');
+        const slot = saved[n], row = el('div', n === cursor ? 'slot here' : 'slot');
         const name = el('input');
         name.maxLength = 24;
         name.placeholder = 'Escena ' + (n + 1);
@@ -1063,12 +1071,35 @@
       }
     };
     const actions = el('div', 'row');
-    const initial = btn('key', 'Escena inicial', () => { replace(E.blank()); say('Mesa en la escena inicial.'); }, 'Vuelve a la escena con la que empieza la mesa.');
+    const initial = btn('key', 'Escena inicial', () => { previous = E.copy(S); replace(E.blank()); say('Mesa en la escena inicial.'); }, 'Vuelve a la escena con la que empieza la mesa.');
     const imp = btn('key', 'Importar JSON', importFile, 'Abre una escena exportada.');
     initial.disabled = imp.disabled = !!practice;
     actions.append(btn('key', 'Exportar JSON', exportFile, 'Descarga la mesa tal como está, para guardarla o entregarla.'), imp, initial);
     page.append(list, actions);
     paint();
+  }
+  // La posición elegida con Prev y Next, y la mesa de antes de la última carga (Undo)
+  let cursor = 0, previous = null;
+  const slots = () => { const s = store.get('escenas', []); return Array.isArray(s) ? s : []; };
+  function sceneStep(d) {
+    cursor = (cursor + d + 6) % 6;
+    ui.tab = 'scenes';
+    screenKey = '';
+    render();
+    say(`Escena ${cursor + 1}: ${slots()[cursor]?.nombre || 'vacía'}. Go la carga.`);
+  }
+  function sceneGo() {
+    if (practice) return say('Estás en un ejercicio: sal de él para cargar escenas.');
+    const slot = slots()[cursor];
+    if (!slot) return say(`La posición ${cursor + 1} está vacía: guarda en ella con Save.`);
+    load(slot, `Cargada «${slot.nombre}».`);
+  }
+  function undo() {
+    if (practice || !previous) return say('No hay ninguna carga de escena que deshacer.');
+    const back = previous;
+    previous = null;
+    replace(back);
+    say('Deshecha la última carga de escena.');
   }
   function replace(state) {
     state.channels.forEach((c, i) => { if (M.fileName(i)) M.dropFile(i); });
@@ -1077,7 +1108,7 @@
     changed();
   }
   function load(data, message) {
-    try { replace(E.unpack(data)); say(message); }
+    try { const next = E.unpack(data); previous = E.copy(S); replace(next); say(message); }
     catch (err) { say(err.message); }
   }
   function exportFile() {
@@ -1722,7 +1753,10 @@
   }
 
   // Lo que necesita la vista a escala (pro.js) para sus propios mandos
-  window.Mesa = { get state() { return S; }, get levels() { return lastLevels; }, changed, render, meter, onRender: f => hooks.push(f) };
+  window.Mesa = { get state() { return S; }, get levels() { return lastLevels; }, changed, render, meter, onRender: f => hooks.push(f),
+    ui, knob, lista, say, selCh, sceneStep, sceneGo, undo,
+    screen(name, build) { screens[name] = build; },
+    show(name) { ui.tab = name; screenKey = ''; render(); } };
 
   // ---------- Arranque ----------
   buildSurface();

@@ -12,7 +12,9 @@ window.Motor = (() => {
   const BIQUAD = { peq: 'peaking', lshv: 'lowshelf', hshv: 'highshelf', lcut: 'highpass', hcut: 'lowpass' };
 
   let ctx = null, ready = null, state = null, t0 = 0, volume = .8, worklets = true;
-  let channels = [], buses = [], main = null, out = null, ring = null;
+  let channels = [], buses = [], main = null, out = null, ring = null, mc = null;
+  // Escucha de control (Monitor y Dim) y Talkback. No forman parte de la escena
+  let monitorGain = 1, talk = null, talkCfg = null;
   // Lo más alto que llega a pitar un acople, a la entrada del micro: así suena fuerte pero no hace daño
   const RING_CAP = .005;
   const buffers = new Map();   // audio ya generado o cargado
@@ -80,7 +82,9 @@ window.Motor = (() => {
     post.connect(solo);
     mute.connect(fader).connect(pan).connect(lr);
     const sends = buses.map(b => { const g = gain(b.sum, 0); mute.connect(g); return g; });
-    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends, fb, an: analyser(clip), src: null, key: '', order: null };
+    const mono = gain(mc.sum, 0);
+    fader.connect(mono);
+    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends, mono, fb, an: analyser(clip), src: null, key: '', order: null };
   }
   // Coloca la dinámica antes o después de la EQ
   function route(ch, pre) {
@@ -98,7 +102,16 @@ window.Motor = (() => {
     ceiling.curve = new Float32Array([-1, 1]);
     master.connect(ceiling).connect(ctx.destination);
     out = { master, room: gain(master), phones: gain(master, 0) };
-    out.solo = gain(out.phones);
+    // El Solo pasa por el control de Monitor antes de llegar a los auriculares
+    out.mon = gain(out.phones, monitorGain);
+    out.solo = gain(out.mon);
+
+    // Bus Mono/Center: el altavoz central de la sala
+    const msum = gain(null), mcf = gain(out.room);
+    msum.channelCount = 1;
+    msum.channelCountMode = 'explicit';
+    msum.connect(mcf);
+    mc = { sum: msum, fader: mcf, an: analyser(mcf) };
 
     const sum = gain(null), mfader = gain(null);
     sum.channelCount = 2;
@@ -228,6 +241,7 @@ window.Motor = (() => {
     set(out.phones.gain, soloing ? 1 : 0);
     set(main.fader.gain, s.main.mute ? 0 : lin(s.main.fader));
     set(main.solo.gain, s.main.solo ? 1 : 0);
+    set(mc.fader.gain, s.mc.mute ? 0 : lin(s.mc.fader));
     s.buses.forEach((b, i) => {
       set(buses[i].fader.gain, b.mute ? 0 : lin(b.fader));
       set(buses[i].solo.gain, b.solo ? 1 : 0);
@@ -252,6 +266,7 @@ window.Motor = (() => {
       set(ch.pan.pan, c.pan / 100);
       set(ch.lr.gain, c.lr ? 1 : 0);
       set(ch.solo.gain, c.solo ? 1 : 0);
+      set(ch.mono.gain, c.mono ? lin(c.mlevel) : 0);
       c.sends.forEach((db, n) => set(ch.sends[n].gain, lin(db)));
     });
   }
@@ -267,6 +282,7 @@ window.Motor = (() => {
       channels = state.channels.map(() => buildChannel());
       t0 = ctx.currentTime + .25;
       sync(state);
+      paintTalk();
       return { worklets };
     })();
     ctx.resume();
@@ -282,9 +298,61 @@ window.Motor = (() => {
     if (!ctx || ctx.state !== 'running' || !channels.length) return null;
     return {
       ch: channels.map(c => db(c.an)), bus: buses.map(b => db(b.an)), main: main.an.map(db),
-      solo: E.anySolo(state) ? db(out.meter) : E.OFF,
+      solo: E.anySolo(state) ? db(out.meter) : E.OFF, mc: db(mc.an),
       gate: channels.map(c => ({ gr: c.gate.gr, open: c.gate.open })), comp: channels.map(c => c.comp.gr)
     };
+  }
+
+  // ---------- Talkback ----------
+  // No usa el micrófono del ordenador: una voz fingida (tres sílabas) que se repite mientras se habla
+  function voice() {
+    const rate = ctx.sampleRate, data = new Float32Array(Math.round(rate * 1.5));
+    const syllables = [[.05, .2, 140], [.32, .26, 125], [.72, .34, 112]];
+    const formants = f => [[700, 1], [1200, .6], [2600, .25]].reduce((t, [c, a]) => t + a * Math.exp(-(((f - c) / 220) ** 2)), .06);
+    for (const [at, len, hz] of syllables) {
+      const from = Math.round(at * rate), n = Math.round(len * rate);
+      for (let i = 0; i < n; i++) {
+        const env = Math.min(1, i / (rate * .02), (n - i) / (rate * .05));
+        let v = 0;
+        for (let h = 1; h <= 24; h++) v += formants(h * hz) / Math.sqrt(h) * Math.sin(2 * Math.PI * h * hz * i / rate);
+        data[from + i] = v * env;
+      }
+    }
+    return toBuffer(F.normalize(data));
+  }
+  function paintTalk() {
+    if (!channels.length || !talkCfg) return;
+    if (!talk) {
+      const level = gain(null, 0), src = ctx.createBufferSource();
+      src.buffer = voice();
+      src.loop = true;
+      src.connect(level);
+      src.start();
+      talk = { level, buses: buses.map(b => { const g = gain(b.sum, 0); level.connect(g); return g; }), main: gain(main.sum, 0) };
+      level.connect(talk.main);
+    }
+    set(talk.level.gain, talkCfg.on ? lin(talkCfg.level - 12) : 0);
+    talk.buses.forEach((g, i) => set(g.gain, talkCfg.buses[i] ? 1 : 0));
+    set(talk.main.gain, talkCfg.main ? 1 : 0);
+  }
+
+  // ---------- Grabar la mezcla de sala (el pendrive de la mesa) ----------
+  function record() {
+    if (!ctx || ctx.state !== 'running' || !channels.length || !window.MediaRecorder) return null;
+    const dest = ctx.createMediaStreamDestination(), chunks = [];
+    main.fader.connect(dest);
+    mc.fader.connect(dest);
+    const rec = new MediaRecorder(dest.stream);
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.start();
+    return () => new Promise(done => {
+      rec.onstop = () => {
+        main.fader.disconnect(dest);
+        mc.fader.disconnect(dest);
+        done(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })));
+      };
+      rec.stop();
+    });
   }
 
   // Espectro (para el RTA) de lo que está seleccionado: un canal después de su EQ, un bus o el Main
@@ -305,7 +373,9 @@ window.Motor = (() => {
   }
 
   return {
-    power, sync, levels, curve, spectrum,
+    power, sync, levels, curve, spectrum, record,
+    monitor(v) { monitorGain = v; if (out) set(out.mon.gain, v); },
+    talk(cfg) { talkCfg = cfg; if (ctx) paintTalk(); },
     setSong, song: () => song, degraded: () => degraded,
     on: () => !!ctx && ctx.state === 'running',
     pause: () => ctx?.suspend(),

@@ -85,44 +85,35 @@
   word('SIMULADOR NO OFICIAL', 640, 191, 'brand small');
   for (const [x, y] of [[207, 210], [325, 224], [452, 208], [207, 300], [330, 330], [207, 388], [456, 388], [513, 300], [207, 420], [207, 560], [207, 690], [489, 450], [489, 690], [850, 450], [850, 700], [330, 705], [620, 705]]) paint('screw', x - 4, y - 4, x + 4, y + 4);
 
-  // Mandos que están en la mesa pero el simulador no usa
-  const OFF = 'No está simulado: en la mesa real sí funciona.';
-  const hard = (x, y, w, h, text, name, cls = '') => {
-    const b = el('button', 'key dead ' + cls, name || text);
+  // Las teclas sueltas de la mesa. Aquí solo se colocan: lo que hacen está en pro-extra.js
+  const hard = (x, y, w, h, text, ctl, help, cls = '') => {
+    const b = el('button', 'key ' + cls, help.split(':')[0]);
     b.type = 'button';
-    b.dataset.help = `${name || text}: ${OFF}`;
-    b.setAttribute('aria-disabled', 'true');
+    b.dataset.ctl = ctl;
+    b.dataset.help = help;
+    b.setAttribute('aria-label', help.split(':')[0]);
     label(b, text);
     return art.appendChild(at(b, x, y, w, h));
   };
-  const deadKnob = (x, y, text, name) => {
-    const k = el('div', 'knob dead');
-    k.dataset.help = `${name}: ${OFF}`;
-    const dial = el('span', 'dial');
-    dial.style.setProperty('--a', '135deg');
-    k.append(dial, el('span', 'lbl', text));
-    return art.appendChild(at(k, x, y + 4, 40, 40));
-  };
-  hard(228, 219, 18, 13, 'TALK A');
-  hard(251, 219, 18, 13, 'TALK B');
-  deadKnob(283, 212, 'TALK LEVEL', 'Talk Level');
-  deadKnob(350, 212, 'MONITOR LEVEL', 'Monitor Level');
-  hard(382, 219, 18, 13, 'DIM');
-  hard(445, 224, 13, 10, 'VIEW', 'View de Monitor', 'mini');
+  hard(228, 219, 18, 13, 'TALK A', 'talk-a', 'Talk A: habla a los músicos, por sus monitores. Púlsalo otra vez para callar.');
+  hard(251, 219, 18, 13, 'TALK B', 'talk-b', 'Talk B: habla a la sala. Púlsalo otra vez para callar.');
+  hard(382, 219, 18, 13, 'DIM', 'dim', 'Dim: baja de golpe lo que escuchas con Solo. La sala no cambia.');
+  hard(445, 224, 13, 10, 'VIEW', 'view-monitor', 'View de Monitor: ajustes de Monitor y destinos del Talkback.', 'mini');
   paint('usb', 462, 205, 482, 216);
   word('DATA/AUDIO', 475, 221, 'small');
-  hard(501, 224, 13, 10, 'VIEW', 'View de USB', 'mini');
-  deadKnob(484, 283, 'LEVEL', 'Level del bus Mono');
-  hard(472, 312, 18, 13, 'MONO BUS');
-  hard(489, 425, 17, 15, '', 'DAW Remote');
-  hard(778, 334, 14, 13, 'LAYER ▲', 'Layer arriba', 'mini');
-  hard(778, 358, 14, 13, '▼', 'Layer abajo', 'mini');
-  hard(801, 420, 18, 13, 'UNDO');
-  hard(829, 420, 18, 13, 'GO', 'Go');
-  hard(801, 445, 14, 11, 'PREV', 'Escena anterior', 'mini');
-  hard(829, 445, 14, 11, 'NEXT', 'Escena siguiente', 'mini');
-  for (let n = 0; n < 8; n++) hard(801 + (n % 2) * 28, 511 + Math.floor(n / 2) * 24, 18, 13, String(n + 1), 'Assign ' + (n + 1));
-  hard(838, 606, 13, 10, 'VIEW', 'View de Assign', 'mini');
+  hard(501, 224, 13, 10, 'VIEW', 'view-usb', 'View de USB: graba la mezcla de sala y escúchala.', 'mini');
+  hard(472, 312, 18, 13, 'MONO BUS', 'mono', 'Mono Bus: manda el canal elegido también al altavoz central (M/C).');
+  hard(489, 425, 17, 15, '', 'daw', 'DAW Remote: los faders de la derecha pasan a mandar en el programa de grabación.');
+  hard(778, 334, 14, 13, 'LAYER ▲', 'layer-up', 'Layer arriba: pasa de capa en la pantalla (bandas de la EQ, bloques de Sends, vistas de Meters).', 'mini');
+  hard(778, 358, 14, 13, '▼', 'layer-down', 'Layer abajo: pasa de capa en la pantalla (bandas de la EQ, bloques de Sends, vistas de Meters).', 'mini');
+  hard(801, 420, 18, 13, 'UNDO', 'undo', 'Undo: deshace la última escena cargada.');
+  hard(829, 420, 18, 13, 'GO', 'go', 'Go: carga la escena elegida.');
+  hard(801, 445, 14, 11, 'PREV', 'prev', 'Prev: elige la escena anterior de la lista.', 'mini');
+  hard(829, 445, 14, 11, 'NEXT', 'next', 'Next: elige la escena siguiente de la lista.', 'mini');
+  for (let n = 0; n < 8; n++) hard(801 + (n % 2) * 28, 511 + Math.floor(n / 2) * 24, 18, 13, String(n + 1), 'assign' + n, `Assign ${n + 1}: hace lo que tú le asignes (View de Assign).`);
+  hard(838, 606, 13, 10, 'VIEW', 'view-assign', 'View de Assign: elige qué hace cada botón del 1 al 8.', 'mini');
+  // Los seis encoders de la pantalla siguen ahí aunque la página no los use
+  for (let n = 0; n < 6; n++) art.appendChild(at(el('div', 'stub'), 551 + (n * 62.333 + 31) / 2, 350, 19, 19));
 
   // Teclas de página de la pantalla: pasan a la pestaña de al lado
   [[-1, 809, '◀'], [1, 828, '▶']].forEach(([dir, x, sign]) => {
@@ -235,7 +226,7 @@
   const screen = box($('#screen'), 515, 174, 865, 395);
   box(screen.querySelector('.view-col'), 551, 212, 738, 318, screenAt);
   const lr = box(screen.querySelector('.side-meters'), 752, 217, 791, 308, screenAt);
-  lr.querySelectorAll('small').forEach(n => { n.textContent = { L: 'L', R: 'R', S: 'SOLO' }[n.textContent] || n.textContent; });
+  lr.querySelectorAll('small').forEach(n => { if (n.textContent === 'S') n.textContent = 'M/C'; });
   const HW_CATS = ['home', 'meters', 'routing', 'setup', 'library', 'effects', 'mute', 'utility'];
   screen.querySelectorAll('.cat').forEach(b => {
     const n = HW_CATS.indexOf(b.dataset.tab);
@@ -288,7 +279,10 @@
 
   // En «Diferencias», lo propio de esta vista (la ventana la abre antes interfaz.js)
   $('#diff').addEventListener('click', () => $('#dlg ul')?.prepend(el('li', '',
-    'En esta vista están dibujados, pero no simulados, Talkback, Monitor Level, Dim, USB, Mono Bus, DAW Remote, Layer, Undo, Go, Prev, Next, Assign y los View de Monitor y USB. El dibujo es aproximado y sin marcas.')));
+    'En esta vista: el Talkback no usa tu micrófono (suena una voz fingida); Monitor y Dim solo cambian lo que oyes con Solo; el pendrive graba en la memoria del navegador y se pierde al recargar; DAW Remote no controla ningún programa; de la capa MTX / Main C solo está el fader M/C. El dibujo es aproximado y sin marcas.')));
+
+  // Lo que necesita pro-extra.js para colocar sus mandos
+  window.Panel = { at, art };
 
   // ---------- Lo que cambia con la mesa ----------
   A.onRender(() => {

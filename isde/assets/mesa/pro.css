@@ -17,6 +17,8 @@
 .pro .deck .channel,.pro .deck .screen,.pro .deck .surface,.pro .deck .bank,.pro .deck .middle{display:block!important;padding:0!important;border:0!important;overflow:visible!important;
   background:none;box-shadow:none;pointer-events:none}
 .pro .deck .channel *,.pro .deck .screen *,.pro .deck .surface *{pointer-events:auto}
+/* Los bancos no capturan el ratón: debajo hay teclas (DAW Remote) */
+.pro .deck .surface .bank,.pro .deck .surface .middle{pointer-events:none}
 .pro .deck .sec,.pro .deck .sec-body,.pro .deck .row,.pro .deck .col,.pro .deck .bank-body,.pro .deck .strips,.pro .deck .layers,.pro .deck .lane,.pro .deck .foot,.pro .deck .cats{display:contents!important}
 .pro .deck .sec-head{display:contents}
 .pro .deck .sec-head h2,.pro .deck .sel-name,.pro .deck .bank-title{display:none}
@@ -67,10 +69,8 @@
   box-shadow:0 0 0 2.5px #141517,0 0 17px 5px rgba(255,212,31,.55),inset 0 0 7px rgba(255,255,255,.8)}
 .pro .deck .key.mute[aria-pressed=true],.pro .deck .key.red[aria-pressed=true],.pro .deck .key.mgkey[aria-pressed=true]{background:radial-gradient(ellipse at 50% 45%,#ffd9d5,#ff5d52 55%,#d81e15);
   box-shadow:0 0 0 2.5px #141517,0 0 17px 5px rgba(255,69,58,.55),inset 0 0 7px rgba(255,255,255,.6)}
-.pro .deck .key.dead{cursor:help}
-.pro .deck .key.dead:hover{box-shadow:0 0 0 2.5px #141517,0 6px 6px rgba(0,0,0,.42),inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.75)!important}
 .pro .deck .view,.pro .deck .key.mini,.pro .deck .cat.to-scenes{border-radius:4px}
-.pro .deck #clear-solo{font-size:0;opacity:1}
+.pro .deck #clear-solo{z-index:1;font-size:0;opacity:1}
 /* Category y Page Select de la pantalla: teclas oscuras con el nombre dentro */
 .pro .deck .cat:not(.to-scenes){display:flex;align-items:center;justify-content:center;border-radius:5px;color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;
   background:linear-gradient(rgba(255,255,255,.16),transparent 30%),linear-gradient(#4a4d52,#2b2d30);box-shadow:0 0 0 2px #000,0 4px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.4)}
@@ -79,7 +79,6 @@
 /* ---------- Encoders: corona de pilotos alrededor de un mando estriado ---------- */
 .pro .deck .knob{width:auto;gap:2px;justify-content:flex-start}
 .pro .deck .knob[aria-disabled=true]{opacity:.55}
-.pro .deck .knob.dead{cursor:help}
 .pro .deck .dial,.pro .deck .sec .dial,.pro .deck .channel .dial{--a:0deg;position:relative;flex:none;width:72px;height:72px;border-radius:50%;
   background:radial-gradient(circle at 50% 61%,rgba(0,0,0,.62) 0 33%,transparent 49%)}
 /* Los pilotos: la posición de cada punto la calcula pro.js (--dots) */
@@ -99,7 +98,11 @@
 .pro .art .knob{position:absolute;display:flex;flex-direction:column;align-items:center}
 .pro .art .knob .dial{width:52px;height:52px}
 .pro .deck .art .knob .dial::after{inset:9px;left:9px;top:9px;background-position:50% 3px,center,center;background-size:3px 10px,auto,auto}
-.pro .art .knob.phones{cursor:ns-resize;touch-action:none}
+.pro .art .knob{cursor:ns-resize;touch-action:none}
+.pro .deck .art .knob .val{position:absolute;left:50%;top:-14px;z-index:5;display:none;transform:translateX(-50%);padding:3px 8px;border-radius:4px;background:#000;color:#fff;font:600 16px/1.2 var(--mono);white-space:nowrap;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.pro .deck .art .knob:hover .val,.pro .deck .art .knob:focus .val,.pro .deck .art .knob:active .val{display:block}
+/* Los encoders de la pantalla, cuando la página no los usa */
+.pro .stub{border-radius:50%;background:radial-gradient(circle,#4a4d52 0,#35383c 52%,#0e0f10 60%,transparent 62%),repeating-conic-gradient(#33363a 0 6deg,#0f1011 6deg 12deg);box-shadow:0 0 0 1.5px #050506,0 7px 9px rgba(0,0,0,.65)}
 
 /* Los tipos de filtro, cada uno con el dibujo de su curva */
 .pro .deck .modes{display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:5px 2px;border-radius:5px;background:#0e0f11;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);opacity:1}
@@ -184,6 +187,19 @@
 .pro .deck .fader:not([aria-disabled=true]):hover .cap{box-shadow:0 0 0 2px #fff,0 12px 12px rgba(0,0,0,.55),0 3px 0 #101113}
 .pro .deck .fader:active .cap{transition:none}
 .pro .deck .strip.sofing .cap{box-shadow:0 0 0 2px var(--amber),0 0 16px 5px rgba(255,170,32,.5),0 12px 12px rgba(0,0,0,.55)}
+
+/* ---------- Grabando, DAW y las páginas que añade esta vista ---------- */
+.pro .dot-led.on{background:#ff5348;box-shadow:0 0 9px 2px #ff453a;animation:rec .7s steps(1,end) infinite alternate}
+@keyframes rec{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pro .dot-led.on{animation:none}}
+.pro .page .assigns{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.pro .page .assigns label{display:flex;align-items:center;gap:6px;min-width:0}
+.pro .page .assigns .lista{flex:1;min-width:0}
+.pro .page .assigns .lista-btn{max-width:none}
+.pro .page .talk-row{display:flex;align-items:center;gap:3px}
+.pro .page .talk-row>span{flex:none;width:52px;color:var(--mut);font:500 10px/1 var(--mono);text-transform:lowercase}
+.pro .page .choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pro .page .slot.here{box-shadow:inset 3px 0 0 var(--amber);padding-left:6px}
 
 /* ---------- Botones de cámara ---------- */
 .pro .cams{display:flex;gap:4px;margin-right:10px;padding-right:10px;border-right:1px solid var(--edge)}

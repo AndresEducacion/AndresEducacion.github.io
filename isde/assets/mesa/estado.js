@@ -98,6 +98,7 @@
     eq: { on: true, bands: BANDS.map(([type, f]) => ({ type, f, g: 0, q: 1 })) },
     dyn: { on: false, pre: false, thr: -20, ratio: 3, att: 10, hold: 10, rel: 150, makeup: 0 },
     pan, fader, mute: false, solo: false, lr: true, sends: Array(NBUS).fill(OFF),
+    mono: false, mlevel: 0,   // envío al bus Mono/Center (M/C) y su nivel
     dca: Array(NDCA).fill(false), mg: Array(NMG).fill(false)   // a qué DCA y a qué Mute Groups pertenece
   });
 
@@ -106,6 +107,7 @@
       channels: PATCH.map(channel),
       buses: BUSES.map(([name, color]) => ({ name, color, fader: 0, mute: false, solo: false })),
       main: { name: 'Main LR', color: 'wh', fader: 0, mute: false, solo: false },
+      mc: { name: 'Mono/C', color: 'wh', fader: 0, mute: false, solo: false },
       dca: Array.from({ length: NDCA }, (_, i) => ({ name: 'DCA ' + (i + 1), color: 'off', fader: 0, mute: false })),
       mg: Array.from({ length: NMG }, (_, i) => ({ name: 'MG ' + (i + 1), color: 'off', on: false })),
       sel: { t: 'ch', i: 0 }, layerL: 0, layerR: 'bus', sof: false,
@@ -180,11 +182,12 @@
   }
 
   // ---------- La mezcla de sala: para comprobar que una mezcla de monitor no la ha movido ----------
-  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, ch: s.channels.map((c, i) => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr, eff: effFader(s, i), silent: muted(s, i) })) });
+  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, mc: { fader: s.mc.fader, mute: s.mc.mute }, ch: s.channels.map((c, i) => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr, mono: c.mono, mlevel: c.mlevel, eff: effFader(s, i), silent: muted(s, i) })) });
   function mixDiff(s, snap) {
     const out = [];
     const db = (who, was, now) => { if (Math.abs(was - now) > .6) out.push(`el fader ${who} estaba en ${fmtDb(was)} y está en ${fmtDb(now)}`); };
     db('Main', snap.main.fader, s.main.fader);
+    if (s.channels.some(c => c.mono) && (snap.mc.mute !== s.mc.mute || Math.abs(snap.mc.fader - s.mc.fader) > .6)) out.push('has cambiado el bus Mono/C');
     if (snap.main.mute !== s.main.mute) out.push('has cambiado el Mute del Main');
     s.channels.forEach((c, i) => {
       const w = snap.ch[i], who = `del canal ${i + 1} (${c.name})`;
@@ -194,6 +197,7 @@
       if (Math.abs(w.fader - c.fader) <= .6 && Math.abs(w.eff - effFader(s, i)) > .6) out.push(`con tus DCA, el canal ${i + 1} (${c.name}) ha pasado de ${fmtDb(w.eff)} a ${fmtDb(effFader(s, i))}`);
       if (Math.abs(w.pan - c.pan) > 2) out.push(`has cambiado el Pan ${who}`);
       if (w.lr !== c.lr) out.push(`has cambiado el envío a LR ${who}`);
+      if (w.mono !== c.mono || (c.mono && Math.abs(w.mlevel - c.mlevel) > .6)) out.push(`has cambiado el Mono Bus ${who}`);
     });
     return out;
   }
@@ -233,6 +237,7 @@
       c.dyn.on = bool(f.dyn?.on, c.dyn.on); c.dyn.pre = bool(f.dyn?.pre, c.dyn.pre);
       for (const k in RANGES.dyn) c.dyn[k] = num(f.dyn?.[k], RANGES.dyn[k], c.dyn[k]);
       c.pan = num(f.pan, RANGES.pan, c.pan); c.lr = bool(f.lr, c.lr);
+      c.mono = bool(f.mono, c.mono); c.mlevel = num(f.mlevel, RANGES.fader, c.mlevel);
       c.sends = c.sends.map((d, n) => num(f.sends?.[n], RANGES.fader, d));
       c.dca = c.dca.map((d, n) => bool(f.dca?.[n], d)); c.mg = c.mg.map((d, n) => bool(f.mg?.[n], d));
     });
@@ -241,6 +246,8 @@
     s.buses.forEach((b, i) => strip(b, from.buses?.[i]));
     strip(s.main, from.main);
     s.main.name = 'Main LR';
+    strip(s.mc, from.mc);
+    s.mc.name = 'Mono/C';
     return s;
   }
 
@@ -263,6 +270,7 @@
       if (c.dyn.on) out.push(`  Dynamics (${c.dyn.pre ? 'PRE' : 'POST'} EQ): threshold ${fmtDb(c.dyn.thr)}, ratio ${c.dyn.ratio}:1, attack ${Math.round(c.dyn.att)} ms, hold ${Math.round(c.dyn.hold)} ms, release ${Math.round(c.dyn.rel)} ms, make-up ${fmtDb(c.dyn.makeup)}`);
       const sends = c.sends.map((v, n) => v > OFF ? `Bus ${n + 1} ${fmtDb(v)}` : '').filter(Boolean);
       if (sends.length) out.push('  Envíos: ' + sends.join(' · '));
+      if (c.mono) out.push(`  Mono Bus: ${fmtDb(c.mlevel)}`);
     });
     return out.join('\n');
   }
