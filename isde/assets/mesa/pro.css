@@ -1,12 +1,14 @@
 /* La mesa a escala. Se carga después de mesa.css: aquí cada mando va en su sitio (las posiciones las pone pro.js)
-   y toma el aspecto de la superficie real: chasis gris oscuro, serigrafía blanca y teclas de goma que se iluminan. */
-.pro{--panel:#35373b;--plate-hw:#4a4d52;--silk:#eceeea;--rubber:#b9bcbf;--amber:#ffb32e;--yellow:#ffd21f;--red:#ff453a}
+   y toma el aspecto de la superficie real: chapa gris oscura con grano, laterales curvos de metal, serigrafía clara,
+   teclas de goma que se iluminan, encoders con corona de pilotos, faders y pantalla tras un cristal. */
+.pro{--silk:#e6e8ea;--amber:#ffb32e;--yellow:#ffd21f;--red:#ff453a;--plate-a:#4a4d53;--plate-b:#3f4247;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --brush:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .012' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .28 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
-.pro .desk{display:block!important;position:relative;flex:1;min-width:0;padding:0;overflow:hidden;background:#111214;touch-action:none}
+.pro .desk{display:block!important;position:relative;flex:1;min-width:0;padding:0;overflow:hidden;background:radial-gradient(120% 95% at 50% 22%,#282b31,#121316 58%,#08090a);touch-action:none}
 .pro .desk>*{display:block!important}
 .pro .zones{display:none!important}
-.pro .deck{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:26px;background:var(--panel);
-  box-shadow:0 40px 80px rgba(0,0,0,.7),inset 0 2px 0 rgba(255,255,255,.12);transition:transform .35s ease}
+.pro .deck{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .35s ease}
 .pro .deck.panning{transition:none;cursor:grabbing}
 .pro .art{position:absolute;inset:0}
 .pro .hw{position:absolute!important;margin:0!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;box-sizing:border-box}
@@ -20,73 +22,111 @@
 .pro .deck .sec-head h2,.pro .deck .sel-name,.pro .deck .bank-title{display:none}
 .pro .deck .channel.off .hw{opacity:.45;pointer-events:none}
 
-/* ---------- Piezas fijas ---------- */
-.pro .cheek{background:linear-gradient(90deg,#0c0d0f,#26282b 55%,#17181a);box-shadow:inset 0 0 0 1px #000}
-.pro .cheek.left{border-radius:26px 6px 6px 26px}
-.pro .cheek.right{border-radius:6px 26px 26px 6px;transform:scaleX(-1)}
-.pro .vent{border-radius:8px;background:radial-gradient(circle,#0a0a0b 2.6px,transparent 3.2px) 0 0/10px 10px}
-.pro .rest{border-radius:0 0 18px 18px;background:linear-gradient(#303236,#222427);box-shadow:inset 0 2px 0 rgba(255,255,255,.08)}
-.pro .plate{border-radius:12px;background:var(--plate-hw);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 1px 2px rgba(0,0,0,.4)}
-.pro .housing{border-radius:22px;background:linear-gradient(#1b1c1e,#0c0c0d);box-shadow:0 8px 18px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.14),inset 0 0 0 10px #232427}
-.pro .glass{border-radius:8px;background:#050506;box-shadow:inset 0 0 0 2px #3a3c40}
-.pro .screw{border-radius:50%;background:radial-gradient(circle,#c9ccce,#6f7275);box-shadow:0 1px 2px rgba(0,0,0,.6)}
-.pro .screw::before{content:"×";position:absolute;inset:0;color:#2a2b2d;font:700 14px/15px var(--mono);text-align:center}
-.pro .usb{border:3px solid #9a9da0;border-radius:3px;background:#050505}
-.pro .silk{display:flex;align-items:center;justify-content:center;color:var(--silk);font:700 11px/1 var(--sans);letter-spacing:.06em;white-space:nowrap;pointer-events:none}
+/* ---------- Chasis y piezas fijas ---------- */
+.pro .base{border-radius:10px;background:var(--grain),linear-gradient(168deg,#3f4248 0,#34373c 46%,#2b2e32);
+  box-shadow:0 34px 70px rgba(0,0,0,.75),0 6px 14px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.17),inset 0 -4px 0 rgba(0,0,0,.45)}
+/* Los laterales: metal cepillado, redondeado por fuera */
+.pro .cheek{border-radius:80px 5px 5px 80px/250px 5px 5px 250px;
+  background:var(--brush),linear-gradient(90deg,#34373a 0,#8f9499 14%,#b4b8bd 27%,#84888d 52%,#64686d 80%,#404347 93%,#1b1c1e);
+  box-shadow:-10px 26px 44px rgba(0,0,0,.6),inset 0 3px 2px rgba(255,255,255,.34),inset 0 -8px 12px rgba(0,0,0,.45),inset 8px 0 10px rgba(0,0,0,.3)}
+.pro .cheek::after{content:"";position:absolute;right:17px;top:90px;bottom:90px;width:3px;border-radius:2px;background:rgba(0,0,0,.34);box-shadow:1px 0 0 rgba(255,255,255,.28)}
+.pro .cheek.right{transform:scaleX(-1)}
+.pro .vent{border-radius:8px;background:radial-gradient(circle,#050506 2.3px,#17181a 2.9px,rgba(255,255,255,.16) 3.4px,transparent 4px) 0 0/10px 10px}
+.pro .rest{border-radius:4px 4px 10px 10px;background:var(--grain),linear-gradient(#53575d 0,#383b40 9%,#25272a 62%,#17181a);
+  box-shadow:0 -3px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -10px 16px rgba(0,0,0,.45)}
+.pro .plate{border-radius:13px;background:var(--grain),linear-gradient(var(--plate-a),var(--plate-b));
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.19),0 0 0 1px rgba(0,0,0,.35),0 3px 7px rgba(0,0,0,.35)}
+.pro .slot{border-radius:9px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.085)}
+.pro .housing{border-radius:24px;background:linear-gradient(#24262a,#0e0f10 60%,#17181a);
+  box-shadow:0 18px 30px rgba(0,0,0,.6),0 0 0 2px #101113,inset 0 3px 1px rgba(255,255,255,.2),inset 0 -5px 4px rgba(0,0,0,.6),inset 0 0 0 9px rgba(255,255,255,.035),inset 0 0 0 10px #0b0b0c}
+.pro .glass{border-radius:9px;background:#040405;box-shadow:0 0 0 2px #000,0 0 0 3.5px rgba(255,255,255,.14),inset 0 0 22px rgba(0,0,0,.9)}
+/* El reflejo del cristal, por encima de lo que enseña la pantalla */
+.pro .glare{z-index:2;border-radius:9px;pointer-events:none;background:linear-gradient(113deg,rgba(255,255,255,.075) 0 19%,rgba(255,255,255,.028) 19% 34%,transparent 34%)}
+.pro .screw{border-radius:50%;background:radial-gradient(circle,#1b1c1e 0 27%,#d4d7da 33%,#8a8e92 62%,#45474b);box-shadow:0 1px 3px rgba(0,0,0,.65),0 0 0 2px rgba(0,0,0,.25)}
+.pro .usb{border:3px solid #a7abaf;border-radius:3px;background:linear-gradient(#000 55%,#c9ccd0 55% 68%,#000 68%);box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.pro .dot-led{border-radius:50%;background:#1d3a27;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6)}
+.pro .mic{background:radial-gradient(circle,#000 2px,rgba(255,255,255,.22) 2.8px,transparent 3.4px) 0 0/8px 8px}
+.pro .bracket{border:2px solid var(--silk);border-right:0;border-radius:3px 0 0 3px;opacity:.8}
+.pro .silk{display:flex;align-items:center;justify-content:center;color:var(--silk);font:700 11px/1 var(--sans);letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.7);pointer-events:none}
 .pro .silk.head{font-size:13px}
 .pro .silk.small{font-size:9px}
+.pro .silk.scale-mark{font-size:8px;letter-spacing:0;color:#c3c7cb}
 .pro .silk.brand{font:italic 800 17px/1 var(--sans);letter-spacing:.02em}
-.pro .silk.brand.small{font-size:11px;letter-spacing:.3em;color:#8d9094}
+.pro .silk.brand.small{font-size:11px;letter-spacing:.34em;color:#80848a;text-shadow:0 1px 0 rgba(255,255,255,.08)}
 
-/* ---------- Teclas de goma, con su rótulo debajo ---------- */
-.pro .deck .key,.pro .deck .view,.pro .deck .cat{display:block;padding:0;overflow:visible;border:2px solid #17181a;border-radius:5px;font-size:0;
-  background:linear-gradient(#d4d7d9,var(--rubber) 55%,#94979b);box-shadow:0 3px 4px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.6);opacity:1;text-decoration:none}
-.pro .deck .key:hover:not(:disabled),.pro .deck .view:hover,.pro .deck .cat:hover:not(:disabled){border-color:#fff}
-.pro .deck .key:active:not(:disabled),.pro .deck .view:active,.pro .deck .cat:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 2px rgba(0,0,0,.6)}
-.pro .deck [data-label]::after{content:attr(data-label);position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.03em;white-space:pre;text-align:center;text-transform:uppercase;pointer-events:none}
-.pro .deck .key[aria-pressed=true],.pro .deck .view[aria-pressed=true]{background:radial-gradient(circle,#fff3cf,var(--amber) 75%);border-color:#17181a;box-shadow:0 0 14px 3px rgba(255,179,46,.6)}
-.pro .deck .key.solo[aria-pressed=true],.pro .deck.soloing #clear-solo{background:radial-gradient(circle,#fffbe0,var(--yellow) 75%);box-shadow:0 0 14px 3px rgba(255,210,31,.65)}
-.pro .deck .key.mute[aria-pressed=true],.pro .deck .key.red[aria-pressed=true],.pro .deck .key.mgkey[aria-pressed=true]{background:radial-gradient(circle,#ffc4bf,var(--red) 75%);box-shadow:0 0 14px 3px rgba(255,69,58,.65)}
+/* ---------- Teclas de goma, cada una en su hueco y con el rótulo debajo ---------- */
+.pro .deck .key,.pro .deck .view,.pro .deck .cat{display:block;padding:0;overflow:visible;border:0;border-radius:6px;font-size:0;opacity:1;text-decoration:none;
+  background:linear-gradient(rgba(255,255,255,.42),transparent 24%),linear-gradient(#c3c7cb,#a5a9ae 68%,#888c92);
+  box-shadow:0 0 0 2.5px #141517,0 6px 6px rgba(0,0,0,.42),inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,.14)}
+.pro .deck .key:hover:not(:disabled),.pro .deck .view:hover,.pro .deck .cat:hover:not(:disabled){box-shadow:0 0 0 2.5px #fff,0 6px 6px rgba(0,0,0,.42),inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.75)}
+.pro .deck .key:active:not(:disabled),.pro .deck .view:active,.pro .deck .cat:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 2.5px #141517,0 2px 2px rgba(0,0,0,.45),inset 0 2px 3px rgba(0,0,0,.3)}
+.pro .deck [data-label]::after{content:attr(data-label);position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.03em;white-space:pre;text-align:center;text-transform:uppercase;text-shadow:0 1px 1px rgba(0,0,0,.7);pointer-events:none}
+.pro .deck .key[aria-pressed=true],.pro .deck .view[aria-pressed=true]{background:radial-gradient(ellipse at 50% 45%,#fff8de,#ffc552 55%,#e79212);
+  box-shadow:0 0 0 2.5px #141517,0 0 17px 5px rgba(255,170,32,.5),inset 0 0 7px rgba(255,255,255,.75),inset 0 -3px 0 rgba(120,60,0,.25)}
+.pro .deck .key.solo[aria-pressed=true],.pro .deck.soloing #clear-solo{background:radial-gradient(ellipse at 50% 45%,#fffdea,#ffe04a 55%,#e5b400);
+  box-shadow:0 0 0 2.5px #141517,0 0 17px 5px rgba(255,212,31,.55),inset 0 0 7px rgba(255,255,255,.8)}
+.pro .deck .key.mute[aria-pressed=true],.pro .deck .key.red[aria-pressed=true],.pro .deck .key.mgkey[aria-pressed=true]{background:radial-gradient(ellipse at 50% 45%,#ffd9d5,#ff5d52 55%,#d81e15);
+  box-shadow:0 0 0 2.5px #141517,0 0 17px 5px rgba(255,69,58,.55),inset 0 0 7px rgba(255,255,255,.6)}
 .pro .deck .key.dead{cursor:help}
-.pro .deck .key.dead:hover{border-color:#17181a!important}
+.pro .deck .key.dead:hover{box-shadow:0 0 0 2.5px #141517,0 6px 6px rgba(0,0,0,.42),inset 0 -3px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.75)!important}
 .pro .deck .view,.pro .deck .key.mini,.pro .deck .cat.to-scenes{border-radius:4px}
 .pro .deck #clear-solo{font-size:0;opacity:1}
-/* Category y Page Select: teclas oscuras con el nombre dentro */
-.pro .deck .cat:not(.to-scenes){display:flex;align-items:center;justify-content:center;border:2px solid #000;background:linear-gradient(#55585d,#35373b);color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase}
-.pro .deck .cat:not(.to-scenes)[aria-pressed=true]{background:var(--amber);color:#1b1200;box-shadow:0 0 12px 2px rgba(255,179,46,.55)}
+/* Category y Page Select de la pantalla: teclas oscuras con el nombre dentro */
+.pro .deck .cat:not(.to-scenes){display:flex;align-items:center;justify-content:center;border-radius:5px;color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;
+  background:linear-gradient(rgba(255,255,255,.16),transparent 30%),linear-gradient(#4a4d52,#2b2d30);box-shadow:0 0 0 2px #000,0 4px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.4)}
+.pro .deck .cat:not(.to-scenes)[aria-pressed=true]{color:#1b1200;background:linear-gradient(#ffd27a,#f2a11f);box-shadow:0 0 0 2px #000,0 0 14px 3px rgba(255,170,32,.5),inset 0 1px 0 rgba(255,255,255,.6)}
 
-/* ---------- Encoders: corona de pilotos y mando de goma ---------- */
+/* ---------- Encoders: corona de pilotos alrededor de un mando estriado ---------- */
 .pro .deck .knob{width:auto;gap:2px;justify-content:flex-start}
 .pro .deck .knob[aria-disabled=true]{opacity:.55}
 .pro .deck .knob.dead{cursor:help}
 .pro .deck .dial,.pro .deck .sec .dial,.pro .deck .channel .dial{--a:0deg;position:relative;flex:none;width:72px;height:72px;border-radius:50%;
-  background:conic-gradient(from 225deg,var(--amber) var(--a),#1d1e20 var(--a) 270deg,transparent 270deg)}
-/* La corona se parte en pilotos sueltos */
-.pro .deck .dial::before{content:"";position:absolute;inset:-1px;border-radius:50%;background:repeating-conic-gradient(from 221deg,transparent 0 8deg,var(--plate-hw) 8deg 22.5deg);box-shadow:none}
-.pro .deck .dial::after,.pro .deck .sec .dial::after,.pro .deck .channel .dial::after{content:"";position:absolute;inset:11px;left:11px;top:11px;width:auto;height:auto;border-radius:50%;
-  background:linear-gradient(#fff,#fff) 50% 5px/4px 13px no-repeat,radial-gradient(circle,#8b8f94 0 45%,#5c5f64 46% 62%,#2b2d30 63%);box-shadow:0 0 0 2px #111,0 5px 8px rgba(0,0,0,.6);
+  background:radial-gradient(circle at 50% 61%,rgba(0,0,0,.62) 0 33%,transparent 49%)}
+/* Los pilotos: la posición de cada punto la calcula pro.js (--dots) */
+.pro .deck .dial::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 219deg,var(--amber) calc(var(--a) + 12deg),#16171a 0 282deg,transparent 0);
+  -webkit-mask:var(--dots);mask:var(--dots);box-shadow:none}
+.pro .deck .dial::after,.pro .deck .sec .dial::after,.pro .deck .channel .dial::after,.pro .deck .enc .dial::after{content:"";position:absolute;inset:12px;left:12px;top:12px;width:auto;height:auto;border-radius:50%;
+  background:linear-gradient(#fff,#fff) 50% 4px/3.5px 13px no-repeat,
+    radial-gradient(circle,#6a6e74 0,#484b50 52%,#2a2c2f 58%,#0e0f10 61%,transparent 63%),
+    repeating-conic-gradient(#33363a 0 6deg,#0f1011 6deg 12deg);
+  box-shadow:0 0 0 1.5px #050506,inset 0 0 0 1px rgba(255,255,255,.2);
   transform:rotate(calc(225deg + var(--a)));transform-origin:50% 50%}
-.pro .deck .knob .lbl{max-width:none;overflow:visible;color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.03em}
+.pro .deck .knob:hover .dial::after{box-shadow:0 0 0 2px #fff,inset 0 0 0 1px rgba(255,255,255,.2)}
+.pro .deck .knob .lbl{max-width:none;overflow:visible;color:var(--silk);font:700 9px/1 var(--sans);letter-spacing:.03em;text-shadow:0 1px 1px rgba(0,0,0,.7)}
 /* El valor solo se ve al tocar el mando: en la mesa se lee en la pantalla */
-.pro .deck .channel .knob .val{position:absolute;left:50%;top:-10px;z-index:5;display:none;transform:translateX(-50%);padding:3px 8px;border-radius:4px;background:#000;color:#fff;font:600 16px/1.2 var(--mono);white-space:nowrap}
+.pro .deck .channel .knob .val{position:absolute;left:50%;top:-12px;z-index:5;display:none;transform:translateX(-50%);padding:3px 8px;border-radius:4px;background:#000;color:#fff;font:600 16px/1.2 var(--mono);white-space:nowrap;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 .pro .deck .channel .knob:hover .val,.pro .deck .channel .knob:focus .val,.pro .deck .channel .knob:active .val{display:block}
 .pro .art .knob{position:absolute;display:flex;flex-direction:column;align-items:center}
 .pro .art .knob .dial{width:52px;height:52px}
-.pro .art .knob .dial::after{inset:8px;left:8px;top:8px}
+.pro .deck .art .knob .dial::after{inset:9px;left:9px;top:9px;background-position:50% 3px,center,center;background-size:3px 10px,auto,auto}
 .pro .art .knob.phones{cursor:ns-resize;touch-action:none}
 
-/* Lista de tipos de filtro y columnas de pilotos */
-.pro .deck .modes{display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:6px 2px;border-radius:5px;background:#151618;opacity:1}
-.pro .deck .modes span{color:#777b80;font:700 8px/1.2 var(--sans);text-align:center}
-.pro .deck .modes span.on{color:var(--amber);text-shadow:0 0 6px var(--amber)}
-.pro .deck .ladder{border-radius:2px;background:#0b0b0c;-webkit-mask:repeating-linear-gradient(#000 0 6px,transparent 6px 9px);mask:repeating-linear-gradient(#000 0 6px,transparent 6px 9px)}
-.pro .deck .ladder::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.13)}
-.pro .deck .ladder .hold{display:none}
-.pro .deck .ladder.gr .fill{background:var(--amber);clip-path:inset(0 0 calc((1 - var(--l)) * 100%) 0)}
-.pro .deck .ladder-marks{display:flex;flex-direction:column;justify-content:space-between;color:var(--silk);font:700 7.5px/1 var(--sans);pointer-events:none}
+/* Los tipos de filtro, cada uno con el dibujo de su curva */
+.pro .deck .modes{display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:5px 2px;border-radius:5px;background:#0e0f11;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);opacity:1}
+.pro .deck .modes span{display:flex;flex-direction:column;align-items:center;gap:1px;color:#6c7076;font:700 7px/1 var(--sans);text-align:center}
+.pro .deck .modes span::before{content:"";width:22px;height:10px;background:currentColor;
+  -webkit-mask:var(--curve) center/contain no-repeat;mask:var(--curve) center/contain no-repeat}
+.pro .deck .modes span:nth-child(1){--curve:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M1 3H11C16 3 18 5 20 10' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")}
+.pro .deck .modes span:nth-child(2){--curve:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M1 8H8C12 8 12 2 15 2H21' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")}
+.pro .deck .modes span:nth-child(3){--curve:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M1 8H6C9 8 9 2 11 2S13 8 16 8H21' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")}
+.pro .deck .modes span:nth-child(4){--curve:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M1 2H7C10 2 10 8 14 8H21' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")}
+.pro .deck .modes span:nth-child(5){--curve:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M2 10C4 5 6 3 11 3H21' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")}
+.pro .deck .modes span.on{color:var(--amber);filter:drop-shadow(0 0 3px var(--amber))}
+
+/* ---------- Pilotos en columna: apagados se adivinan, encendidos brillan ---------- */
+.pro .deck .meter.ladder,.pro .deck .strip .meter{width:auto;border-radius:2px;background:linear-gradient(to top,#173824 0 66.6%,#3a3010 66.6% 83.3%,#3f1714 83.3%);
+  -webkit-mask:repeating-linear-gradient(to top,#000 0 calc(16.666% - 2.5px),transparent 0 16.666%);mask:repeating-linear-gradient(to top,#000 0 calc(16.666% - 2.5px),transparent 0 16.666%)}
+.pro .deck .meter.ladder .fill,.pro .deck .strip .meter .fill{background:linear-gradient(to top,#3cf07a 0 66.6%,#ffd93a 66.6% 83.3%,#ff5348 83.3%)}
+.pro .deck .meter.ladder .hold,.pro .deck .meter.ladder .clip,.pro .deck .strip .meter .hold,.pro .deck .strip .meter .clip{display:none}
+.pro .deck .meter.ladder.gr{background:#38290c}
+.pro .deck .meter.ladder.gr .fill{background:#ffc04a;clip-path:inset(0 0 calc((1 - var(--l)) * 100%) 0)}
+.pro .deck .strip .meter.clipped .fill{background:var(--red);clip-path:none}
+.pro .deck #bank-main .meter{display:none}
+.pro .deck .ladder-marks,.pro .deck .meter-marks{display:flex;flex-direction:column;justify-content:space-around;color:#cdd0d3;font:700 7.5px/1 var(--sans);pointer-events:none;text-shadow:0 1px 1px rgba(0,0,0,.7)}
+.pro .deck .meter-marks{font-size:6.5px}
 
 /* ---------- Pantalla ---------- */
-.pro .deck .view-col{display:block!important;border-radius:4px;background:var(--oled)}
+.pro .deck .view-col{display:block!important;border-radius:4px;background:var(--oled);box-shadow:0 0 16px rgba(120,150,190,.16)}
 .pro .deck .view-col .page{position:absolute;left:0;top:0;width:150%;height:228px;margin:0;padding:4px 10px;transform:scale(.66667);transform-origin:0 0;border-radius:0;box-shadow:none;flex:none}
 .pro .deck .page .key,.pro .deck .page .push{display:inline-block;min-height:20px;padding:2px 7px;overflow:hidden;border:1px solid var(--edge);border-radius:4px;background:var(--face);box-shadow:none;color:var(--fg);font:500 10.5px/1.3 var(--mono)}
 .pro .deck .page .key[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink);box-shadow:none}
@@ -95,12 +135,13 @@
 .pro .deck .enc{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;padding:0 1px 2px}
 .pro .deck .enc .knob{width:100%}
 .pro .deck .enc .knob .val{color:#fff;font:600 10px/12px var(--mono)}
-.pro .deck .enc .knob .lbl{max-width:60px;overflow:hidden;color:#9a9a94;font:400 8.5px/10px var(--mono);text-transform:lowercase}
+.pro .deck .enc .knob .lbl{max-width:60px;overflow:hidden;color:#9a9a94;font:400 8.5px/10px var(--mono);text-transform:lowercase;text-shadow:none}
 /* El mando físico va debajo de la pantalla, alineado con su valor */
-.pro .deck .enc .dial{position:absolute;left:13px;top:106px;width:36px;height:36px}
+.pro .deck .enc .dial{position:absolute;left:12px;top:105px;width:38px;height:38px;box-shadow:0 7px 9px rgba(0,0,0,.65)}
 .pro .deck .enc .dial::before{display:none}
-.pro .deck .enc .dial::after{inset:0;left:0;top:0;background:linear-gradient(#fff,#fff) 50% 3px/3px 10px no-repeat,radial-gradient(circle,#777b80 0 50%,#46494e 52% 70%,#222427 72%)}
-.pro .deck .knob.none::before{position:absolute;left:13px;top:106px;width:36px;height:36px;border:0;background:radial-gradient(circle,#46494e 0 70%,#222427 72%);box-shadow:0 4px 7px rgba(0,0,0,.6)}
+.pro .deck .enc .dial::after{inset:0;left:0;top:0;background-position:50% 3px,center,center;background-size:3px 10px,auto,auto}
+.pro .deck .knob.none::before{position:absolute;left:12px;top:105px;width:38px;height:38px;border:0;border-radius:50%;
+  background:radial-gradient(circle,#4a4d52 0,#35383c 52%,#0e0f10 60%,transparent 62%),repeating-conic-gradient(#33363a 0 6deg,#0f1011 6deg 12deg);box-shadow:0 0 0 1.5px #050506,0 7px 9px rgba(0,0,0,.65)}
 .pro .deck .knob.none{display:block;height:0}
 .pro .deck .push{width:100%;min-height:16px!important;padding:0!important;font-size:8.5px!important;text-overflow:ellipsis;white-space:nowrap}
 .pro .deck .push[aria-pressed=true]{background:var(--fg);color:var(--oled)}
@@ -108,45 +149,47 @@
 .pro .deck .side-meters{display:flex!important;justify-content:space-between;padding:8px 6px 4px;border-radius:4px;background:#050506}
 .pro .deck .side-meters .m{display:flex;flex-direction:column;align-items:center;gap:5px}
 .pro .deck .side-meters .m:nth-child(3){order:-1}
-.pro .deck .side-meters .meter{flex:1;width:9px;background:#17181a;-webkit-mask:repeating-linear-gradient(to top,#000 0 5px,transparent 5px 7.5px);mask:repeating-linear-gradient(to top,#000 0 5px,transparent 5px 7.5px)}
+.pro .deck .side-meters .meter{flex:1;width:9px;background:linear-gradient(to top,#153020 0 70%,#332a0f 70% 90%,#381513 90%);-webkit-mask:repeating-linear-gradient(to top,#000 0 5px,transparent 5px 7.5px);mask:repeating-linear-gradient(to top,#000 0 5px,transparent 5px 7.5px)}
 .pro .deck .side-meters small{color:var(--silk);font:700 8px var(--sans);text-transform:uppercase}
 
 /* ---------- Faders, etiquetas LCD y pilotos de canal ---------- */
 .pro .deck .strip{display:block;opacity:1}
-.pro .deck .scribble{display:flex;padding:0 1px;border:3px solid #111;border-radius:4px;background:var(--c);box-shadow:0 2px 4px rgba(0,0,0,.5);color:#0b0b0b;font:700 10px/1.15 var(--mono);opacity:1}
+/* Las etiquetas: un LCD pequeño retroiluminado, hundido en su marco */
+.pro .deck .scribble{display:flex;padding:0 1px;border:3px solid #0b0b0c;border-radius:4px;color:#0b0b0b;font:700 10px/1.15 var(--mono);opacity:1;
+  background:linear-gradient(168deg,rgba(255,255,255,.38),transparent 46%),repeating-linear-gradient(rgba(0,0,0,.07) 0 1px,transparent 1px 3px),var(--c);
+  box-shadow:0 0 0 1px rgba(255,255,255,.14),0 3px 6px rgba(0,0,0,.55),inset 0 2px 5px rgba(0,0,0,.28)}
 .pro .deck .scribble small{font-size:8.5px}
-.pro .deck .strip.empty .scribble{background:#1b1d1f}
-.pro .deck .meter{width:auto;background:#0b0b0c}
-.pro .deck .lane-meter,.pro .deck .strip .meter{-webkit-mask:repeating-linear-gradient(to top,#000 0 6px,transparent 6px 9px);mask:repeating-linear-gradient(to top,#000 0 6px,transparent 6px 9px)}
-.pro .deck .strip .meter .hold,.pro .deck .strip .meter .clip{display:none}
-.pro .deck .strip .meter.clipped .fill{background:var(--red);clip-path:none}
-.pro .deck #bank-main .meter{display:none}
-.pro .deck .led{border-radius:2px;background:#161718;font-size:0}
+.pro .deck .strip.empty .scribble{background:linear-gradient(168deg,rgba(255,255,255,.1),transparent 46%),#0f1112}
+.pro .deck .led{border-radius:2px;background:#20241f;font-size:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.55)}
+.pro .deck .led.c{background:#2e2611}
 .pro .deck .led[hidden]{display:block!important}
-.pro .deck .led.g.on{background:#38e07b;box-shadow:0 0 8px #38e07b}
-.pro .deck .led.c.on{background:var(--amber);box-shadow:0 0 8px var(--amber)}
-.pro .deck .strip .led::after{position:absolute;left:calc(100% + 3px);top:-1px;color:var(--silk);font:700 6.5px/1 var(--sans)}
+.pro .deck .led.g.on{background:#47f58a;box-shadow:0 0 9px 1px #38e07b}
+.pro .deck .led.c.on{background:#ffc552;box-shadow:0 0 9px 1px var(--amber)}
+.pro .deck .strip .led::after{position:absolute;left:calc(100% + 3px);top:-1px;color:#cdd0d3;font:700 6.5px/1 var(--sans)}
 .pro .deck .strip .led.g::after{content:"GATE"}
 .pro .deck .strip .led.c::after{content:"COMP"}
 .pro .deck #bank-grp .led.g::after{content:"PRE"}
 .pro .deck #bank-main .led.g{visibility:hidden}
 .pro .deck .db{color:#9fa2a6;font:600 10px/1 var(--mono);text-align:center}
-.pro .deck .track::before{left:50%;width:7px;margin-left:-3.5px;background:#000;box-shadow:0 0 0 1px #222,inset 0 1px 3px #000}
-.pro .deck .tick{color:var(--silk);font-size:8.5px}
-.pro .deck .tick::after{right:-2px;width:26%;background:#cfd2d4}
+.pro .deck .track::before{left:50%;width:7px;margin-left:-3.5px;border-radius:4px;background:linear-gradient(90deg,#000,#141517 50%,#000);box-shadow:0 0 0 1px #16171a,0 0 0 2px rgba(255,255,255,.13),inset 0 2px 4px #000}
+.pro .deck .tick{color:var(--silk);font-size:8.5px;text-shadow:0 1px 1px rgba(0,0,0,.7)}
+.pro .deck .tick::after{right:-2px;width:26%;background:#c6c9cc}
 /* Faders motorizados: al cambiar de capa o de escena viajan solos; mientras los agarras, no */
-.pro .deck .cap{left:50%;width:32px;height:60px;margin:0 0 -30px -16px;border:1px solid #000;border-radius:5px;transition:bottom .22s ease-out;
-  background:linear-gradient(#d9dcde,#8e9196 9%,#4a4d51 24%,#7d8085 46%,#7d8085 54%,#4a4d51 76%,#6e7175 91%,#c4c7c9);box-shadow:0 8px 10px rgba(0,0,0,.65)}
-.pro .deck .cap::before{inset:8px 3px;opacity:.35}
-.pro .deck .cap::after{left:3px;right:3px;top:calc(50% - 2px);height:4px;background:#fff}
+.pro .deck .cap{left:50%;width:32px;height:60px;margin:0 0 -30px -16px;border:0;border-radius:5px 5px 7px 7px;transition:bottom .22s ease-out;
+  background:linear-gradient(90deg,rgba(0,0,0,.5),transparent 24% 76%,rgba(0,0,0,.5)),
+    linear-gradient(#e6e8ea 0,#a9adb2 5%,#55595e 9%,#383b3f 29%,#777b81 46%,#81858b 54%,#b2b6bb 72%,#d3d6d9 89%,#6b6f74 95%,#45484c);
+  box-shadow:0 0 0 1px #000,0 12px 12px rgba(0,0,0,.55),0 3px 0 #101113,inset 0 1px 0 rgba(255,255,255,.55)}
+.pro .deck .cap::before{inset:9px 3px;opacity:.38;background:repeating-linear-gradient(#000 0 1.5px,rgba(255,255,255,.35) 1.5px 2.5px,transparent 2.5px 5px)}
+.pro .deck .cap::after{left:2px;right:2px;top:calc(50% - 2px);height:4px;border-radius:1px;background:#fff;box-shadow:0 0 0 1.5px #0c0d0e}
+.pro .deck .fader:not([aria-disabled=true]):hover .cap{box-shadow:0 0 0 2px #fff,0 12px 12px rgba(0,0,0,.55),0 3px 0 #101113}
 .pro .deck .fader:active .cap{transition:none}
-.pro .deck .strip.sofing .cap{border-color:var(--amber);box-shadow:0 0 12px 2px rgba(255,179,46,.55)}
+.pro .deck .strip.sofing .cap{box-shadow:0 0 0 2px var(--amber),0 0 16px 5px rgba(255,170,32,.5),0 12px 12px rgba(0,0,0,.55)}
 
 /* ---------- Botones de cámara ---------- */
 .pro .cams{display:flex;gap:4px;margin-right:10px;padding-right:10px;border-right:1px solid var(--edge)}
 
 /* «¿Qué es cada zona?» y la pista de las prácticas, a la escala del panel */
-.pro.guide .deck .channel::after,.pro.guide .deck .screen::after,.pro.guide .deck .bank::after,.pro.guide .deck .middle::after{font-size:22px;pointer-events:auto}
+.pro.guide .deck .channel::after,.pro.guide .deck .screen::after,.pro.guide .deck .bank::after,.pro.guide .deck .middle::after{z-index:6;font-size:22px;pointer-events:auto}
 .pro.guide .deck .middle::after,.pro.guide .deck #bank-main::after{font-size:14px}
 .pro .deck .look{outline-width:6px!important}
 .pro.with-practice .practice{display:flex;position:static;width:324px;box-shadow:none}

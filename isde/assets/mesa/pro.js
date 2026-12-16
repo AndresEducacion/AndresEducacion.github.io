@@ -31,6 +31,7 @@
   // ---------- Serigrafía y piezas fijas ----------
   const paint = (cls, x1, y1, x2, y2, text) => art.appendChild(box(el('div', cls, text), x1, y1, x2, y2));
   const word = (text, x, y, cls = '') => art.appendChild(at(el('div', 'silk ' + cls, text), x, y, 70, 9));
+  paint('base', 180, 143, 879, 770);
   paint('cheek left', 150, 143, 197, 770);
   paint('cheek right', 862, 143, 909, 770);
   paint('vent', 215, 147, 395, 168);
@@ -38,13 +39,38 @@
   paint('rest', 197, 712, 862, 770);
   for (const [x1, y1, x2, y2] of [[212, 194, 456, 234], [459, 194, 513, 234], [212, 236, 330, 314], [212, 316, 270, 390], [272, 316, 330, 390],
     [333, 236, 457, 390], [459, 236, 513, 390], [793, 403, 848, 486], [793, 492, 848, 624], [793, 628, 848, 704], [216, 398, 237, 700], [477, 398, 501, 700]]) paint('plate', x1, y1, x2, y2);
+  // Cada canal va en su propio rectángulo redondeado
+  for (const [x0, step, count] of [[255, 28.43, 8], [517.5, 28.7, 8], [757, 0, 1]])
+    for (let n = 0; n < count; n++) paint('slot', x0 + n * step - 13.3, 399, x0 + n * step + 13.3, 704);
   paint('housing', 520, 176, 862, 388);
   paint('glass', 547, 206, 796, 322);
+  paint('mic', 537, 372, 549, 380);
+  word('MIC', 560, 376, 'small');
+  paint('dot-led', 464, 226.5, 468, 230.5);
+  word('ACCESS', 479, 229, 'small');
+  // Las dos parejas de bandas que comparten tecla en la mesa real
+  paint('bracket', 423.5, 270, 427.5, 298);
+  word('HIGH 2', 413, 284, 'small');
+  paint('bracket', 423.5, 323, 427.5, 351);
+  word('LOW 2', 414, 337, 'small');
+  // La escala impresa de los dos mandos de frecuencia: giran en escala logarítmica
+  const scaleAt = (x, y, min, max, marks) => marks.forEach(([hz, text]) => {
+    const a = (-135 + 270 * Math.log(hz / min) / Math.log(max / min)) * Math.PI / 180;
+    art.appendChild(at(el('div', 'silk scale-mark', text), x + 22 * Math.sin(a), y - 22 * Math.cos(a), 14, 6));
+  });
+  scaleAt(300, 263, 20, 400, [20, 35, 55, 90, 140, 240, 400].map(f => [f, String(f)]));
+  scaleAt(397, 311, 20, 20000, [[40, '40'], [120, '120'], [340, '340'], [1000, '1k'], [3300, '3k3'], [10000, '10k']]);
+
+  // La corona de pilotos de cada encoder: trece puntos en tres cuartos de círculo
+  deck.style.setProperty('--dots', [...Array(13)].map((_, n) => {
+    const a = (n * 22.5 - 135) * Math.PI / 180;
+    return `radial-gradient(circle at ${(50 + 44 * Math.sin(a)).toFixed(2)}% ${(50 - 44 * Math.cos(a)).toFixed(2)}%,#000 3.2px,transparent 4px)`;
+  }).join());
   word('MESA COMPACT', 335, 182, 'brand');
   word('TALKBACK', 240, 202);
   word('MONITOR', 382, 204);
   word('USB', 486, 199);
-  word('CONFIG / PREAMP', 270, 241, 'head');
+  word('CONFIG / PREAMP', 246, 241, 'head');
   word('GATE', 240, 321, 'head');
   word('DYNAMICS', 300, 321, 'head');
   word('EQUALIZER', 395, 241, 'head');
@@ -84,13 +110,13 @@
   hard(382, 219, 18, 13, 'DIM');
   hard(445, 224, 13, 10, 'VIEW', 'View de Monitor', 'mini');
   paint('usb', 462, 205, 482, 216);
-  word('DATA / AUDIO', 472, 221, 'small');
+  word('DATA/AUDIO', 475, 221, 'small');
   hard(501, 224, 13, 10, 'VIEW', 'View de USB', 'mini');
   deadKnob(484, 283, 'LEVEL', 'Level del bus Mono');
   hard(472, 312, 18, 13, 'MONO BUS');
   hard(489, 425, 17, 15, '', 'DAW Remote');
-  hard(778, 337, 14, 13, 'LAYER ▲', 'Layer arriba', 'mini');
-  hard(778, 356, 14, 13, '▼', 'Layer abajo', 'mini');
+  hard(778, 334, 14, 13, 'LAYER ▲', 'Layer arriba', 'mini');
+  hard(778, 358, 14, 13, '▼', 'Layer abajo', 'mini');
   hard(801, 420, 18, 13, 'UNDO');
   hard(829, 420, 18, 13, 'GO', 'Go');
   hard(801, 445, 14, 11, 'PREV', 'Escena anterior', 'mini');
@@ -107,10 +133,11 @@
       const tabs = $$('#screen .subtabs .tab'), now = tabs.findIndex(t => t.getAttribute('aria-pressed') === 'true');
       tabs[now + dir]?.click();
     });
-    label(b, sign);
+    b.setAttribute('aria-label', dir < 0 ? 'Página anterior' : 'Página siguiente');
     art.appendChild(at(b, x, 347, 17, 13));
+    word(sign, x, 358, 'small');
   });
-  word('PAGE SELECT', 818, 361, 'small');
+  word('PAGE SELECT', 818, 367, 'small');
 
   // Los seis botones de Mute Group de la superficie: estos sí funcionan
   const groups = [...Array(6)].map((_, n) => {
@@ -190,18 +217,18 @@
 
   // Las dos columnas de pilotos del Channel Strip: nivel de entrada y reducción de ganancia
   const ladder = (x, y, h, marks) => {
-    const n = at(el('div', 'ladder-marks'), x + 9, y, 10, h, stripAt);
+    const n = at(el('div', 'ladder-marks'), x + 8, y, 10, h, stripAt);
     marks.forEach(m => n.append(el('span', '', m)));
     strip.append(n);
   };
   const channel = () => A.state.sel.t === 'ch' ? A.state.sel.i : -1;
   const input = A.meter(l => channel() < 0 ? -90 : l.ch[channel()], 'meter ladder');
-  strip.append(at(input, 268, 265, 5, 40, stripAt));
-  ladder(268, 265, 40, ['CLIP', '−6', '−12', '−18', '−30', 'SIG']);
+  strip.append(at(input, 262, 265, 5, 40, stripAt));
+  ladder(262, 265, 40, ['CLIP', '−6', '−12', '−18', '−30', 'SIG']);
   const gr = el('div', 'meter ladder gr');
   gr.append(el('i', 'fill'));
-  strip.append(at(gr, 268, 341, 5, 40, stripAt));
-  ladder(268, 341, 40, ['2', '4', '6', '10', '18', '30']);
+  strip.append(at(gr, 262, 341, 5, 40, stripAt));
+  ladder(262, 341, 40, ['2', '4', '6', '10', '18', '30']);
 
   // ---------- Pantalla ----------
   const screenAt = [515, 174];
@@ -249,6 +276,15 @@
   strips(bankGrp, 517.5, 28.7, 503);
   strips(bankMain, 757, 0, 740);
   label(at($('#clear-solo'), 757, 452, 17, 13, [740, 396]), 'CLEAR SOLO');
+  // Los niveles impresos junto a la columna de pilotos de cada canal
+  [bankIn, bankGrp].forEach(bank => bank.querySelectorAll('.strip').forEach(node => {
+    const marks = el('div', 'meter-marks');
+    ['CLIP', '−6', '−12', '−18', '−30', '−60'].forEach(m => marks.append(el('span', '', m)));
+    node.append(at(marks, 19, 49, 12, 31, [0, 0]));
+  }));
+
+  // El reflejo del cristal de la pantalla va por encima de todo lo que enseña
+  deck.append(box(el('div', 'glare'), 547, 206, 796, 322));
 
   // En «Diferencias», lo propio de esta vista (la ventana la abre antes interfaz.js)
   $('#diff').addEventListener('click', () => $('#dlg ul')?.prepend(el('li', '',
