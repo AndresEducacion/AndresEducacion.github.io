@@ -31,6 +31,19 @@ window.MODULO = {
     { title: 'Repaso de p5.js', go: ['codigo1', 'repaso'], icon: 'question', note: 'Preguntas para comprobar' }
   ],
   apps: {
+    // Simulador para aprender Unity. Se carga al abrirlo por primera vez; al cerrar la ventana, se para
+    motor: {
+      name: 'Motor', title: 'Motor: aprende Unity', icon: 'code', c: '#2fb565', hash: 'motor',
+      style: '--x:8px;--y:8px;--w:1360px;--h:820px',
+      body: '<iframe data-src="lessons/motor.html" allow="fullscreen; clipboard-write" title="Motor" style="display:block;width:100%;height:100%;border:0;background:#0d0d0d"></iframe>',
+      open: win => {
+        const f = win.querySelector('iframe');
+        if (f.getAttribute('src')) return f.contentWindow?.reanudaMotor?.();
+        f.addEventListener('load', () => f.contentWindow.addEventListener('pointerdown', () => win.dispatchEvent(new Event('pointerdown'))));
+        f.src = f.dataset.src;
+      },
+      close: win => win.querySelector('iframe').contentWindow?.pausaMotor?.()
+    },
     leyes: {
       name: 'Normativa', title: 'Normativa y leyes', icon: 'law', c: '#2fb565', hash: 'normativa',
       style: '--x:260px;--y:24px;--w:820px;--h:640px',

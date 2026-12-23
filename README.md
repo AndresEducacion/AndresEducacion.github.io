@@ -39,6 +39,14 @@ Además de la mezcla, la mesa tiene dos cosas que se calculan aparte. **Acople**
 
 Fase 1: 16 canales, 8 buses, Main LR, Channel Strip, Sends on Fader, DCA, mute groups, escenas en JSON y la parte de aprender. Quedan 32 canales, 16 buses y ruteo (fase 2), y efectos y matrices (fase 3). Las simplificaciones respecto a la mesa real se ven dentro, en «Diferencias».
 
+## Motor de DEIM
+
+Simulador para aprender Unity escribiendo C# (`deim/lessons/motor.html`), que el escritorio abre como el programa «Motor» (`deim/index.html#motor`). No es oficial ni usa marcas. Cuenta cómo se hace un videojuego a partir del cubo por defecto, que se llama Cube y opina de todo. Tiene 11 capítulos (59 pasos), 7 informes de errores para arreglar y un modo libre con ejemplos.
+
+El código está en `deim/assets/motor/`: `csharp.js` (lee, comprueba y ejecuta un subconjunto de C#, sin `eval` y con los códigos de error reales), `unity.js` (el motor: objetos, Transform, Input, Time y el ciclo Awake/Start/Update, con las coordenadas de Unity), `capitulos.js` (los pasos, las comprobaciones, los informes y los ejemplos), `cuaderno.js` (el glosario, los errores y los hallazgos), `guion.js` (**todas las frases de Cube**, para cambiarlas sin tocar nada más), `editor.js`, `vista.js` (Three.js), `interfaz.js` y `exporta.js` (el zip para montarlo en Unity).
+
+Cada paso lleva su tarea, sus comprobaciones con el motivo de cada fallo (`revisa`), la explicación que sale al resolverlo (`porque`), dos pistas, la solución y las notas del cuaderno que desbloquea. Al añadir o cambiar un paso, escribe también su solución en `resuelve` y ejecuta `node tools/probar-motor.js`: comprueba que ningún paso empieza hecho y que todos se resuelven con su solución. El progreso y el cuaderno se guardan en el navegador (`deim-motor-…`). Las simplificaciones respecto a Unity se ven dentro, en «Diferencias».
+
 ## Reels
 
 Cada módulo tiene su selección de vídeos cortos en `<módulo>/reels.html`, con un modo **Scroll** (un vídeo por pantalla) y un modo **Selección** (en rejilla). En el escritorio es la app «Reels» (`reels: true` en `assets/modulo.js`). El motor común es `assets/feed/` y la lista de cada módulo, `<módulo>/feed.json` (formato al principio de `assets/feed/feed.js`). Los reels de Instagram se tocan para verlos (algunos solo se abren en Instagram); los de YouTube y los vídeos propios arrancan solos, en silencio.

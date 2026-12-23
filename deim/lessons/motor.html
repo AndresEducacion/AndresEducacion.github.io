@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="negro">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motor | DEIM</title>
+<meta name="description" content="Simulador educativo para aprender a programar en Unity: escribe C#, dale a Play y mira lo que pasa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../../assets/consola/tokens.css?v=20261212">
+<link rel="stylesheet" href="../assets/motor/motor.css?v=20261223">
+<script src="../../assets/contador.js"></script>
+</head>
+<body data-zona="guia">
+<header class="top">
+  <button type="button" class="btn" id="indice" aria-haspopup="dialog">Capítulos</button>
+  <input id="nombre" data-info="nombre" aria-label="Nombre del proyecto" maxlength="60" spellcheck="false">
+  <div class="mandos" role="group" aria-label="Reproducir">
+    <button type="button" id="play" data-info="play" aria-pressed="false" aria-label="Play" title="Play (Ctrl+P)"><svg viewBox="0 0 16 16"><path class="tri" d="M4 2.5v11l9-5.5z"/><path class="cua" d="M3.5 3.5h9v9h-9z"/></svg></button>
+    <button type="button" id="pause" data-info="pause" aria-pressed="false" aria-label="Pause" title="Pause"><svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+    <button type="button" id="step" data-info="step" aria-label="Step: avanzar un fotograma" title="Step"><svg viewBox="0 0 16 16"><path d="M3 3v10l7-5zM11 3h2.4v10H11z"/></svg></button>
+  </div>
+  <div class="simu" id="simu" role="group" aria-label="Ayudas del simulador">
+    <span class="fps" id="fps" data-info="fps"><button type="button">30</button><button type="button">60</button><button type="button">144</button> fps</span>
+    <button type="button" class="btn" id="lento" data-info="lento" aria-pressed="false">Lento</button>
+    <button type="button" class="btn" id="ayudas" data-info="ayudas" aria-pressed="true">Ayudas</button>
+  </div>
+  <div class="dcha">
+    <button type="button" class="btn" id="cuaderno">Cuaderno<b id="nuevas" hidden></b></button>
+    <button type="button" class="btn" id="mas" aria-haspopup="menu" aria-label="Más opciones">⋯</button>
+    <button type="button" class="btn" id="salir">Salir</button>
+  </div>
+</header>
+
+<main class="app" id="app">
+  <section class="col guia" id="guia" aria-label="Guía">
+    <div class="paso" id="paso" aria-live="polite"></div>
+    <aside class="info" id="info" aria-live="polite" aria-label="Información"></aside>
+  </section>
+  <div class="div" data-div="guia" role="separator" aria-orientation="vertical" aria-label="Ancho de la guía" tabindex="0"></div>
+  <section class="col hier" id="hier" aria-label="Hierarchy">
+    <h2 data-info="hierarchy">Hierarchy<span class="acc"><button type="button" id="h-mas" title="Crear un objeto" aria-label="Crear un objeto" aria-haspopup="menu">+</button><button type="button" id="h-dup" title="Duplicar (Ctrl+D)" aria-label="Duplicar">⧉</button><button type="button" id="h-del" title="Eliminar (Supr)" aria-label="Eliminar">×</button></span></h2>
+    <div class="lista" id="arbol" role="tree" aria-label="Objetos de la escena"></div>
+  </section>
+  <div class="div" data-div="hier" role="separator" aria-orientation="vertical" aria-label="Ancho de Hierarchy" tabindex="0"></div>
+  <section class="col centro" id="centro">
+    <div class="vista" id="vista">
+      <div class="tabs" role="tablist" aria-label="Vista">
+        <button type="button" role="tab" id="t-scene" data-info="scene" aria-selected="true">Scene</button>
+        <button type="button" role="tab" id="t-game" data-info="game" aria-selected="false">Game</button>
+        <span class="herr" id="herr" data-info="herramientas" role="group" aria-label="Herramienta"><button type="button" data-h="mover" title="Mover (W)">Mover</button><button type="button" data-h="rotar" title="Rotar (E)">Rotar</button><button type="button" data-h="escalar" title="Escalar (R)">Escalar</button></span>
+        <button type="button" class="agr" data-agr="vista" title="Agrandar" aria-label="Agrandar la vista">⤢</button>
+      </div>
+      <div class="lienzo" id="lienzo" tabindex="0" aria-label="Escena en 3D">
+        <p class="sin" id="sin" hidden></p>
+        <div class="globo" id="globo" hidden></div>
+        <div class="tactil" id="tactil" hidden></div>
+      </div>
+    </div>
+    <div class="div h" data-div="vista" role="separator" aria-orientation="horizontal" aria-label="Alto de la vista" tabindex="0"></div>
+    <div class="dock" id="dock">
+      <div class="tabs" role="tablist" aria-label="Project, Console y scripts" id="dtabs"></div>
+      <div class="pan" id="p-project"></div>
+      <div class="pan" id="p-console" hidden></div>
+      <div class="pan" id="p-script" hidden>
+        <div class="ed" id="ed" data-info="script"></div>
+        <div class="simb" id="simb" aria-label="Símbolos"></div>
+        <div class="ed-pie" id="ed-pie"></div>
+      </div>
+    </div>
+  </section>
+  <div class="div" data-div="insp" role="separator" aria-orientation="vertical" aria-label="Ancho del Inspector" tabindex="0"></div>
+  <section class="col insp" id="insp" aria-label="Inspector">
+    <h2 data-info="inspector">Inspector</h2>
+    <div class="lista" id="ficha"></div>
+  </section>
+</main>
+
+<footer class="pie">
+  <button type="button" id="estado" data-info="estado"></button>
+  <span>Simulador educativo no oficial. Unity es una marca de Unity Technologies.</span>
+</footer>
+<nav class="zonas" aria-label="Paneles">
+  <button type="button" data-zona="guia">Guía</button>
+  <button type="button" data-zona="vista">Escena</button>
+  <button type="button" data-zona="dock">Código</button>
+  <button type="button" data-zona="hier">Objetos</button>
+  <button type="button" data-zona="insp">Inspector</button>
+</nav>
+<div class="avisos" id="avisos" role="status"></div>
+<div class="menu" id="menu" role="menu" hidden></div>
+<dialog id="hoja" aria-labelledby="hoja-t"></dialog>
+<noscript><p>Este simulador necesita JavaScript.</p></noscript>
+<script src="../assets/motor/csharp.js?v=20261223" defer></script>
+<script src="../assets/motor/unity.js?v=20261223" defer></script>
+<script src="../assets/motor/capitulos.js?v=20261223" defer></script>
+<script src="../assets/motor/cuaderno.js?v=20261223" defer></script>
+<script src="../assets/motor/guion.js?v=20261223" defer></script>
+<script src="../assets/motor/exporta.js?v=20261223" defer></script>
+<script src="../assets/motor/editor.js?v=20261223" defer></script>
+<script src="../assets/motor/vista.js?v=20261223" type="module"></script>
+<script src="../assets/motor/interfaz.js?v=20261223" defer></script>
+</body>
+</html>
