@@ -1,0 +1,84 @@
+/* Letra legible, modo proyector y faders en el móvil. Solo la carga la mesa normal: la de escala (pro.css) tiene
+   sus propias medidas. Regla: en vista normal nada que haga falta leer baja de 11 px, y en modo proyector, de 16. */
+
+/* ---------- Nada por debajo de 11 px ---------- */
+.key,.peek,.lista-btn,.sec-head h2 small,.view,.modes,.knob .val,.knob .lbl,.cat,.side-meters small,.push,.block,.block b,.stat span,.credit,
+.band,.band b,.send-line,.bridge h3,.bridge small,.surface.sofing::after,.bank-title,.layer,.sof,#clear-solo,.strip .key,.scribble,.scribble small,
+.db,.led,.tick,.card small,.scale-labels,.gauge .axis,.jump-step i,.grp-row>span,.mg small,.mg span{font-size:11px}
+.disclaimer{font-size:11px}
+.knob .lbl{max-width:66px;letter-spacing:-.03em}
+.knob .val{letter-spacing:-.03em}
+.enc .knob .lbl,.enc .knob .val,.push{letter-spacing:-.05em}
+.cat{letter-spacing:-.03em}
+.layer{line-height:1.05;letter-spacing:-.05em}
+.sof{letter-spacing:-.04em}
+#clear-solo{letter-spacing:-.1em;word-spacing:-.2em}
+.strip .key{letter-spacing:-.06em}
+/* Los nombres, con la letra estrecha: caben enteros en más sitios */
+.scribble{height:31px;font-family:var(--sans);line-height:1.2;letter-spacing:-.02em}
+.scribble b{letter-spacing:-.055em}
+.scribble small{opacity:.85}
+.tick{letter-spacing:-.06em}
+/* El valor arriba y los dos pilotos debajo: a este tamaño no caben en una línea */
+.foot{flex-wrap:wrap;row-gap:1px}
+.foot .db{order:-1;flex:1 0 100%;letter-spacing:-.04em}
+.led{width:13px;height:12px;line-height:12px}
+.send-line{grid-template-columns:84px 1fr 38px}
+.grp-row>span{width:38px}
+.bridge .m{width:18px}
+
+/* ---------- Modo proyector: una zona cada vez, a tamaño grande ---------- */
+.zones [data-zone=groups]{display:none}
+@media (min-width:960px){
+  .proj{--big:1.5}
+  .proj .top{zoom:1.35;padding:3px 10px}
+  .proj .top :is(.btn,.lista-btn,.song,.vol){font-size:12px}
+  .proj :is(.disclaimer,#guide,#diff,#toggle-practice){display:none}
+  .proj.loading .disclaimer{display:block}
+  .proj .zones{zoom:var(--big);flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:3px 8px;border-bottom:1px solid var(--edge)}
+  .proj .zones button{min-height:24px;border:1px solid var(--edge);border-radius:4px;background:var(--paper);box-shadow:var(--shadow-key);font:500 12px var(--mono);text-transform:lowercase}
+  .proj .zones button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink)}
+  .proj .zones [data-zone=groups]{display:block}
+  .proj .help{zoom:1.35;-webkit-line-clamp:1;min-height:26px}
+  .proj .peek{display:none}
+  .proj .task{zoom:var(--big)}
+  .proj .task .gauge{display:none}
+  .proj .app{display:block;overflow:hidden}
+  .proj .desk{zoom:var(--big);height:100%;display:flex;flex-direction:column;padding:6px}
+  .proj .desk>*{display:none}
+  .proj[data-zone=strip] .channel{display:grid;flex:1}
+  .proj[data-zone=screen] .screen{display:grid;flex:1}
+  .proj:is([data-zone=faders],[data-zone=groups]) .surface{display:flex;flex:1;margin-top:6px}
+  .proj[data-zone=faders] #bank-grp,.proj[data-zone=groups] #bank-in{display:none}
+  .proj .lane{min-height:90px}
+  .proj .bank.master{flex:1.4;max-width:96px}
+  .proj .layers{width:62px}
+  .proj .middle{width:72px}
+  .proj .scribble{font-size:12.5px}
+  .proj .practice,.proj.with-practice .practice{display:none}
+  .proj[data-zone=practice] .desk{display:none}
+  .proj[data-zone=practice] .practice{display:flex;zoom:var(--big);position:static;width:min(620px,100%);height:100%;margin:0 auto;border:0;box-shadow:none}
+  .proj .welcome-card{zoom:var(--big)}
+  .proj .dlg{zoom:1.35}
+  body.proj~.lista-pop,.proj .lista-pop{font-size:17px}
+}
+/* En el móvil ya hay una zona cada vez */
+@media (max-width:959px){#proj{display:none}}
+
+/* ---------- Móvil: cuatro faders a la vez y paso a los otros cuatro ---------- */
+.half{display:none}
+@media (max-width:600px){
+  .half{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .half .key{min-height:30px;font-size:12px;letter-spacing:0}
+  .strips[data-half="0"] .strip:nth-child(n+5),.strips[data-half="1"] .strip:nth-child(-n+4){display:none}
+  .strips{gap:5px}
+  /* Con recorrido suficiente para afinar con el dedo: la zona se desplaza */
+  [data-zone=faders] .surface{grid-template-rows:auto auto auto}
+  .lane{min-height:190px}
+  .strip .key{min-height:28px;font-size:12px;letter-spacing:0}
+  .scribble{height:34px;font-size:12px}
+  .layer{letter-spacing:-.02em}
+  .actions .btn{font-size:11px}
+  .disclaimer{font-size:11px;line-height:1.2}
+  .led{display:block}
+}

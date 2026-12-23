@@ -20,7 +20,9 @@ window.Motor = (() => {
   const buffers = new Map();   // audio ya generado o cargado
   const files = [];            // archivo propio elegido en cada canal (no se guarda)
   const loading = new Map();   // loops que se están descargando
-  let song = E.SONGS[0].key, turn = 0, changing = false, degraded = false;   // degraded: no se ha podido cargar alguna grabación
+  let song = E.SONGS[0].key, turn = 0, changing = false, filling = false, degraded = false;   // degraded: no se ha podido cargar alguna grabación
+  // Lo que se lleva descargado de cada loop: { id: [bytes, total] }. Se vacía al acabar
+  const got = new Map();
   // Con qué nombre se guarda un loop: el de la banda es distinto en cada canción
   const tag = key => E.LOOPS[key]?.track ? key + '@' + song : key;
   const sample = new Float32Array(2048);
@@ -165,19 +167,35 @@ window.Motor = (() => {
     }
     return toBuffer(F.normalize(mono), audio.sampleRate);
   }
-  async function fetchLoop(url) {
+  // Descarga contando lo que llega, para poder decir cuánto falta
+  async function download(r, id) {
+    const total = +r.headers.get('content-length');
+    if (!r.body || !total) return r.arrayBuffer();
+    const reader = r.body.getReader(), parts = [], count = [0, total];
+    got.set(id, count);
+    for (let x; !(x = await reader.read()).done;) { parts.push(x.value); count[0] += x.value.length; }
+    return new Blob(parts).arrayBuffer();
+  }
+  async function fetchLoop(url, id) {
+    got.set(id, [0, 0]);
     const r = await fetch(url);
     if (!r.ok) throw new Error(r.status);
     // A 32 kHz: un minuto largo de catorce pistas cabe así en bastante menos memoria
-    return decode(await r.arrayBuffer(), new OfflineAudioContext(1, 1, 32000));
+    return decode(await download(r, id), new OfflineAudioContext(1, 1, 32000));
   }
   function loop(key) {
     const id = tag(key);
     if (buffers.has(id)) return buffers.get(id);
-    if (!loading.has(id)) loading.set(id, fetchLoop(E.loopOf(key, song).url)
+    if (!loading.has(id)) loading.set(id, fetchLoop(E.loopOf(key, song).url, id)
       .then(buffer => { buffers.set(id, buffer); return buffer; })
-      .finally(() => loading.delete(id)));
+      .finally(() => { loading.delete(id); if (!loading.size) got.clear(); }));
     return loading.get(id);
+  }
+  // Cuánto se lleva descargado, de 0 a 100, o null si no hay nada pendiente. Lo que aún no dice su tamaño cuenta como uno medio
+  function progress() {
+    if (!loading.size) return null;
+    const all = [...got.values()], known = all.filter(x => x[1]), mean = known.reduce((t, x) => t + x[1], 0) / known.length || 1;
+    return Math.min(99, Math.floor(100 * all.reduce((t, x) => t + x[0], 0) / all.reduce((t, x) => t + (x[1] || mean), 0)));
   }
   // start y len: el trozo que se repite (todo el audio si no se dice)
   function play(ch, buffer, { start = 0, len = buffer.duration } = {}) {
@@ -195,15 +213,16 @@ window.Motor = (() => {
   }
   async function source(i) {
     const c = state.channels[i], ch = channels[i];
-    // Mientras se carga otra canción, sus pistas esperan para entrar todas a la vez
-    if (changing && !files[i] && E.LOOPS[c.feed]?.track) return;
-    const key = files[i] ? 'file:' + files[i].name : tag(c.feed);
+    // Mientras se carga la canción, sus pistas esperan para entrar todas a la vez; si tarda, suenan las fuentes generadas
+    const wait = changing && !files[i] && !!E.LOOPS[c.feed]?.track;
+    if (wait && !filling) return;
+    const key = files[i] ? 'file:' + files[i].name : wait ? 'gen:' + c.src : tag(c.feed);
     if (ch.key === key) return;
     ch.key = key;
     let buffer, region;
     try {
-      buffer = files[i] ? files[i].buffer : c.feed === 'gen' ? synth(c.src) : await loop(c.feed);
-      if (!files[i]) region = E.loopOf(c.feed, song);
+      buffer = files[i] ? files[i].buffer : c.feed === 'gen' || wait ? synth(c.src) : await loop(c.feed);
+      if (!files[i] && !wait) region = E.loopOf(c.feed, song);
     } catch {
       if (E.LOOPS[c.feed]) degraded = true;   // sin la grabación, suena la fuente generada
       buffer = synth(c.src);
@@ -216,8 +235,6 @@ window.Motor = (() => {
     song = key;
     degraded = false;
     if (!channels.length) return;
-    const mine = ++turn;
-    changing = true;
     for (const ch of channels) {
       if (!ch.key.includes('@')) continue;
       if (ch.src) { ch.src.stop(); ch.src.disconnect(); ch.src = null; }
@@ -225,9 +242,18 @@ window.Motor = (() => {
     }
     // Se sueltan las otras canciones: cada una ocupa mucha memoria
     for (const id of buffers.keys()) if (id.includes('@') && !id.endsWith('@' + key)) buffers.delete(id);
+    return loadBand();
+  }
+  // Carga las pistas de la canción y las hace entrar juntas. Si en menos de un segundo no han llegado, mientras tanto
+  // suenan las fuentes generadas: se puede tocar la mesa desde el principio
+  async function loadBand() {
+    const mine = ++turn;
+    changing = true;
+    const slow = setTimeout(() => { if (mine === turn && changing) { filling = true; sync(state); } }, 900);
     await Promise.allSettled(state.channels.filter(c => E.LOOPS[c.feed]?.track).map(c => loop(c.feed)));
+    clearTimeout(slow);
     if (mine !== turn) return;
-    changing = false;
+    changing = filling = false;
     t0 = ctx.currentTime + .25;
     sync(state);
   }
@@ -281,6 +307,7 @@ window.Motor = (() => {
       // Los procesos se crean cuando el worklet ya está cargado
       channels = state.channels.map(() => buildChannel());
       t0 = ctx.currentTime + .25;
+      loadBand();   // sin esperarla: la mesa ya responde
       sync(state);
       paintTalk();
       return { worklets };
@@ -376,7 +403,7 @@ window.Motor = (() => {
     power, sync, levels, curve, spectrum, record,
     monitor(v) { monitorGain = v; if (out) set(out.mon.gain, v); },
     talk(cfg) { talkCfg = cfg; if (ctx) paintTalk(); },
-    setSong, song: () => song, degraded: () => degraded,
+    setSong, song: () => song, degraded: () => degraded, progress, filling: () => filling,
     on: () => !!ctx && ctx.state === 'running',
     pause: () => ctx?.suspend(),
     resume: () => ctx?.resume(),

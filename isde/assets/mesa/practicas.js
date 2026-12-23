@@ -244,13 +244,18 @@
       ]
     },
     {
-      id: 'escenas', title: 'Guardar la mesa', goal: 'Escenas y la mesa escrita.',
+      id: 'escenas', scenes: true, title: 'Guardar la mesa', goal: 'Escenas y la mesa escrita.',
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
       setup: fresh(),
       steps: [
         step('Baja el fader de la voz a −6 dB o menos.', 'Un cambio cualquiera, para que haya algo que guardar.', ['fader-ch-7'], s => s.channels[VOX].fader <= -6),
         step('Pulsa **Scenes**, a la derecha de la pantalla.', 'Una escena es una foto de toda la mesa.', ['cat-scenes'], (s, ui) => ui.tab === 'scenes'),
-        info('**Save** guarda la mesa en una posición y **Load** la recupera. **Exportar JSON** la descarga en un archivo.', 'Aquí están apagados: al salir del paso a paso vuelve tu mesa y podrás usarlos.', ['screen-area']),
+        step('Pulsa **Save** en la posición 1. Antes puedes ponerle un nombre.', 'Son posiciones de prueba: solo existen en esta unidad y tus escenas no se tocan.', ['scene-save-0|cat-scenes'],
+          (s, ui) => !!ui.slots?.some(x => x && x.escena.channels[VOX].fader <= -6 && x.escena.main.fader > -60)),
+        step('Ahora descoloca la mesa: baja el fader del **Main** hasta abajo del todo.', 'Como si alguien la hubiera tocado en el descanso: ya no se oye nada en la sala.', ['fader-main-0'], s => s.main.fader <= -60),
+        step('Recupérala: pulsa **Load** en la posición que guardaste.', 'Vuelve todo a la vez: el Main, el fader de la voz y lo demás.', ['scene-load-0|cat-scenes'],
+          (s, ui) => !!ui.loaded && s.main.fader > -60 && s.channels[VOX].fader <= -6),
+        info('En tu mesa tienes seis posiciones que se guardan en este navegador. **Exportar JSON** la descarga en un archivo.', 'El archivo sirve para llevarla a otro ordenador o para entregarla.', ['screen-area']),
         step('Pulsa **Modo profe**, arriba, y mira la mesa escrita. Luego cierra la ventana.', 'Sirve para revisar de un vistazo todo lo que hay tocado, o para entregarlo.', ['teacher-btn'], (s, ui) => ui.teacher)
       ]
     }
@@ -282,6 +287,9 @@
     (kind === 'dca' ? s.dca : s.mg).forEach((_, k) => { const c = has(k).filter(i => want.includes(i)).length; if (c > count) { count = c; n = k; } });
     return { n, count, missing: want.filter(i => !s.channels[i][kind][n]), extra: has(n).filter(i => !want.includes(i)) };
   }
+  const BAND = Array.from({ length: HOST }, (_, i) => i), s0 = E.blank();   // los canales de la banda y la mesa de partida
+  // Una puerta que no molesta a una voz: apagada, o que apenas atenúa
+  const softGate = s => !s.channels[VOX].gate.on || s.channels[VOX].gate.range <= 6;
   const canales = (s, list) => list.map(i => `canal ${i + 1} (${s.channels[i].name})`).join(', ');
   const MAINS = [KICK, SNARE, OH, BASS, GTR, 5, 6, VOX];
   // Los dos aparatos que se repiten en varios casos
@@ -647,6 +655,136 @@
       lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' }
     },
     {
+      id: 'callado', title: 'No suena nadie', topic: 'Más allá del canal',
+      goal: 'Que vuelva a sonar la banda, con cada canal como estaba.',
+      who: 'Alguien de tu equipo, a tu lado', says: 'La banda está tocando y no suena nadie. Pulso el Mute de los canales y no vuelven.',
+      story: 'Los medidores se mueven, así que a la mesa le llega todo. El Main está abierto. Y aun así, silencio: algo calla a toda la banda a la vez, y no es el Mute de cada canal.',
+      path: ['Canales 1 a 14', 'Mute del canal', 'Mute Group', 'Main', 'Altavoces'],
+      words: [
+        ['Mute Group', 'Botón que calla a la vez a todos los canales que tiene asignados. Cada canal conserva su propio Mute y su fader.'],
+        ['Mute', 'Calla un canal. En la mesa se enciende también cuando lo que lo calla es un grupo.']
+      ],
+      setup: fresh(s => { for (let i = 0; i < HOST; i++) s.channels[i].mg[0] = true; Object.assign(s.mg[0], { on: true, name: 'Banda' }); }),
+      allow: BAND, keep: 'El Main y los micros que no se usan siguen como estaban',
+      goals: [
+        ['Vuelve a sonar toda la banda (canales 1 a 14)', [[s => BAND.every(i => !E.muted(s, i)), s => {
+          const off = BAND.filter(i => E.muted(s, i));
+          return s.mg.some(g => g.on) ? 'Siguen callados. Mira qué más puede callar a un canal, aparte de su Mute.' : `Todavía está callado: ${canales(s, off.slice(0, 3))}. ¿Tiene puesto su Mute?`;
+        }]]],
+        ['Cada canal suena con su volumen de antes', [[s => BAND.every(i => Math.abs(E.effFader(s, i) - s0.channels[i].fader) <= 3), 'Suenan, pero has movido algún fader por el camino, y ese no era el problema.']]]
+      ],
+      hints: ['Si callan todos a la vez, busca algo que mande sobre todos a la vez.', 'Abre el Home de cualquier canal: en la fila Mute se ve si está en un grupo.', 'Pulsa Mute Grp, a la derecha de la pantalla, y apaga MUTE GROUP 1. Si has puesto el Mute de algún canal, quítalo.'],
+      look: ['cat-mute', 'mg-on-0'],
+      after: ['Un Mute Group con los catorce canales se había quedado encendido. Pulsar el Mute de cada canal no lo quita: al contrario, añade otro.', 'Cuando algo no suena, revisa en orden: su Mute, los grupos a los que pertenece, su envío a la sala y el Main.'],
+      lesson: { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' }
+    },
+    {
+      id: 'lado', title: 'Solo se oye por un lado', topic: 'Pan y público',
+      goal: 'Que la guitarra se oiga en toda la sala.',
+      who: 'Una persona del público, a la derecha de la sala', says: 'Desde aquí la guitarra no se oye. Y a quienes están al otro lado les suena de sobra.',
+      story: 'La sala tiene un altavoz a cada lado. Quien está pegado a uno casi no oye el otro, así que lo que sale solo por la izquierda se pierde para media sala.',
+      path: ['Guitarra', 'Canal 5', 'Pan', 'Main (izquierda y derecha)', 'Dos altavoces'],
+      words: [
+        ['Pan', 'Reparte un canal entre los altavoces izquierdo y derecho. En el centro sale por los dos igual.'],
+        ['Fader', 'Cuánto de ese canal mandas a la sala, sin cambiar por qué lado sale.']
+      ],
+      setup: fresh(s => { s.channels[GTR].pan = -100; }),
+      allow: [GTR], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['La guitarra sale por los dos altavoces', [[s => Math.abs(s.channels[GTR].pan) <= 50, s => `La guitarra sigue saliendo casi solo por el altavoz ${s.channels[GTR].pan < 0 ? 'izquierdo' : 'derecho'}: a media sala no le llega.`]]],
+        ['Suena con el volumen que tenía', [[s => inRoom(s.channels[GTR]) && between(s.channels[GTR].fader, -7, 4), 'Ya se reparte, pero su volumen ha cambiado: devuelve el fader cerca de donde estaba (−1 dB).']]]
+      ],
+      hints: ['Subir el volumen no ayuda: a un lado le sobraría y al otro le seguiría faltando.', 'Hay un mando que decide por qué altavoz sale cada canal. Está en Bus Mixes.', 'Select en el canal 5 y lleva Pan / Bal cerca del centro: hasta 50 por cualquiera de los dos lados vale.'],
+      look: ['sel-ch-4', 'pan'],
+      after: ['El Pan de la guitarra estaba en el extremo izquierdo. Quien estaba a la derecha no podía oírla.', 'En directo se abre el estéreo con prudencia: en unos auriculares todo el mundo está en el centro, pero en una sala casi nadie.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
+      id: 'delgada', title: 'La voz suena a teléfono', topic: 'El tono de la voz',
+      goal: 'Devolverle el cuerpo a la voz sin tocar su volumen.',
+      who: 'Quien canta, tras oírse en una grabación', says: 'Mi voz suena como por teléfono. ¿Dónde está lo grave?',
+      story: 'La voz llega bien y con buen volumen, pero suena fina y lejana. La primera idea suele ser subirla. Antes, mira qué le está haciendo su propio canal.',
+      path: ['Micro de voz', 'Low Cut', 'Ecualizador', 'Canal 8', 'Altavoces'],
+      words: [
+        W_LOWCUT,
+        ['Ecualizador (EQ)', 'Sube o baja una zona concreta de graves o agudos. La curva de la pantalla enseña qué está haciendo.'],
+        ['Cuerpo', 'La parte grave de una voz, más o menos entre 100 y 300 Hz. Si falta, suena fina.']
+      ],
+      setup: fresh(s => {
+        const c = s.channels[VOX];
+        c.lowcut = { on: true, f: 400 };
+        Object.assign(c.eq.bands[1], { f: 300, g: -12, q: .6 });
+      }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['El Low Cut deja pasar el cuerpo de la voz', [[s => !s.channels[VOX].lowcut.on || s.channels[VOX].lowcut.f <= 150, s => `El Low Cut está en ${E.hz(s.channels[VOX].lowcut.f)}: quita mucho más que el retumbe.`]]],
+        ['El ecualizador no le quita ni le añade de más', [
+          [s => E.eqDb({ ...s.channels[VOX], lowcut: { on: false } }, 300) >= -4, 'Sigue hundida hacia 300 Hz: mira la curva del ecualizador.'],
+          [s => E.eqDb({ ...s.channels[VOX], lowcut: { on: false } }, 300) <= 5, 'Ahora sobra: con tanto refuerzo en los graves suena turbia.']
+        ]],
+        ['La voz suena en la sala con el volumen de antes', [[s => inRoom(s.channels[VOX]) && between(s.channels[VOX].fader, -4, 4), 'El tono ya está, pero el fader de la voz se ha movido: no hacía falta.']]]
+      ],
+      hints: ['No le falta volumen: le falta una parte del sonido. Busca quién se la quita.', 'Hay dos culpables en su canal: un filtro que empieza demasiado arriba y un hueco en la curva del ecualizador.', 'Select en el canal 8. Baja la frecuencia del Low Cut a unos 100 Hz y sube a 0 dB el Gain de la banda Low Mid.'],
+      look: ['sel-ch-7', 'lowcut-freq', 'eq-view'],
+      after: ['El Low Cut estaba en 400 Hz y además el ecualizador hundía los 300 Hz. Entre los dos se llevaban el cuerpo de la voz.', 'Cuando un canal suena raro, revísalo de principio a fin antes de subir el fader: quizá solo hay que deshacer algo.'],
+      lesson: { tema: 'sonido2', sec: 'eq', label: 'Sonido 2 · EQ' }
+    },
+    {
+      id: 'cortada', title: 'Se come las palabras', topic: 'Cuando la puerta sobra',
+      goal: 'Que las frases de la voz lleguen enteras.',
+      who: 'Una persona del público', says: 'Se come el principio de las frases. Y cuando canta flojito, desaparece.',
+      story: 'Alguien quiso limpiar el micro de la voz con una puerta de ruido. En un bombo funciona muy bien, pero una voz tiene sílabas suaves, y la puerta no sabe distinguirlas del ruido.',
+      path: ['Micro de voz', 'Puerta (Gate)', 'Canal 8', 'Altavoces'],
+      words: [
+        ['Puerta (Gate)', 'Cierra el micro cuando lo que llega es flojo y lo abre cuando pasa del umbral.'],
+        ['Threshold', 'El umbral: por debajo, la puerta se cierra.'],
+        ['Attack', 'Lo que tarda en abrirse. Si es lento, se pierde el principio de cada palabra.']
+      ],
+      setup: fresh(s => { Object.assign(s.channels[VOX].gate, { on: true, thr: -18, range: 60, att: 100, hold: 10, rel: 60 }); }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['Las sílabas suaves también pasan', [[s => softGate(s) || s.channels[VOX].gate.thr <= E.inputPeak(s, VOX) - 24, 'La puerta sigue cerrándose con las sílabas suaves: su Threshold está demasiado cerca del volumen de la voz.']]],
+        ['Las frases empiezan enteras', [[s => softGate(s) || s.channels[VOX].gate.att <= 20, 'La puerta tarda tanto en abrirse (Attack) que se pierde el principio de cada frase.']]],
+        ['La voz entra bien y se oye en la sala', [
+          [s => goodGain(s, VOX), s => 'Has cambiado la entrada de la voz, y no era el problema. ' + gainAdvice(VOX)(s)],
+          [s => inRoom(s.channels[VOX]), 'La voz ya no está saliendo por los altavoces.']
+        ]]
+      ],
+      hints: ['Algo abre y cierra el micro de la voz. Mira su piloto G mientras canta.', '¿De verdad hace falta una puerta en esta voz? Si la quitas, ¿molesta algo?', 'Select en el canal 8 y apaga Gate. Si prefieres dejarla, baja su Threshold a −40 dB o menos y su Attack por debajo de 20 ms.'],
+      look: ['sel-ch-7', 'gate-btn', 'gate-thr'],
+      after: ['La puerta tenía el umbral casi a la altura de la voz y tardaba mucho en abrirse, así que recortaba palabras.', 'En una voz principal casi nunca se pone puerta: se nota más lo que corta que lo que limpia. Mejor bajar el fader cuando no canta.'],
+      lesson: { tema: 'sonido2', sec: 'gate', label: 'Sonido 2 · Puerta de ruido' }
+    },
+    {
+      id: 'cadacual', title: 'Cada cual, su mezcla', topic: 'Dos monitores a la vez',
+      goal: 'Dejar dos monitores con lo que pide cada persona.',
+      who: 'Desde el escenario, quien toca el bajo y quien canta', says: 'En el monitor del bajo quiero oír el bombo. En el de la voz, solo la voz.',
+      story: 'Ahora mismo es justo al revés: por el monitor de la voz sale el bombo y por el del bajo, la voz. Son dos mezclas distintas y ninguna es la de la sala.',
+      path: ['Cada canal', 'Un envío para cada bus', 'Bus 1 y Bus 2', 'Dos monitores'],
+      words: [
+        ['Envío', 'Cuánto de cada canal metes en una mezcla. Cada canal tiene uno para cada bus.'],
+        ['Sends on Fader', 'Botón que convierte los faders en envíos al bus que tengas seleccionado.']
+      ],
+      setup: fresh(s => { s.channels[KICK].sends[0] = -3; s.channels[VOX].sends[1] = -3; }),
+      allow: [], keep: 'El público no nota ningún cambio',
+      goals: [
+        ['Por el monitor del bajo (Bus 2) se oye el bombo', [
+          [s => !s.buses[1].mute && s.buses[1].fader > -20, 'El Bus 2 está cerrado: por ese monitor no sale nada.'],
+          [s => s.channels[KICK].sends[1] >= -10, 'Quien toca el bajo sigue sin oír el bombo.']
+        ]],
+        ['En ese monitor, la voz no lo tapa', [[s => s.channels[VOX].sends[1] <= s.channels[KICK].sends[1] - 6, 'En el monitor del bajo la voz sigue sonando tanto como el bombo.']]],
+        ['Por el monitor de la voz (Bus 1) se oye la voz', [
+          [s => !s.buses[0].mute && s.buses[0].fader > -20, 'El Bus 1 está cerrado: por ese monitor no sale nada.'],
+          [s => s.channels[VOX].sends[0] >= -10, 'Quien canta sigue sin oírse.']
+        ]],
+        ['En ese monitor no hay nada más', [[s => s.channels.every((c, i) => i === VOX || c.sends[0] <= -40), s => `Por el monitor de la voz también sale: ${canales(s, s.channels.map((c, i) => i !== VOX && c.sends[0] > -40 ? i : -1).filter(i => i >= 0))}.`]]]
+      ],
+      hints: ['Son dos buses: hay que hacer primero una mezcla y luego la otra.', 'Con un bus seleccionado y Sends on Fader encendido, los faders son lo que cada canal manda a ese bus.', 'Select en el Bus 2 y Sends on Fader: bombo (canal 1) a −3 dB y voz (canal 8) abajo. Después, Select en el Bus 1: voz a −3 dB y bombo abajo del todo.'],
+      look: ['sel-bus-1', 'sof', 'sel-bus-0'],
+      after: ['Los envíos estaban cambiados. Cada bus tiene su propia mezcla, así que arreglar uno no arregla el otro.', 'Antes de mover nada, repite en voz alta lo que ha pedido cada persona y a qué bus corresponde: la mayoría de los líos de monitores empiezan ahí.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
       id: 'prueba', title: 'Prueba de sonido desde cero', topic: 'Todo junto',
       goal: 'Dejar los ocho primeros canales listos para tocar.',
       who: 'La banda, desde el escenario', says: 'Ya está todo montado. ¿Probamos?',
@@ -678,8 +816,174 @@
       look: ['sel-ch-0', 'gain', 'fader-ch-0'],
       after: ['Has hecho una prueba de sonido completa: corriente, volumen de entrada y mezcla.', 'Al terminar se guarda la escena: si alguien toca algo, siempre puedes volver.'],
       lesson: { tema: 'montaje', sec: 'canales', label: 'Montaje · Lista de canales' }
+    },
+    {
+      id: 'herencia', title: 'La mesa de otro montaje', topic: 'Revisar en orden',
+      goal: 'Encontrar lo que quedó puesto y dejar la mesa lista.',
+      who: 'Quien usó la mesa antes', says: 'La dejé lista. No hace falta que mires nada.',
+      story: 'Hay que mirarlo todo. La mesa guarda lo que se hizo en el montaje anterior y aquí quedan cuatro restos: uno en tus auriculares, uno en un grupo, uno en el reparto de la sala y otro en un monitor.',
+      path: ['Solo', 'DCA y grupos', 'Canales', 'Buses', 'Main'],
+      words: [
+        ['Solo', 'Escuchar un canal en tus auriculares. Si se queda puesto, no oyes la sala.'],
+        ['DCA', 'Fader que mueve a la vez a todos los canales que tiene asignados.'],
+        ['Envío', 'Cuánto de cada canal metes en una mezcla. Cada canal tiene uno para cada bus.']
+      ],
+      setup: fresh(s => {
+        s.channels[BASS].solo = true;
+        for (const i of DRUMS) s.channels[i].dca[0] = true;
+        Object.assign(s.dca[0], { name: 'Batería', fader: -30 });
+        s.channels[GTR].pan = 100;
+        s.channels[VOX].sends[0] = -3;
+        s.channels[GTR].sends[0] = 5;
+      }),
+      allow: [...DRUMS, GTR], keep: 'Lo que estaba bien sigue como estaba',
+      goals: [
+        ['Oyes la sala, no un canal suelto', [[s => !E.anySolo(s), 'En tus auriculares sigue sonando solo una parte: queda algún Solo puesto.']]],
+        ['La batería vuelve a su volumen', [[s => DRUMS.every(i => !E.muted(s, i) && Math.abs(E.effFader(s, i) - s0.channels[i].fader) <= 4), 'La batería no está en su volumen. Los faders de sus canales no se han movido: mira qué más los controla.']]],
+        ['La guitarra se oye en los dos lados de la sala', [[s => Math.abs(s.channels[GTR].pan) <= 50 && inRoom(s.channels[GTR]), 'La guitarra solo sale por un altavoz.']]],
+        ['En el monitor de la voz manda la voz', [
+          [s => !s.buses[0].mute && s.buses[0].fader > -20 && s.channels[VOX].sends[0] >= -10, 'Por el monitor de la voz (Bus 1) no se oye bien la voz.'],
+          [s => s.channels[GTR].sends[0] <= s.channels[VOX].sends[0] - 6, 'En el monitor de la voz (Bus 1) la guitarra la tapa.']
+        ]]
+      ],
+      hints: ['No busques al azar: empieza por lo que oyes tú, sigue por los grupos, luego los canales y acaba en los buses.', 'Hay un Solo en el bajo, un DCA muy abajo, un Pan en el extremo y un envío demasiado alto.', 'Clear Solo. DCA 1 a 0 dB (capa DCA 1-8). Pan de la guitarra (canal 5) cerca del centro. Y, con el Bus 1 y Sends on Fader, la guitarra a −15 dB o menos.'],
+      look: ['clear-solo', 'fader-dca-0', 'sel-ch-4', 'sel-bus-0'],
+      after: ['Quedaban un Solo, el DCA de la batería a −30 dB, la guitarra en un extremo y su envío al monitor por encima de la voz.', 'Una mesa compartida se revisa siempre, o se carga una escena de partida conocida. Tardas dos minutos y te ahorras sorpresas delante del público.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
     }
   ];
+
+  // ---------- Destrezas: para agrupar «Mi progreso» ----------
+  const SKILLS = [['senal', 'Señal, previo y escucha'], ['dinamica', 'Puerta y compresor'], ['eq', 'Ecualización'], ['mezcla', 'Mezcla, Main y escenas'], ['monitores', 'Monitores'], ['grupos', 'Grupos']];
+  const SKILL_OF = {
+    senal: 'solo previo bajo cascos distorsion prueba', dinamica: 'puerta compresor bombo saltos cortada', eq: 'eq barro delgada',
+    mezcla: 'conocer fader sala escenas voz-sala guitarra presentacion lado herencia', monitores: 'monitores monitor acople cadacual', grupos: 'grupos dca mutegrp callado'
+  };
+  for (const [skill, ids] of Object.entries(SKILL_OF)) for (const x of [...UNITS, ...CASES]) if (ids.split(' ').includes(x.id)) x.skill = skill;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  // Cómo ha ido un caso, en palabras y sin nota. r: { tries, hints, misses: [número de meta] }
+  function report(c, r) {
+    const names = goalNames(c), misses = (r.misses || []).map(i => names[i]).filter(Boolean);
+    return {
+      how: r.tries <= 1 && !r.hints ? 'Lo has resuelto a la primera comprobación y sin pistas.'
+        : `Lo has resuelto con ${plural(r.tries, 'comprobación', 'comprobaciones')} y ${r.hints ? plural(r.hints, 'pista', 'pistas') : 'sin pistas'}.`,
+      misses,
+      review: misses.length > 0 || r.hints > 1
+    };
+  }
+
+  // ---------- Caso sorpresa ----------
+  // Averías que se pueden juntar. Las que comparten «zone» no salen a la vez y las que tienen «alone» salen siempre solas, porque
+  // taparían a las demás. El orden de la lista forma parte del código: las nuevas, siempre al final.
+  const room = (i, name) => [s => !E.muted(s, i) && s.channels[i].lr && E.effFader(s, i) > -25, `${name} todavía no se oye en la sala.`];
+  const L_X32 = { tema: 'sonido2', sec: 'x32', label: 'Sonido 2 · La mesa' }, L_PRE = { tema: 'sonido2', sec: 'preamp', label: 'Sonido 2 · Preamp' },
+    L_EQ = { tema: 'sonido2', sec: 'eq', label: 'Sonido 2 · EQ' }, L_GATE = { tema: 'sonido2', sec: 'gate', label: 'Sonido 2 · Puerta de ruido' }, L_TEST = { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' };
+  const FAULTS = [
+    { id: 'bajo', zone: 'bajo', on: [BASS], who: 'Quien toca el bajo', says: 'Estoy tocando y no se me oye.', break: s => { s.channels[BASS].p48 = false; }, fix: s => { s.channels[BASS].p48 = true; },
+      goal: ['El bajo llega y se oye en la sala', [[s => between(E.inputPeak(s, BASS), -24, -6), 'El bajo no llega a la mesa con un volumen normal: mira su medidor.'], room(BASS, 'El bajo')]],
+      hints: ['El bajo: mira si su medidor se mueve.', 'El bajo (canal 4) no llega a la mesa.', 'Canal 4: enciende 48V.'], look: ['sel-ch-3', 'p48'], cause: 'la caja de inyección del bajo no tenía 48V', lesson: L_PRE },
+    { id: 'rota', zone: 'voz', on: [VOX], who: 'Una persona del público', says: 'La voz suena rota cuando sube.', break: s => { s.channels[VOX].gain = 52; }, fix: s => { s.channels[VOX].gain = 28; },
+      goal: ['La voz suena limpia y con buen volumen', [[s => goodGain(s, VOX), s => 'La entrada de la voz no está en su sitio. ' + gainAdvice(VOX)(s)], room(VOX, 'La voz')]],
+      hints: ['La voz: si se rompe, busca dónde es demasiado fuerte.', 'La voz (canal 8) recorta en la entrada.', 'Canal 8: baja el Gain hasta picos entre −18 y −12 dBFS.'], look: ['sel-ch-7', 'gain'], cause: 'el Gain de la voz estaba tan alto que recortaba', lesson: L_PRE },
+    { id: 'sin-lr', zone: 'voz', on: [VOX], who: 'Alguien de tu equipo, desde la sala', says: 'Aquí no se oye la voz.', break: s => { s.channels[VOX].lr = false; }, fix: s => { s.channels[VOX].lr = true; },
+      goal: ['La voz se oye en la sala', [room(VOX, 'La voz')]],
+      hints: ['La voz: llega a la mesa, pero no sale de ella.', 'La voz (canal 8) no tiene puesto el camino hacia la sala.', 'Canal 8: enciende Main LR Bus.'], look: ['sel-ch-7', 'lr-btn'], cause: 'la voz no estaba enviada al Main', lesson: L_X32 },
+    { id: 'telefono', zone: 'voz', on: [VOX], who: 'Una persona del público', says: 'La voz suena como por teléfono.', break: s => { s.channels[VOX].lowcut = { on: true, f: 400 }; }, fix: s => { s.channels[VOX].lowcut.f = 100; },
+      goal: ['La voz recupera el cuerpo', [[s => E.eqDb(s.channels[VOX], 250) >= -4, 'A la voz le siguen faltando graves.'], [s => E.eqDb(s.channels[VOX], 250) <= 5, 'Ahora a la voz le sobran graves.'], room(VOX, 'La voz')]],
+      hints: ['La voz: no le falta volumen, le falta una parte.', 'Un filtro del canal 8 empieza demasiado arriba.', 'Canal 8: baja el Low Cut a unos 100 Hz.'], look: ['sel-ch-7', 'lowcut-freq'], cause: 'el Low Cut de la voz estaba en 400 Hz', lesson: L_EQ },
+    { id: 'cortes', zone: 'voz', on: [VOX], who: 'Una persona del público', says: 'A la voz se le cortan las palabras.', break: s => { Object.assign(s.channels[VOX].gate, { on: true, thr: -18, range: 60 }); }, fix: s => { s.channels[VOX].gate.on = false; },
+      goal: ['La voz llega entera', [[s => softGate(s) || s.channels[VOX].gate.thr <= E.inputPeak(s, VOX) - 24, 'La voz se sigue cortando en las sílabas suaves.'], room(VOX, 'La voz')]],
+      hints: ['La voz: algo abre y cierra su micro.', 'La puerta del canal 8 se cierra cuando no debe.', 'Canal 8: apaga Gate o baja mucho su Threshold.'], look: ['sel-ch-7', 'gate-btn'], cause: 'la voz tenía una puerta con el umbral demasiado alto', lesson: L_GATE },
+    { id: 'tapa', zone: 'guitarra', on: [GTR], who: 'Alguien de tu equipo, desde la sala', says: 'La guitarra lo tapa todo.', break: s => { s.channels[GTR].fader = 9; }, fix: s => { s.channels[GTR].fader = -2; },
+      goal: ['La guitarra se oye sin tapar', [[s => E.effFader(s, GTR) <= 2, 'La guitarra sigue por encima de todo.'], room(GTR, 'La guitarra')]],
+      hints: ['La guitarra: compara su fader con los demás.', 'El fader del canal 5 está muy arriba.', 'Canal 5: baja el fader a unos 0 dB o algo menos.'], look: ['fader-ch-4'], cause: 'el fader de la guitarra estaba en +9 dB', lesson: L_TEST },
+    { id: 'un-lado', zone: 'guitarra', on: [GTR], who: 'Una persona del público, a la derecha', says: 'Desde aquí no se oye la guitarra.', break: s => { s.channels[GTR].pan = -100; }, fix: s => { s.channels[GTR].pan = 0; },
+      goal: ['La guitarra se oye en los dos lados', [[s => Math.abs(s.channels[GTR].pan) <= 50, 'La guitarra sigue saliendo casi solo por un altavoz.'], room(GTR, 'La guitarra')]],
+      hints: ['La guitarra: hay quien la oye y quien no, según dónde esté.', 'El canal 5 sale por un solo altavoz.', 'Canal 5: lleva el Pan cerca del centro.'], look: ['sel-ch-4', 'pan'], cause: 'la guitarra tenía el Pan en un extremo', lesson: L_TEST },
+    { id: 'carton', zone: 'bombo', on: [KICK], who: 'Quien toca la batería', says: 'El bombo suena a caja de cartón.', break: s => { s.channels[KICK].lowcut = { on: true, f: 300 }; }, fix: s => { s.channels[KICK].lowcut.on = false; },
+      goal: ['El bombo recupera sus graves', [[s => E.eqDb(s.channels[KICK], 60) >= -4, 'Al bombo le siguen faltando graves.'], room(KICK, 'El bombo')]],
+      hints: ['El bombo: le falta justo lo que lo hace bombo.', 'Un filtro del canal 1 le quita los graves.', 'Canal 1: apaga el Low Cut.'], look: ['sel-ch-0', 'lowcut-btn'], cause: 'el bombo tenía un Low Cut a 300 Hz', lesson: L_EQ },
+    { id: 'medio-piano', zone: 'teclado', on: [5], who: 'Quien toca el teclado', says: 'Solo se oye la mitad de mi teclado.', break: s => { s.channels[5].mute = true; }, fix: s => { s.channels[5].mute = false; },
+      goal: ['Se oyen los dos lados del teclado', [room(5, 'El lado izquierdo del teclado')]],
+      hints: ['El teclado ocupa dos canales: compáralos.', 'El canal 6 está callado.', 'Canal 6: quita el Mute.'], look: ['sel-ch-5'], cause: 'el canal izquierdo del teclado tenía el Mute puesto', lesson: L_X32 },
+    { id: 'metales', zone: 'metales', on: [HORNS], who: 'La sección de metales', says: 'Estamos tocando y no salimos por ningún lado.', break: s => { s.channels[HORNS].mg[2] = true; s.mg[2].on = true; }, fix: s => { s.mg[2].on = false; },
+      goal: ['Los metales se oyen en la sala', [room(HORNS, 'La sección de metales')]],
+      hints: ['Los metales: están en la segunda capa.', 'Al canal 14 lo calla algo que no es su Mute.', 'Pulsa Mute Grp y apaga MUTE GROUP 3.'], look: ['layer-in-1', 'cat-mute', 'mg-on-2'], cause: 'un Mute Group encendido callaba los metales', lesson: L_X32 },
+    { id: 'coros', zone: 'coros', on: [11, 12], who: 'Quienes hacen los coros', says: 'Cantamos y nadie nos oye.', break: s => { for (const i of [11, 12]) s.channels[i].dca[1] = true; Object.assign(s.dca[1], { name: 'Coros', fader: -40 }); }, fix: s => { s.dca[1].fader = 0; },
+      goal: ['Se oyen los dos coros', [[s => [11, 12].every(i => !E.muted(s, i) && s.channels[i].lr && Math.abs(E.effFader(s, i) - s0.channels[i].fader) <= 5), 'Los coros no están en su volumen: mira qué controla esos canales además de su fader.']]],
+      hints: ['Los coros: sus faders están bien. ¿Quién más los mueve?', 'Los canales 12 y 13 están en un DCA muy bajo.', 'Capa DCA 1-8: sube el DCA 2 a 0 dB.'], look: ['fader-dca-1'], cause: 'el DCA de los coros estaba a −40 dB', lesson: L_X32 },
+    { id: 'monitor', zone: 'monitor', on: [], who: 'Quien canta', says: 'Por mi monitor no sale nada.', break: s => { s.channels[VOX].sends[0] = -3; s.buses[0].mute = true; }, fix: s => { s.buses[0].mute = false; },
+      goal: ['Quien canta se oye en su monitor', [[s => !s.buses[0].mute && s.buses[0].fader > -20 && s.channels[VOX].sends[0] >= -10 && !E.muted(s, VOX), 'Por el monitor de la voz (Bus 1) sigue sin oírse la voz.']]],
+      hints: ['El monitor de quien canta es un bus: empieza por el final del camino.', 'El Bus 1 está cerrado.', 'Bus 1: quita el Mute.'], look: ['sel-bus-0'], cause: 'el Bus 1, el monitor de la voz, tenía el Mute puesto', lesson: L_TEST },
+    { id: 'main', zone: 'main', alone: true, on: null, who: 'Alguien de tu equipo, desde la sala', says: 'Aquí no se oye absolutamente nada.', break: s => { s.main.mute = true; }, fix: s => { s.main.mute = false; },
+      goal: ['La banda se oye en la sala', [[s => !s.main.mute && s.main.fader > -10, 'En la sala sigue sin oírse nada.'], [s => BAND.every(i => !E.muted(s, i) && s.channels[i].lr && E.effFader(s, i) > -30), 'Ya hay sonido, pero has dejado callado algún canal.']]],
+      hints: ['Si no suena nada, busca el punto por el que pasa todo.', 'Todos los canales acaban en el Main.', 'Main: quita el Mute.'], look: ['fader-main-0'], cause: 'el Main tenía el Mute puesto', lesson: L_X32 },
+    { id: 'solo', zone: 'solo', alone: true, on: null, who: 'Tú, con los auriculares puestos', says: 'El público oye a toda la banda y yo solo oigo la caja.', break: s => { s.channels[SNARE].solo = true; }, fix: s => { s.channels[SNARE].solo = false; },
+      goal: ['Vuelves a oír lo mismo que la sala', [[s => !E.anySolo(s), 'Sigues oyendo solo una parte.'], [s => BAND.every(i => !E.muted(s, i)) && !s.main.mute, 'Tú ya lo oyes, pero has callado algo en la sala.']]],
+      hints: ['Al público no le pasa nada: es lo que te llega a ti.', 'Hay un botón que manda un solo canal a tus auriculares.', 'Pulsa Clear Solo.'], look: ['clear-solo'], cause: 'la caja tenía el Solo puesto', lesson: L_X32 }
+  ];
+  // Todas las combinaciones permitidas de una, dos o tres averías: listas de posiciones en FAULTS
+  const COMBOS = [];
+  (function add(list, from) {
+    if (list.length) COMBOS.push(list);
+    if (list.length === 3 || (list.length && FAULTS[list[0]].alone)) return;
+    for (let i = from; i < FAULTS.length; i++) {
+      if (list.length && (FAULTS[i].alone || list.some(k => FAULTS[k].zone === FAULTS[i].zone))) continue;
+      add([...list, i], i + 1);
+    }
+  })([], 0);
+  // El código: qué averías lleva, en cuatro letras, y una quinta que detecta las erratas. Sin I, O, 0 ni 1, que se confunden
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MIX = 0x9A5C3;
+  const checkOf = n => ABC[(n % 31 + (n >> 10)) % 32];
+  function codeOf(combo) {
+    const n = combo.reduce((t, i) => t | 1 << i, 0) ^ MIX;
+    return [15, 10, 5, 0].map(k => ABC[n >> k & 31]).join('') + checkOf(n);
+  }
+  function comboOf(code) {
+    const c = String(code).toUpperCase().replace(/[\s-]/g, ''), at = [...c].map(x => ABC.indexOf(x));
+    if (c.length !== 5 || at.includes(-1)) return null;
+    const n = at[0] << 15 | at[1] << 10 | at[2] << 5 | at[3];
+    if (checkOf(n) !== c[4]) return null;
+    const mask = n ^ MIX;
+    return COMBOS.find(k => k.reduce((t, i) => t | 1 << i, 0) === mask) || null;
+  }
+  // Un código al azar con tantas averías como se pidan
+  const randomCode = (size, random = Math.random) => { const l = COMBOS.filter(c => c.length === size); return codeOf(l[Math.floor(random() * l.length)]); };
+  function surprise(code) {
+    const combo = comboOf(code);
+    if (!combo) return null;
+    const list = combo.map(i => FAULTS[i]), free = list[0].alone, tag = codeOf(combo), join = k => list.map(f => f.hints[k]).join(' ');
+    const causes = list.map(f => f.cause);
+    return {
+      id: 'sorpresa-' + tag, code: tag, faults: list, independent: true, title: 'Caso sorpresa', topic: `Código ${tag}`,
+      goal: list.length === 1 ? 'Encontrar la avería y arreglarla.' : `Encontrar las ${list.length} averías y arreglarlas.`,
+      voices: list.map(f => [f.who, f.says]), who: list[0].who, says: list[0].says,
+      story: list.length === 1 ? 'Hay una avería. Te cuentan lo que se nota, no de dónde viene.' : `Hay ${list.length} averías a la vez, y no tienen que ver entre sí. Te cuentan lo que se nota, no de dónde viene.`,
+      path: ['Micro', 'Previo', 'Filtros, puerta y EQ', 'Mute y fader', 'Buses o Main', 'Altavoces'], words: [],
+      setup: fresh(s => list.forEach(f => f.break(s))),
+      allow: free ? null : list.flatMap(f => f.on), keep: free ? '' : 'Lo que estaba bien sigue como estaba',
+      goals: list.map(f => f.goal), hints: [join(0), join(1), join(2)], look: list.flatMap(f => f.look),
+      after: [`Lo que pasaba: ${causes.join('; ')}.`, 'Ir en orden ahorra tiempo: ¿llega a la mesa?, ¿qué le hace su canal?, ¿lo calla o lo mueve un grupo?, ¿sale por donde debe?'],
+      lesson: list[0].lesson
+    };
+  }
+
+  // ---------- Casos hechos por quien da clase ----------
+  // file: lo que devuelve E.unpackCase. Se da por resuelto cuando la mesa suena como la buena, sea cual sea el camino
+  function fromFile({ text, good, broken }) {
+    const was = E.inWords(E.compare(broken, good));
+    return {
+      id: 'propio', own: true, title: text.title, topic: 'Caso de clase', goal: text.title, who: text.who || 'En el montaje', says: text.says, story: text.story,
+      path: ['Entrada', 'Canal', 'Buses y grupos', 'Main', 'Altavoces'], words: [],
+      setup: () => Object.assign(E.copy(broken), { sel: { t: 'main', i: 0 } }), allow: null,
+      goals: [['La mesa suena como tiene que sonar', [[s => !E.compare(s, good).length, s => {
+        const left = E.inWords(E.compare(s, good));
+        return `Todavía hay algo distinto en ${left.slice(0, 3).join('; ')}${left.length > 3 ? `, y en ${left.length - 3} sitios más` : ''}.`;
+      }]]]],
+      hints: text.hints, look: [],
+      after: ['Lo que había cambiado: ' + was.join('; ') + '.', 'Puede haber más de un camino: se comprueba cómo queda sonando la mesa, no qué botones has tocado.']
+    };
+  }
 
   // ---------- Dibujos en vivo ----------
   // Qué pasa con lo que se está girando: qué dibujo acompaña a cada paso (según el mando que pide) y a cada caso
@@ -814,7 +1118,8 @@
     grupos: [null, pickS('ch', KICK), inCh(KICK, c => { c.dca[0] = true; }), pickS('ch', SNARE), inCh(SNARE, c => { c.dca[0] = true; }), s => { s.layerR = 'dca'; },
       s => { s.dca[0].fader = -10; }, s => { s.dca[0].mute = true; }, s => { s.dca[0].mute = false; s.dca[0].fader = 0; }, pickS('ch', VOX), inCh(VOX, c => { c.mg[0] = true; }),
       pickS('ch', GTR), inCh(GTR, c => { c.mg[0] = true; }), showPage('mute', 'overview'), s => { s.mg[0].on = true; }, null, s => { s.mg[0].on = false; }],
-    escenas: [inCh(VOX, c => { c.fader = -10; }), showPage('scenes', 'overview'), null, (s, ui) => { ui.teacher = true; }]
+    escenas: [inCh(VOX, c => { c.fader = -10; }), showPage('scenes', 'overview'), (s, ui) => { ui.slots = [E.pack(s)]; }, s => { s.main.fader = E.OFF; },
+      (s, ui) => { Object.assign(s, E.unpack(ui.slots[0])); ui.loaded = true; }, null, (s, ui) => { ui.teacher = true; }]
   };
 
   // Prepara una unidad o un caso: su escena y lo que hay que recordar de ella
@@ -836,14 +1141,15 @@
   // Las metas de un caso tal como se enseñan, con la de no estropear el resto al final
   const goalNames = c => [...c.goals.map(g => g[0]), ...(c.keep ? [c.keep] : [])];
   // Comprueba un caso. Las metas van en orden: tras la primera sin cumplir, las demás quedan pendientes (null),
-  // porque no tiene sentido dar por buena «se oye en la sala» si todavía no llega a la mesa
+  // porque no tiene sentido dar por buena «se oye en la sala» si todavía no llega a la mesa. Las averías de un caso
+  // sorpresa no dependen unas de otras (independent): se marcan todas
   function verify(c, s, memo) {
     let why = '';
     const marks = c.goals.map(([, checks]) => {
-      if (why) return null;
+      if (why && !c.independent) return null;
       const bad = checks.find(([ok]) => !ok(s));
       if (!bad) return true;
-      why = typeof bad[1] === 'function' ? bad[1](s) : bad[1];
+      why ||= typeof bad[1] === 'function' ? bad[1](s) : bad[1];
       return false;
     });
     const damage = collateral(s, memo.start, c.allow);
@@ -851,7 +1157,7 @@
     return { solved: !why && !damage, why: why || damage, marks };
   }
 
-  const api = { UNITS, CASES, STAGES, WORDS, HOW, start, skipTo, stepDone, goalNames, verify, gateWindow, readMeter, compOut };
+  const api = { UNITS, CASES, STAGES, WORDS, HOW, start, skipTo, stepDone, goalNames, verify, SKILLS, report, FAULTS, COMBOS, codeOf, comboOf, randomCode, surprise, fromFile, gateWindow, readMeter, compOut };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Practicas = api;
 })();

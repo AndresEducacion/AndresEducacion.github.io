@@ -91,6 +91,12 @@ const FIX = {
   barro: [ch(VOX, c => { c.lowcut.on = true; c.lowcut.f = 120; }), eq(1, 'g', -3), eq(0, 'g', 0)],
   saltos: [dyn('on', true), dyn('thr', -24), dyn('ratio', 3)],
   presentacion: [s => { s.channels.slice(0, HOST).forEach(c => { c.mute = true; }); }, ch(HOST, c => { c.fader = 0; })],
+  callado: [s => { s.mg[0].on = false; }],
+  lado: [ch(GTR, c => { c.pan = -20; })],
+  delgada: [ch(VOX, c => { c.lowcut.f = 100; }), eq(1, 'g', 0)],
+  cortada: [ch(VOX, c => { c.gate.on = false; })],
+  cadacual: [ch(KICK, c => { c.sends[1] = -3; }), ch(VOX, c => { c.sends[1] = E.OFF; }), ch(VOX, c => { c.sends[0] = -3; }), ch(KICK, c => { c.sends[0] = E.OFF; })],
+  herencia: [clear, s => { s.dca[0].fader = 0; }, ch(GTR, c => { c.pan = 10; }), ch(GTR, c => { c.sends[0] = -20; })],
   prueba: [ch(2, c => { c.p48 = true; }), ch(BASS, c => { c.p48 = true; }),
     ...[0, 1, 2, 3, 4, 5, 6, 7].map(gainOk),
     s => { s.channels.slice(0, 8).forEach(c => { c.fader = 0; }); }]
@@ -223,6 +229,91 @@ v = attempt('bombo', ...FIX.bombo, gate('rel', 3000));
 check(!v.solved, 'puerta que no llega a cerrar');
 v = attempt('presentacion', ch(HOST, c => { c.fader = 0; }), s => { s.main.mute = true; });
 check(!v.solved, 'silenciar la sala entera no vale para presentar');
+
+// Casos nuevos: los atajos y las respuestas típicas que no valen
+{
+  const no = (id, re, what, ...moves) => { const r = attempt(id, ...moves); check(!r.solved && re.test(r.why), `${id}: ${what}: ${r.why}`); };
+  no('callado', /aparte de su Mute/, 'pulsar los Mute no vale', s => { s.channels.slice(0, 14).forEach(c => { c.mute = !c.mute; }); });
+  no('callado', /su Mute/, 'apagar el grupo con un Mute puesto no vale', s => { s.mg[0].on = false; s.channels[7].mute = true; });
+  no('callado', /movido algún fader/, 'los faders movidos se notan', s => { s.mg[0].on = false; s.channels[7].fader = -20; });
+  check(attempt('callado', s => { s.channels.forEach(c => { c.mg[0] = false; }); }).solved, 'callado: sacar los canales del grupo también vale');
+  no('lado', /izquierdo/, 'subir el fader no vale', ch(GTR, c => { c.fader = 8; }));
+  no('lado', /derecho/, 'pasarla al otro lado no vale', ch(GTR, c => { c.pan = 100; }));
+  no('lado', /volumen/, 'repartirla y además subirla no vale', ch(GTR, c => { c.pan = 0; c.fader = 9; }));
+  no('delgada', /Low Cut/, 'subir la voz no vale', ch(VOX, c => { c.fader = 8; }));
+  no('delgada', /300 Hz/, 'quitar solo el Low Cut no vale', ch(VOX, c => { c.lowcut.on = false; }));
+  no('delgada', /sobra/, 'pasarse de graves no vale', ch(VOX, c => { c.lowcut.on = false; c.eq.bands[1].g = 12; }));
+  check(attempt('delgada', ch(VOX, c => { c.lowcut.on = false; c.eq.on = false; })).solved, 'delgada: apagar el filtro y la EQ también vale');
+  no('cortada', /Attack/, 'bajar solo el umbral no vale', ch(VOX, c => { c.gate.thr = -45; }));
+  no('cortada', /entrada/, 'subir el Gain no vale', ch(VOX, c => { c.gate.on = false; c.gain = 40; }));
+  check(attempt('cortada', ch(VOX, c => { c.gate.thr = -45; c.gate.att = 2; })).solved, 'cortada: una puerta bien puesta también vale');
+  no('cadacual', /también sale: canal 1/, 'dejar el bombo en el monitor de la voz no vale', ch(KICK, c => { c.sends[1] = -3; }), ch(VOX, c => { c.sends[1] = E.OFF; c.sends[0] = -3; }));
+  no('cadacual', /canal 1 /, 'mover la sala no vale', ...FIX.cadacual, ch(KICK, c => { c.fader = -20; }));
+  no('herencia', /batería/, 'el DCA abajo se nota', clear);
+  no('herencia', /tapa/, 'el envío de la guitarra se nota', clear, s => { s.dca[0].fader = 0; }, ch(GTR, c => { c.pan = 0; }));
+}
+
+// ---------- Destrezas e informe ----------
+for (const x of [...P.UNITS, ...P.CASES]) check(P.SKILLS.some(([id]) => id === x.skill), x.id + ': sin destreza');
+{
+  const c = byId('monitor'), clean = P.report(c, { tries: 1, hints: 0, misses: [] }), long = P.report(c, { tries: 3, hints: 1, misses: [1, 2, 99] });
+  check(/a la primera/.test(clean.how) && !clean.review && !clean.misses.length, 'informe: a la primera');
+  check(/3 comprobaciones y 1 pista\./.test(long.how) && long.misses.length === 2 && long.review, 'informe: ' + long.how);
+}
+
+// ---------- Caso sorpresa: todas las combinaciones ----------
+{
+  const seen = new Set();
+  for (const combo of P.COMBOS) {
+    const code = P.codeOf(combo), c = P.surprise(code), n = 'sorpresa ' + combo.map(i => P.FAULTS[i].id).join('+');
+    check(c && c.code === code && !seen.has(code) && JSON.stringify(P.comboOf(code.toLowerCase())) === JSON.stringify(combo), n + ': código ' + code);
+    seen.add(code);
+    if (!c) continue;
+    check(JSON.stringify(c.setup()) === JSON.stringify(P.surprise(code).setup()), n + ': el mismo código da otra mesa');
+    const { state, memo } = P.start(c);
+    // Arregladas de una en una: solo se marcan las hechas, y hasta la última no está resuelto
+    c.faults.forEach((f, i) => {
+      const r = P.verify(c, state, memo);
+      check(!r.solved && r.why && c.faults.every((_, k) => r.marks[k] === (k < i)), `${n}: antes de arreglar ${f.id}: ${r.marks} ${r.why}`);
+      f.fix(state);
+    });
+    const r = P.verify(c, state, memo);
+    check(r.solved, `${n}: la solución no vale (${r.why})`);
+  }
+  check(P.COMBOS.length > 200 && [1, 2, 3].every(k => P.comboOf(P.randomCode(k)).length === k), 'sorpresa: hay de una, dos y tres averías');
+  const good = P.codeOf(P.COMBOS[5]);
+  let typos = 0;
+  for (let i = 0; i < 5; i++) for (const x of 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789') { const c = good.slice(0, i) + x + good.slice(i + 1); if (c !== good && P.surprise(c)) typos++; }
+  check(typos <= 8 && [null, '', 'AAAAA', '<b>', 'ABCDEFG'].every(x => P.surprise(x) === null), 'sorpresa: códigos mal escritos (' + typos + ')');
+}
+
+// ---------- Casos hechos por quien da clase ----------
+{
+  const good = E.blank(), broken = E.blank(), text = { title: 'Falta la caja', who: 'Desde la sala', says: '<img src=x onerror=alert(1)>', story: 'x'.repeat(5000), hints: ['Una', '', 7, 'Dos', 'Tres'] };
+  broken.channels[1].mute = true; broken.channels[VOX].sends[2] = 0;
+  const file = JSON.parse(JSON.stringify(E.packCase(text, good, broken))), c = P.fromFile(E.unpackCase(file));
+  check(c.story.length === 900 && c.hints.length <= 3 && c.hints.every(h => typeof h === 'string') && c.says === text.says, 'caso de clase: textos recortados y sin tocar');
+  const { state, memo } = P.start(c);
+  let r = P.verify(c, state, memo);
+  check(!r.solved && /canal 2 \(Caja\): Mute/.test(r.why) && /envíos/.test(r.why), 'caso de clase: dice qué sigue distinto: ' + r.why);
+  state.channels[1].mute = false; state.channels[1].fader += 2; state.channels[VOX].sends[2] = -70;
+  r = P.verify(c, state, memo);
+  check(r.solved, 'caso de clase: con márgenes, resuelto: ' + r.why);
+  state.channels[1].fader -= 9;
+  check(!P.verify(c, state, memo).solved, 'caso de clase: un fader lejos no vale');
+  // Llegar por otro camino (un DCA en vez del fader) también vale
+  const a = E.blank(), b = E.blank();
+  a.channels[2].fader -= 10; b.channels[2].dca[4] = true; b.dca[4].fader = -10;
+  check(!E.compare(a, b).length && E.compare(a, E.blank()).length === 1, 'comparar: cuenta lo que suena, no el camino');
+  const throws = (f, what) => { let t = false; try { f(); } catch { t = true; } check(t, 'caso de clase: ' + what); };
+  throws(() => E.packCase(text, good, good), 'sin estropear nada no se exporta');
+  throws(() => E.packCase({ ...text, title: ' ' }, good, broken), 'sin título no se exporta');
+  for (const junk of [null, 1, {}, { mesa: 'isde-mesa-caso' }, { ...file, buena: null }, { ...file, estropeada: { mesa: 'x' } }, { ...file, texto: { title: {}, says: [] } }, { ...file, estropeada: file.buena }, E.pack(good)])
+    throws(() => E.unpackCase(junk), 'tiene que rechazar ' + String(JSON.stringify(junk)).slice(0, 60));
+  const wild = JSON.parse(JSON.stringify(file));
+  wild.estropeada.escena.channels[0] = { gain: 'x', eq: 5, sends: 'no', fader: 1e9 };
+  check(P.fromFile(E.unpackCase(wild)).setup().channels[0].fader === 10, 'caso de clase: valores imposibles, recortados');
+}
 
 // ---------- Solo ----------
 const solo = E.blank();

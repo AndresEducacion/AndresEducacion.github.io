@@ -251,6 +251,59 @@
     return s;
   }
 
+  // ---------- Comparar con una mesa buena (los casos hechos por quien da clase) ----------
+  // Se compara lo que suena, no los botones: da igual por qué camino se llegue. Los márgenes son los que apenas se notan
+  const TEST_F = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
+  function compare(s, good) {
+    const out = [], near = (a, b, t) => (a <= -50 && b <= -50) || Math.abs(a - b) <= t;
+    const add = (at, checks) => { const what = checks.filter(([ok]) => !ok).map(([, name]) => name); if (what.length) out.push({ at, what }); };
+    const strip = (a, b) => [[a.mute === b.mute, 'Mute'], [a.mute || near(a.fader, b.fader, 3), 'fader'], [a.solo === b.solo, 'Solo']];
+    s.channels.forEach((c, i) => {
+      const g = good.channels[i], quiet = muted(s, i) && muted(good, i);
+      add(`canal ${i + 1} (${g.name})`, [
+        [near(inputPeak(s, i), inputPeak(good, i), 3), 'entrada (Gain o 48V)'],
+        [c.phase === g.phase, 'fase'],
+        [TEST_F.every(f => near(eqDb(c, f), eqDb(g, f), 3)), 'tono (EQ o Low Cut)'],
+        [c.gate.on === g.gate.on && (!c.gate.on || (near(c.gate.thr, g.gate.thr, 6) && near(c.gate.range, g.gate.range, 15))), 'puerta'],
+        [c.dyn.on === g.dyn.on && (!c.dyn.on || (near(c.dyn.thr, g.dyn.thr, 6) && near(c.dyn.makeup, g.dyn.makeup, 4) && Math.abs(Math.log2(c.dyn.ratio / g.dyn.ratio)) <= 1)), 'compresor'],
+        [muted(s, i) === muted(good, i), 'Mute'],
+        [quiet || near(effFader(s, i), effFader(good, i), 3), 'volumen (fader o DCA)'],
+        [quiet || near(c.pan, g.pan, 20), 'Pan'],
+        [c.lr === g.lr, 'envío a la sala'],
+        [c.mono === g.mono && (!c.mono || near(c.mlevel, g.mlevel, 3)), 'envío a Mono'],
+        [c.solo === g.solo, 'Solo'],
+        [c.sends.every((v, n) => near(v, g.sends[n], 4)), 'envíos a los buses']
+      ]);
+    });
+    s.buses.forEach((b, i) => add(`bus ${i + 1} (${good.buses[i].name})`, strip(b, good.buses[i])));
+    add('Main', strip(s.main, good.main));
+    if ([...s.channels, ...good.channels].some(c => c.mono)) add('Mono/C', strip(s.mc, good.mc));
+    return out;
+  }
+  const inWords = diff => diff.map(d => `${d.at}: ${d.what.join(', ')}`);
+
+  // Un caso en un archivo: el enunciado, la mesa buena y la estropeada
+  const CASE_MARK = 'isde-mesa-caso';
+  const CASE_TEXT = { title: 60, who: 60, says: 240, story: 900 };
+  const clean = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  function cleanCase(text) {
+    const t = Object.fromEntries(Object.entries(CASE_TEXT).map(([k, max]) => [k, clean(text?.[k], max)]));
+    t.hints = (Array.isArray(text?.hints) ? text.hints : []).slice(0, 3).map(h => clean(h, 240)).filter(Boolean);
+    if (!t.title || !t.says) throw new Error('Al caso le falta el título o lo que se dice.');
+    return t;
+  }
+  function packCase(text, good, broken) {
+    const t = cleanCase(text);
+    if (!compare(broken, good).length) throw new Error('La mesa de ahora suena igual que la buena: estropea algo antes de exportar.');
+    return { mesa: CASE_MARK, v: 1, texto: t, buena: pack(good), estropeada: pack(broken) };
+  }
+  function unpackCase(data) {
+    if (!data || data.mesa !== CASE_MARK) throw new Error('El archivo no es un caso de esta mesa.');
+    const out = { text: cleanCase(data.texto), good: unpack(data.buena), broken: unpack(data.estropeada) };
+    if (!compare(out.broken, out.good).length) throw new Error('En este caso no hay nada que arreglar.');
+    return out;
+  }
+
   // ---------- Modo profe: la escena en texto ----------
   const hz = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2) + ' kHz' : Math.round(f) + ' Hz';
   const fmtPan = p => Math.abs(p) < 1 ? 'centro' : Math.abs(Math.round(p)) + (p < 0 ? ' % izquierda' : ' % derecha');
@@ -276,7 +329,7 @@
   }
 
   const api = { OFF, NCH, NBUS, NDCA, NMG, inDca, inMg, muted, effFader, members, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
-    SOURCES, LOOPS, SONGS, loopOf, blank, copy, powered, inputPeak, clipping, anySolo, biquadDb, eqDb, ringMargin, mixSnapshot, mixDiff, pack, unpack, describe };
+    SOURCES, LOOPS, SONGS, loopOf, blank, copy, powered, inputPeak, clipping, anySolo, biquadDb, eqDb, ringMargin, mixSnapshot, mixDiff, pack, unpack, compare, inWords, packCase, unpackCase, describe };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Estado = api;
 })();

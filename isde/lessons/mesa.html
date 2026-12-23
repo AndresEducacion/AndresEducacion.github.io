@@ -10,7 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../../assets/consola/tokens.css?v=20261212">
-<link rel="stylesheet" href="../assets/mesa/mesa.css?v=20261216">
+<link rel="stylesheet" href="../assets/mesa/mesa.css?v=20261223d">
+<link rel="stylesheet" href="../assets/mesa/letra.css?v=20261223c">
 <script src="../../assets/contador.js"></script>
 </head>
 <body data-zone="faders">
@@ -24,6 +25,7 @@
     <button type="button" class="btn guide-btn" id="guide" data-at="guide-btn" aria-pressed="false">¿Qué es cada zona?</button>
     <button type="button" class="btn" id="teacher" data-at="teacher-btn">Modo profe</button>
     <button type="button" class="btn" id="diff">Diferencias</button>
+    <button type="button" class="btn" id="proj" aria-pressed="false" data-help="Modo proyector: una zona cada vez y a tamaño grande, para que se lea desde el fondo del aula.">Proyector</button>
     <button type="button" class="btn" id="toggle-practice" aria-pressed="true">Aprender</button>
     <button type="button" class="btn" id="full" hidden>Ampliar</button>
     <button type="button" class="btn" id="exit">Salir</button>
@@ -32,6 +34,7 @@
 
 <nav class="zones" aria-label="Zona de la mesa">
   <button type="button" data-zone="faders">Faders</button>
+  <button type="button" data-zone="groups">Buses y DCA</button>
   <button type="button" data-zone="strip">Canal</button>
   <button type="button" data-zone="screen">Pantalla</button>
   <button type="button" data-zone="practice">Aprender</button>
@@ -82,10 +85,11 @@
 <input type="file" id="file" hidden>
 
 <noscript><p>La mesa necesita JavaScript.</p></noscript>
-<script src="../assets/mesa/estado.js?v=20261216b"></script>
-<script src="../assets/mesa/practicas.js?v=20261215e"></script>
+<script src="../assets/mesa/estado.js?v=20261223c"></script>
+<script src="../assets/mesa/practicas.js?v=20261223c"></script>
 <script src="../assets/mesa/fuentes.js?v=20261214i"></script>
-<script src="../assets/mesa/audio.js?v=20261216b"></script>
-<script src="../assets/mesa/interfaz.js?v=20261216e"></script>
+<script src="../assets/mesa/audio.js?v=20261223c"></script>
+<script src="../assets/mesa/aprender.js?v=20261223c"></script>
+<script src="../assets/mesa/interfaz.js?v=20261223c"></script>
 </body>
 </html>
