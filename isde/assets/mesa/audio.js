@@ -2,10 +2,12 @@
 //
 // Cada canal:  fuente → Gain → Ø → tope digital → Low Cut → Gate → EQ (4 bandas) → Dynamics
 //              (con «PRE EQ», Dynamics va antes de la EQ) → Mute → fader → Pan → Main LR
-// Los envíos a los buses salen antes del fader (y después del Mute); el Solo del canal, antes del Mute (PFL);
-// el Solo de un bus, después de su fader. Con algún Solo puesto se oye eso en lugar de la sala.
+// Los envíos salen después del Mute: antes del fader en los buses PRE y después en los POST; el Solo del canal, antes del Mute (PFL);
+// el Solo de un bus, un retorno o una matriz, después de su fader. Con algún Solo puesto se oye eso en lugar de la sala.
+// Los buses 13 a 16 entran además en los efectos, que vuelven a la sala por su retorno. Las matrices reciben el Main y los
+// buses después de su fader y no van a la sala: se oyen con su Solo.
 //
-// Solo se montan los canales a los que les llega algo, y cada envío, cuando se usa por primera vez: con 32 canales y 16 buses,
+// Solo se montan los canales a los que les llega algo, y cada envío, efecto y matriz, cuando se usa por primera vez: con 32 canales y 16 buses,
 // montarlo todo costaría el doble de procesador.
 window.Motor = (() => {
   const E = window.Estado, F = window.Fuentes;
@@ -15,7 +17,7 @@ window.Motor = (() => {
   const BIQUAD = { peq: 'peaking', lshv: 'lowshelf', hshv: 'highshelf', lcut: 'highpass', hcut: 'lowpass' };
 
   let ctx = null, ready = null, state = null, t0 = 0, volume = .8, worklets = true;
-  let channels = [], buses = [], main = null, out = null, ring = null, mc = null;
+  let channels = [], buses = [], fx = [], mtx = [], main = null, out = null, ring = null, mc = null;
   // Escucha de control (Monitor y Dim) y Talkback. No forman parte de la escena
   let monitorGain = 1, talk = null, talkCfg = null;
   // Lo más alto que llega a pitar un acople, a la entrada del micro: así suena fuerte pero no hace daño
@@ -97,6 +99,88 @@ window.Motor = (() => {
     const [, ...eq] = ch.filters;
     const chain = pre ? [ch.gate.node, ch.comp.node, ...eq, ch.post] : [ch.gate.node, ...eq, ch.comp.node, ch.post];
     for (let i = 0; i < chain.length - 1; i++) chain[i].disconnect(), chain[i].connect(chain[i + 1]);
+  }
+
+  // ---------- Efectos ----------
+  // La respuesta de una sala inventada: ruido que se apaga en `decay` segundos (60 dB) y pierde agudos por el camino.
+  // Hall tarda un poco en llenarse y tiene primeros rebotes sueltos; Plate entra densa y brillante desde el principio
+  function impulse(type, decay) {
+    const rate = ctx.sampleRate, n = Math.ceil(rate * Math.min(5.5, decay * 1.1 + .05)), out = ctx.createBuffer(2, n, rate), hall = type === 'hall';
+    for (let c = 0; c < 2; c++) {
+      const d = out.getChannelData(c);
+      let seed = 7919 * (c + 1), low = 0;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
+      const fall = Math.pow(10, -3 / (decay * rate)), rise = hall ? rate * .06 : rate * .004;
+      let env = 1;
+      for (let i = 0; i < n; i++) {
+        const t = i / n, k = hall ? .55 - .42 * t : .85 - .4 * t;
+        low += k * (rand() - low);
+        d[i] = low * env * Math.min(1, i / rise);
+        env *= fall;
+      }
+      if (hall) for (const [ms, g] of [[11, .7], [19, -.55], [27, .5], [41, -.4], [53, .32]]) d[Math.round((ms + c * 3.7) * rate / 1000)] += g;
+      for (let i = 0, end = Math.round(rate * .02); i < end; i++) d[n - 1 - i] *= i / end;   // sin corte brusco al final
+    }
+    return out;
+  }
+  // Un efecto: de su bus, por los filtros y el efecto, al retorno. Se monta la primera vez que algo entra en su bus
+  function buildFx(n) {
+    const input = gain(null), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), ret = gain(main.sum, 0), solo = gain(out.solo, 0);
+    hp.type = 'highpass'; lp.type = 'lowpass';
+    hp.Q.value = lp.Q.value = -3;
+    input.channelCount = 1;
+    input.channelCountMode = 'explicit';
+    buses[E.FXBUS + n].fader.connect(input).connect(hp).connect(lp);
+    ret.connect(solo);
+    return { hp, lp, ret, solo, an: analyser(ret), kind: '', core: null, ir: '', timer: 0 };
+  }
+  function setFx(x, c) {
+    const kind = c.type === 'delay' ? 'delay' : 'reverb';
+    if (x.kind !== kind) {
+      x.lp.disconnect();
+      x.core?.out.disconnect();
+      clearTimeout(x.timer);
+      x.kind = kind;
+      x.ir = '';
+      if (kind === 'reverb') {
+        const pre = ctx.createDelay(.3), conv = ctx.createConvolver();
+        x.lp.connect(pre).connect(conv).connect(x.ret);
+        x.core = { pre, conv, out: conv };
+      } else {
+        // Los ecos alternan: el primero por la izquierda, el siguiente por la derecha…
+        const l = ctx.createDelay(1.1), r = ctx.createDelay(1.1), toR = gain(r, 0), toL = gain(l, 0), merge = ctx.createChannelMerger(2);
+        x.lp.connect(l).connect(toR);
+        r.connect(toL);
+        l.connect(merge, 0, 0);
+        r.connect(merge, 0, 1);
+        merge.connect(x.ret);
+        x.core = { l, r, toR, toL, out: merge };
+      }
+    }
+    set(x.hp.frequency, c.lcut);
+    set(x.lp.frequency, c.hcut);
+    set(x.ret.gain, c.mute ? 0 : lin(c.fader));
+    set(x.solo.gain, c.solo ? 1 : 0);
+    if (kind === 'delay') {
+      for (const d of [x.core.l, x.core.r]) d.delayTime.setTargetAtTime(c.time / 1000, ctx.currentTime, .06);
+      for (const g of [x.core.toL, x.core.toR]) set(g.gain, c.feed / 100);
+      return;
+    }
+    set(x.core.pre.delayTime, c.pre / 1000);
+    // Cambiar la sala obliga a calcularla otra vez: la primera, ya; al girar el mando, cuando se para
+    const ir = c.type + ' ' + c.decay, first = !x.ir;
+    if (ir === x.ir) return;
+    x.ir = ir;
+    clearTimeout(x.timer);
+    const make = () => { x.core.conv.buffer = impulse(c.type, c.decay); };
+    if (first) make(); else x.timer = setTimeout(make, 120);
+  }
+  function buildMtx() {
+    const s = gain(null), fader = gain(null, 0), solo = gain(out.solo, 0);
+    s.channelCount = 1;
+    s.channelCountMode = 'explicit';
+    s.connect(fader).connect(solo);
+    return { sum: s, fader, solo, an: analyser(fader), from: new Map() };
   }
 
   function build() {
@@ -279,6 +363,26 @@ window.Motor = (() => {
       set(buses[i].fader.gain, b.mute ? 0 : lin(b.fader));
       set(buses[i].solo.gain, b.solo ? 1 : 0);
     });
+    s.fx.forEach((c, n) => {
+      if (!fx[n] && s.channels.some(x => x.sends[E.FXBUS + n] > E.OFF)) fx[n] = buildFx(n);
+      if (fx[n]) setFx(fx[n], c);
+    });
+    s.mtx.forEach((c, n) => {
+      [s.main, ...s.buses].forEach((x, k) => {
+        const db = x.mtx[n];
+        if (!mtx[n]?.from.has(k)) {
+          if (db <= E.OFF) return;
+          mtx[n] ||= buildMtx();
+          const g = gain(mtx[n].sum, 0);
+          (k ? buses[k - 1] : main).fader.connect(g);
+          mtx[n].from.set(k, g);
+        }
+        set(mtx[n].from.get(k).gain, lin(db));
+      });
+      if (!mtx[n]) return;
+      set(mtx[n].fader.gain, c.mute ? 0 : lin(c.fader));
+      set(mtx[n].solo.gain, c.solo ? 1 : 0);
+    });
     const r = s.ring;
     if (r) r.modes.forEach((m, n) => { const f = ring.modes[n]; f.frequency.value = m.f; f.gain.value = m.g; f.Q.value = m.q; });
     buses.forEach((b, i) => set(b.fb.gain, r?.bus === i ? lin(r.k) : 0));
@@ -305,7 +409,14 @@ window.Motor = (() => {
       c.sends.forEach((db, n) => {
         if (!ch.sends[n]) {
           if (db <= E.OFF) return;
-          ch.mute.connect(ch.sends[n] = gain(buses[n].sum, 0));
+          ch.sends[n] = gain(buses[n].sum, 0);
+        }
+        // PRE o POST: el envío sale del Mute o del fader
+        const post = s.buses[n].post;
+        if (ch.sends[n].post !== post) {
+          if (ch.sends[n].post !== undefined) (post ? ch.mute : ch.fader).disconnect(ch.sends[n]);
+          (post ? ch.fader : ch.mute).connect(ch.sends[n]);
+          ch.sends[n].post = post;
         }
         set(ch.sends[n].gain, lin(db));
       });
@@ -339,7 +450,8 @@ window.Motor = (() => {
   function levels() {
     if (!ctx || ctx.state !== 'running' || !channels.length) return null;
     return {
-      ch: channels.map(c => c ? db(c.an) : E.OFF), bus: buses.map(b => db(b.an)), main: main.an.map(db),
+      ch: channels.map(c => c ? db(c.an) : E.OFF), bus: buses.map(b => db(b.an)),
+      fx: state.fx.map((_, n) => fx[n] ? db(fx[n].an) : E.OFF), mtx: state.mtx.map((_, n) => mtx[n] ? db(mtx[n].an) : E.OFF), main: main.an.map(db),
       solo: E.anySolo(state) ? db(out.meter) : E.OFF, mc: db(mc.an),
       gate: channels.map(c => c ? { gr: c.gate.gr, open: c.gate.open } : { gr: 0, open: true }), comp: channels.map(c => c ? c.comp.gr : 0)
     };
@@ -401,7 +513,7 @@ window.Motor = (() => {
   let spec = null, specFrom = null;
   function spectrum(sel) {
     if (!ctx || ctx.state !== 'running' || !channels.length || sel.t === 'dca') return null;
-    const node = sel.t === 'ch' ? channels[sel.i]?.post : sel.t === 'bus' ? buses[sel.i].fader : main.fader;
+    const node = sel.t === 'ch' ? channels[sel.i]?.post : sel.t === 'bus' ? buses[sel.i].fader : sel.t === 'fx' ? fx[sel.i]?.ret : sel.t === 'mtx' ? mtx[sel.i]?.fader : main.fader;
     if (!node) return null;
     if (!spec) {
       spec = ctx.createAnalyser();

@@ -3,7 +3,8 @@
 // (tools/probar-mesa.js). La interfaz (interfaz.js) lo modifica y el motor (audio.js) lo hace sonar.
 (() => {
   const OFF = -90;                 // −∞ dB (un número, para que quepa en JSON)
-  const NCH = 32, NBUS = 16, NDCA = 8, NMG = 6;
+  const NCH = 32, NBUS = 16, NDCA = 8, NMG = 6, NFX = 4, NMTX = 6;
+  const FXBUS = 12;                // los cuatro últimos buses (13 a 16) son la entrada de los cuatro efectos
   const NLOCAL = 16;               // entradas físicas de la mesa; las demás, hasta NCH, están en la caja de escenario
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -19,8 +20,11 @@
     gate: { thr: [-80, 0], range: [3, 60], att: [.5, 120], hold: [2, 2000], rel: [5, 4000] },
     eq: { f: [20, 20000], g: [-15, 15], q: [.3, 10] },
     dyn: { thr: [-60, 0], ratio: [1.1, 100], att: [.5, 120], hold: [2, 2000], rel: [5, 4000], makeup: [0, 24] },
-    pan: [-100, 100], fader: [OFF, 10]
+    pan: [-100, 100], fader: [OFF, 10],
+    fx: { pre: [0, 200], decay: [.2, 5], time: [20, 1000], feed: [0, 90], lcut: [20, 500], hcut: [1000, 20000] }
   };
+  // Los tipos de efecto y qué parámetros tiene cada uno
+  const FX_TYPES = { hall: { label: 'Hall', keys: ['pre', 'decay', 'lcut', 'hcut'] }, plate: { label: 'Plate', keys: ['pre', 'decay', 'lcut', 'hcut'] }, delay: { label: 'Delay', keys: ['time', 'feed', 'lcut', 'hcut'] } };
   const EQ_TYPES = { peq: 'PEQ', lshv: 'LShv', hshv: 'HShv', lcut: 'LCut', hcut: 'HCut' };
   const BAND_NAMES = ['Low', 'Low Mid', 'High Mid', 'High'];
   const BAND_TYPES = Object.keys(EQ_TYPES);   // Mode: cualquier banda admite cualquier tipo
@@ -95,7 +99,8 @@
   ];
   // Los canales 17 a 32 empiezan sin nada: les llega la caja de escenario, que está vacía
   for (let n = PATCH.length; n < NCH; n++) PATCH.push(['Canal ' + (n + 1), 'off', 'libre', OFF, 0, false, 'gen']);
-  const BUSES = [['Mon voz', 'ye'], ['Mon bajo', 'bl'], ['Mon bat', 'rd'], ['Mon guit', 'gn'], ['Mon tecla', 'mg'], ...Array.from({ length: NBUS - 5 }, (_, i) => ['Bus ' + (i + 6), 'off'])];
+  const BUSES = [['Mon voz', 'ye'], ['Mon bajo', 'bl'], ['Mon bat', 'rd'], ['Mon guit', 'gn'], ['Mon tecla', 'mg'], ...Array.from({ length: NBUS - 5 }, (_, i) => i + 5 < FXBUS ? ['Bus ' + (i + 6), 'off'] : ['FX ' + (i + 6 - FXBUS), 'cy'])];
+  const FX = [['Hall', 'hall'], ['Plate', 'plate'], ['Delay', 'delay'], ['Delay 2', 'delay']];
   const BANDS = [['lshv', 80], ['peq', 250], ['peq', 2500], ['hshv', 8000]];
 
   // in: la entrada física que recibe el canal (−1, ninguna). De partida, cada una va al canal de su mismo número
@@ -115,8 +120,12 @@
     return {
       inputs: PATCH.map(([name, , src, , , , feed]) => ({ name: src === 'libre' ? '' : name, src, feed })),
       channels: PATCH.map(channel),
-      buses: BUSES.map(([name, color]) => ({ name, color, fader: 0, mute: false, solo: false })),
-      main: { name: 'Main LR', color: 'wh', fader: 0, mute: false, solo: false },
+      // post: los envíos a ese bus salen después del fader del canal. mtx: lo que manda a cada matriz
+      buses: BUSES.map(([name, color], i) => ({ name, color, fader: 0, mute: false, solo: false, post: i >= FXBUS, mtx: Array(NMTX).fill(OFF) })),
+      // Cada efecto con su retorno: fader, Mute y Solo son los de su vuelta a la sala (capa FX Returns)
+      fx: FX.map(([name, type], i) => ({ name, color: 'cy', type, fader: 0, mute: false, solo: false, pre: 20, decay: type === 'plate' ? 1.2 : 1.8, time: i === 3 ? 180 : 400, feed: 30, lcut: 120, hcut: 7000 })),
+      mtx: Array.from({ length: NMTX }, (_, i) => ({ name: 'Matriz ' + (i + 1), color: 'off', fader: 0, mute: false, solo: false })),
+      main: { name: 'Main LR', color: 'wh', fader: 0, mute: false, solo: false, mtx: Array(NMTX).fill(OFF) },
       mc: { name: 'Mono/C', color: 'wh', fader: 0, mute: false, solo: false },
       dca: Array.from({ length: NDCA }, (_, i) => ({ name: 'DCA ' + (i + 1), color: 'off', fader: 0, mute: false })),
       mg: Array.from({ length: NMG }, (_, i) => ({ name: 'MG ' + (i + 1), color: 'off', on: false })),
@@ -136,12 +145,13 @@
   const wired = (s, i) => { const x = inputOf(s, i); return x && x.src !== 'libre' ? x.src + ' ' + x.feed : ''; };
   const inputName = n => n < 0 ? 'Ninguna' : n < NLOCAL ? 'Local ' + (n + 1) : 'Caja ' + (n - NLOCAL + 1);
   const clipping = (s, i) => inputPeak(s, i) > 0;
-  const anySolo = s => s.channels.some(c => c.solo) || s.buses.some(b => b.solo) || s.main.solo;
+  const anySolo = s => s.channels.some(c => c.solo) || [...s.buses, ...s.fx, ...s.mtx].some(b => b.solo) || s.main.solo;
+  const clearSolo = s => [...s.channels, ...s.buses, ...s.fx, ...s.mtx, s.main].forEach(x => { x.solo = false; });
 
   // ---------- DCA y Mute Groups ----------
   // Un DCA mueve a la vez el fader de todos sus canales: se suma a su propio fader (en dB) y su Mute los calla.
-  // Un Mute Group, cuando está activo, calla a sus canales sin tocar su Mute. Los envíos a buses salen antes del fader, así que
-  // el DCA no los mueve; el Mute (propio, de DCA o de grupo) sí los calla.
+  // Un Mute Group, cuando está activo, calla a sus canales sin tocar su Mute. Los envíos a un bus PRE salen antes del
+  // fader, así que el DCA no los mueve; los de un bus POST, sí. El Mute (propio, de DCA o de grupo) sí los calla.
   const inDca = (s, i) => s.dca.filter((_, n) => s.channels[i].dca[n]);
   const inMg = (s, i) => s.mg.filter((_, n) => s.channels[i].mg[n]);
   const muted = (s, i) => s.channels[i].mute || inDca(s, i).some(d => d.mute) || inMg(s, i).some(g => g.on);
@@ -151,6 +161,18 @@
   };
   // Los canales de un grupo, para decirlo en palabras: [índices]
   const members = (s, kind, n) => s.channels.map((c, i) => c[kind][n] ? i : -1).filter(i => i >= 0);
+
+  // ---------- Efectos y matrices ----------
+  // Cuánto efecto n lleva un canal en la sala, en dB respecto a su señal al salir del Mute: envío + bus + retorno
+  function wet(s, i, n) {
+    const b = s.buses[FXBUS + n], r = s.fx[n], parts = [s.channels[i].sends[FXBUS + n], b.fader, r.fader, ...(b.post ? [effFader(s, i)] : [])];
+    return muted(s, i) || b.mute || r.mute || parts.some(v => v <= OFF) ? OFF : parts.reduce((t, v) => t + v, 0);
+  }
+  // Lo que llega de la sala a la matriz n, y sale por ella
+  function mainToMtx(s, n) {
+    const m = s.mtx[n], parts = [s.main.fader, s.main.mtx[n], m.fader];
+    return s.main.mute || m.mute || parts.some(v => v <= OFF) ? OFF : parts.reduce((t, v) => t + v, 0);
+  }
 
   // ---------- Respuesta de los filtros (las fórmulas de Web Audio, para calcular sin el navegador) ----------
   // Módulo en dB de un biquad en la frecuencia f. En los cortes (highpass, lowpass), q va en dB, como en Web Audio
@@ -190,19 +212,20 @@
     if (!r) return null;
     const c = s.channels[r.ch], b = s.buses[r.bus], send = c.sends[r.bus];
     if (muted(s, r.ch) || b.mute || send <= OFF || b.fader <= OFF) return { worst: OFF, at: 0, modes: r.modes.map(m => ({ f: m.f, lg: OFF })) };
-    const base = c.gain + send + b.fader + r.k;
+    const base = c.gain + send + b.fader + r.k + (b.post ? effFader(s, r.ch) : 0);
     const modes = r.modes.map(m => ({ f: m.f, lg: base + eqDb(c, m.f) + r.modes.reduce((t, n) => t + biquadDb('peaking', n.f, n.g, n.q, m.f), 0) }));
     const w = modes.reduce((a, m) => m.lg > a.lg ? m : a);
     return { worst: w.lg, at: w.f, modes };
   }
 
   // ---------- La mezcla de sala: para comprobar que una mezcla de monitor no la ha movido ----------
-  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, mc: { fader: s.mc.fader, mute: s.mc.mute }, ch: s.channels.map((c, i) => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr, mono: c.mono, mlevel: c.mlevel, eff: effFader(s, i), silent: muted(s, i) })) });
+  const mixSnapshot = s => ({ main: { fader: s.main.fader, mute: s.main.mute }, mc: { fader: s.mc.fader, mute: s.mc.mute }, fx: s.fx.map(({ fader, mute }) => ({ fader, mute })), ch: s.channels.map((c, i) => ({ fader: c.fader, mute: c.mute, pan: c.pan, lr: c.lr, mono: c.mono, mlevel: c.mlevel, eff: effFader(s, i), silent: muted(s, i) })) });
   function mixDiff(s, snap) {
     const out = [];
     const db = (who, was, now) => { if (Math.abs(was - now) > .6) out.push(`el fader ${who} estaba en ${fmtDb(was)} y está en ${fmtDb(now)}`); };
     db('Main', snap.main.fader, s.main.fader);
     if (s.channels.some(c => c.mono) && (snap.mc.mute !== s.mc.mute || Math.abs(snap.mc.fader - s.mc.fader) > .6)) out.push('has cambiado el bus Mono/C');
+    s.fx.forEach((x, n) => { if (Math.abs(x.fader - snap.fx[n].fader) > .6 || x.mute !== snap.fx[n].mute) out.push(`has cambiado el retorno del efecto ${n + 1}`); });
     if (snap.main.mute !== s.main.mute) out.push('has cambiado el Mute del Main');
     s.channels.forEach((c, i) => {
       const w = snap.ch[i], who = `del canal ${i + 1} (${c.name})`;
@@ -265,8 +288,24 @@
     });
     s.dca.forEach((d, i) => strip(d, from.dca?.[i]));
     s.mg.forEach((g, i) => { const f = from.mg?.[i]; if (!f) return; g.name = name(f.name, g.name); g.color = color(f.color, g.color); g.on = bool(f.on, g.on); });
-    s.buses.forEach((b, i) => strip(b, from.buses?.[i]));
+    const toMtx = (to, f) => { to.mtx = to.mtx.map((d, n) => num(f?.mtx?.[n], RANGES.fader, d)); };
+    s.buses.forEach((b, i) => { const f = from.buses?.[i]; strip(b, f); toMtx(b, f); b.post = bool(f?.post, b.post); });
+    s.fx.forEach((x, i) => {
+      const f = from.fx?.[i];
+      if (f) {
+        strip(x, f);
+        if (Object.hasOwn(FX_TYPES, f.type)) x.type = f.type;
+        for (const k in RANGES.fx) x[k] = num(f[k], RANGES.fx[k], x[k]);
+      } else {
+        // Una escena de antes de los efectos: si ya usaba ese bus para otra cosa, sigue siendo un bus normal y su efecto no suena
+        const b = s.buses[FXBUS + i];
+        if (s.channels.some(c => c.sends[FXBUS + i] > OFF)) { b.post = false; x.mute = true; }
+        else if (/^Bus \d+$/.test(b.name)) Object.assign(b, { name: 'FX ' + (i + 1), color: 'cy' });
+      }
+    });
+    s.mtx.forEach((m, i) => strip(m, from.mtx?.[i]));
     strip(s.main, from.main);
+    toMtx(s.main, from.main);
     s.main.name = 'Main LR';
     strip(s.mc, from.mc);
     s.mc.name = 'Mono/C';
@@ -298,8 +337,15 @@
         [c.sends.every((v, n) => near(v, g.sends[n], 4)), 'envíos a los buses']
       ]);
     });
-    s.buses.forEach((b, i) => add(`bus ${i + 1} (${good.buses[i].name})`, strip(b, good.buses[i])));
-    add('Main', strip(s.main, good.main));
+    const toMtx = (a, b) => [a.mtx.every((v, n) => near(v, b.mtx[n], 4)), 'envíos a las matrices'];
+    s.buses.forEach((b, i) => add(`bus ${i + 1} (${good.buses[i].name})`, [...strip(b, good.buses[i]), [b.post === good.buses[i].post, 'PRE o POST'], toMtx(b, good.buses[i])]));
+    s.fx.forEach((x, i) => {
+      const g = good.fx[i], ratio = k => Math.abs(Math.log2(Math.max(x[k], 1e-3) / Math.max(g[k], 1e-3))) <= .5;
+      add(`efecto ${i + 1} (${g.name})`, [...strip(x, g), [x.type === g.type, 'tipo de efecto'],
+        [x.type !== g.type || FX_TYPES[x.type].keys.every(k => k === 'pre' ? near(x.pre, g.pre, 30) : k === 'feed' ? near(x.feed, g.feed, 12) : ratio(k)), 'ajustes del efecto']]);
+    });
+    s.mtx.forEach((m, i) => add(`matriz ${i + 1} (${good.mtx[i].name})`, strip(m, good.mtx[i])));
+    add('Main', [...strip(s.main, good.main), toMtx(s.main, good.main)]);
     if ([...s.channels, ...good.channels].some(c => c.mono)) add('Mono/C', strip(s.mc, good.mc));
     return out;
   }
@@ -332,10 +378,20 @@
   const fmtPan = p => Math.abs(p) < 1 ? 'centro' : Math.abs(Math.round(p)) + (p < 0 ? ' % izquierda' : ' % derecha');
   function describe(s) {
     const yn = v => v ? 'sí' : 'no';
-    const out = [`MAIN LR: fader ${fmtDb(s.main.fader)}${s.main.mute ? ' · MUTE' : ''}`, ''];
+    const toMtx = x => { const m = x.mtx.map((v, n) => v > OFF ? `Mtx ${n + 1} ${fmtDb(v)}` : '').filter(Boolean); return m.length ? ' · a matrices: ' + m.join(', ') : ''; };
+    const out = [`MAIN LR: fader ${fmtDb(s.main.fader)}${s.main.mute ? ' · MUTE' : ''}${toMtx(s.main)}`, ''];
     // Lo que está sin usar no se cuenta canal a canal
     const used = s.channels.map((c, i) => c.fader > OFF || c.in !== i || !!wired(s, i));
-    s.buses.forEach((b, i) => (i < 8 || b.fader !== 0 || b.mute || b.solo || s.channels.some(c => c.sends[i] > OFF)) && out.push(`BUS ${i + 1} «${b.name}»: fader ${fmtDb(b.fader)}${b.mute ? ' · MUTE' : ''}${b.solo ? ' · SOLO' : ''}`));
+    s.buses.forEach((b, i) => (i < 8 || b.fader !== 0 || b.mute || b.solo || s.channels.some(c => c.sends[i] > OFF)) && out.push(`BUS ${i + 1} «${b.name}»: fader ${fmtDb(b.fader)}${b.mute ? ' · MUTE' : ''}${b.solo ? ' · SOLO' : ''} · envíos ${b.post ? 'POST' : 'PRE'} fader${toMtx(b)}`));
+    s.fx.forEach((x, n) => {
+      if (!s.channels.some(c => c.sends[FXBUS + n] > OFF) && x.fader === 0 && !x.mute && !x.solo) return;
+      const set = x.type === 'delay' ? `tiempo ${Math.round(x.time)} ms, repetición ${Math.round(x.feed)} %` : `decay ${x.decay.toFixed(1)} s, pre delay ${Math.round(x.pre)} ms`;
+      out.push(`EFECTO ${n + 1} «${x.name}» (${FX_TYPES[x.type].label}): ${set}, filtros ${hz(x.lcut)} a ${hz(x.hcut)} · retorno ${fmtDb(x.fader)}${x.mute ? ' · MUTE' : ''}${x.solo ? ' · SOLO' : ''}`);
+    });
+    s.mtx.forEach((m, n) => {
+      if (![s.main, ...s.buses].some(x => x.mtx[n] > OFF) && m.fader === 0 && !m.mute && !m.solo) return;
+      out.push(`MATRIZ ${n + 1} «${m.name}»: fader ${fmtDb(m.fader)}${m.mute ? ' · MUTE' : ''}${m.solo ? ' · SOLO' : ''}`);
+    });
     s.dca.forEach((d, n) => { const m = members(s, 'dca', n); if (m.length || d.fader !== 0 || d.mute) out.push(`DCA ${n + 1} «${d.name}»: fader ${fmtDb(d.fader)}${d.mute ? ' · MUTE' : ''} · canales: ${m.map(i => i + 1).join(', ') || 'ninguno'}`); });
     s.mg.forEach((g, n) => { const m = members(s, 'mg', n); if (m.length || g.on) out.push(`MUTE GROUP ${n + 1} «${g.name}»${g.on ? ' · ACTIVO' : ''} · canales: ${m.map(i => i + 1).join(', ') || 'ninguno'}`); });
     s.channels.forEach((c, i) => {
@@ -357,7 +413,7 @@
     return out.join('\n');
   }
 
-  const api = { OFF, NCH, NBUS, NLOCAL, NDCA, NMG, inDca, inMg, muted, effFader, members, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
+  const api = { OFF, NCH, NBUS, NLOCAL, NDCA, NMG, NFX, NMTX, FXBUS, FX_TYPES, clearSolo, wet, mainToMtx, inDca, inMg, muted, effFader, members, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
     SOURCES, LOOPS, SONGS, loopOf, blank, copy, sourceOf, inputOf, rawPeak, inputPeak, wired, inputName, clipping, anySolo, biquadDb, eqDb, ringMargin, mixSnapshot, mixDiff, pack, unpack, compare, inWords, packCase, unpackCase, describe };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Estado = api;

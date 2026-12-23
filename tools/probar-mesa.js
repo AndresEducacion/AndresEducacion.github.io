@@ -91,6 +91,8 @@ const FIX = {
   bombo: [ch(KICK, c => { c.lowcut.on = false; }), gate('on', true), gate('thr', -26)],
   barro: [ch(VOX, c => { c.lowcut.on = true; c.lowcut.f = 120; }), eq(1, 'g', -3), eq(0, 'g', 0)],
   saltos: [dyn('on', true), dyn('thr', -24), dyn('ratio', 3)],
+  cueva: [s => { s.fx[0].fader = -10; }, s => { s.fx[0].decay = 1.6; }],
+  vestibulo: [s => { s.main.mtx[1] = 0; }],
   toma: [ch(VOX, c => { c.in = 18; })],
   presentacion: [s => { s.channels.slice(0, HOST).forEach(c => { c.mute = true; }); }, ch(HOST, c => { c.fader = 0; })],
   callado: [s => { s.mg[0].on = false; }],
@@ -367,6 +369,45 @@ check(c0.gain === 60 && c0.fader === s0.channels[0].fader && c0.name.length === 
   check(!r.solved, 'toma: rehacer la voz en otro canal no vale');
   r = attempt('toma', s => { for (let n = 0; n < 8; n++) s.channels[n].in = 16 + n; });
   check(!r.solved, 'toma: cambiar el bloque entero deja mudos a los demás');
+}
+// Efectos y matrices
+{
+  const s = E.blank();
+  s.channels[VOX].sends[12] = -6;
+  check(E.wet(s, VOX, 0) === -6, 'efecto: envío + bus + retorno');
+  s.channels[VOX].fader = -10;
+  check(E.wet(s, VOX, 0) === -16, 'efecto: un envío POST baja con el fader');
+  s.buses[12].post = false;
+  check(E.wet(s, VOX, 0) === -6, 'efecto: un envío PRE no depende del fader');
+  s.fx[0].mute = true;
+  check(E.wet(s, VOX, 0) === E.OFF, 'efecto: Mute en el retorno');
+  const full = E.blank();
+  Object.assign(full.fx[2], { type: 'plate', decay: 3, fader: -5, solo: true });
+  full.main.mtx[4] = -3; full.buses[1].mtx[0] = -7; full.mtx[4].name = 'Emisión'; full.buses[3].post = true;
+  const again = E.unpack(JSON.parse(JSON.stringify(E.pack(full))));
+  check(['fx', 'mtx', 'buses', 'main'].every(k => JSON.stringify(again[k]) === JSON.stringify(full[k])), 'exportar e importar conserva efectos y matrices');
+  check(E.anySolo(full) && (E.clearSolo(full), !E.anySolo(full)), 'el Solo de un retorno cuenta y Clear Solo lo quita');
+  const junk = E.pack(E.blank());
+  junk.escena.fx[0] = { type: 'constructor', decay: 99, time: 'x', feed: -4, fader: null };
+  junk.escena.mtx = 'no';
+  junk.escena.main.mtx = [99];
+  const j = E.unpack(junk);
+  check(j.fx[0].type === 'hall' && j.fx[0].decay === 5 && j.fx[0].time === 400 && j.fx[0].feed === 0 && j.mtx.length === 6 && j.main.mtx[0] === 10 && j.main.mtx.length === 6, 'efectos con valores raros');
+  // Escenas de antes de los efectos: con el bus 13 en uso no aparece una reverb; sin usar, pasa a ser un bus de efectos
+  const old = E.pack(E.blank());
+  delete old.escena.fx; delete old.escena.mtx; delete old.escena.main.mtx;
+  old.escena.buses.forEach((b, i) => { delete b.mtx; delete b.post; b.name = 'Bus ' + (i + 1); });
+  old.escena.channels[VOX].sends[12] = -3;
+  const o = E.unpack(old);
+  check(!o.buses[12].post && o.fx[0].mute && E.wet(o, VOX, 0) === E.OFF && o.buses[13].post && o.buses[13].name === 'FX 2' && !o.fx[1].mute, 'escena antigua: el bus 13 en uso sigue como estaba');
+  const other = E.blank();
+  other.fx[0].decay = 5; other.main.mtx[0] = 0;
+  check(E.compare(other, E.blank()).length === 2 && !E.compare(E.blank(), E.blank()).length, 'comparar: ve un efecto y una matriz cambiados: ' + E.inWords(E.compare(other, E.blank())));
+  check(!attempt('cueva', x => { x.fx[0].mute = true; }).solved, 'cueva: quitar la reverb entera no vale');
+  check(!attempt('cueva', x => { x.fx[0].fader = -10; }).solved, 'cueva: bajar el retorno sin tocar Decay no vale');
+  check(attempt('cueva', x => { x.channels[VOX].sends[12] = -15; x.fx[0].decay = 2; }).solved, 'cueva: también vale bajar el envío');
+  check(!attempt('vestibulo', x => { x.main.mtx[1] = 10; x.mtx[1].fader = 5; }).solved, 'vestíbulo: demasiado fuerte no vale');
+  check(!attempt('vestibulo', x => { x.main.mtx[1] = 0; x.main.fader = -10; }).solved, 'vestíbulo: tocar la sala no vale');
 }
 const text = E.describe(back);
 check(/Overhead/.test(text) && !/undefined|NaN/.test(text), 'modo profe sin huecos');

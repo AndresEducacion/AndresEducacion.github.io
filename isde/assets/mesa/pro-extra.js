@@ -136,9 +136,10 @@
     const ui = A.ui;
     if (ui.tab === 'home' && ui.page === 'eq' && A.selCh()) ui.band = E.clamp(ui.band + dir, 0, 3);
     else if (ui.tab === 'home' && ui.page === 'sends') ui.sends = E.clamp(ui.sends + dir, 0, E.NBUS / 4 - 1);
+    else if (ui.tab === 'effects') ui.fx = E.clamp(ui.fx + dir, 0, E.NFX - 1);
     else if (ui.tab === 'routing') ui.bank = E.clamp(ui.bank + dir, 0, E.NCH / 8 - 1);
     else if (ui.tab === 'meters') ui.meters = ui.meters === 'bars' ? 'rta' : 'bars';
-    else return A.say('Layer pasa de capa donde las hay: las bandas de la EQ, los bloques de Sends y de Routing y las vistas de Meters.');
+    else return A.say('Layer pasa de capa donde las hay: las bandas de la EQ, los bloques de Sends y de Routing, los efectos y las vistas de Meters.');
     A.render();
   }
   on('layer-up', () => layer(1));

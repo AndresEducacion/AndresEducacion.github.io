@@ -279,7 +279,7 @@
 
   // En «Diferencias», lo propio de esta vista (la ventana la abre antes interfaz.js)
   $('#diff').addEventListener('click', () => $('#dlg ul')?.prepend(el('li', '',
-    'En esta vista: el Talkback no usa tu micrófono (suena una voz fingida); Monitor y Dim solo cambian lo que oyes con Solo; el pendrive graba en la memoria del navegador y se pierde al recargar; DAW Remote no controla ningún programa; de la capa MTX / Main C solo está el fader M/C. El dibujo es aproximado y sin marcas.')));
+    'En esta vista: el Talkback no usa tu micrófono (suena una voz fingida); Monitor y Dim solo cambian lo que oyes con Solo; el pendrive graba en la memoria del navegador y se pierde al recargar; DAW Remote no controla ningún programa; los medidores de Meters no enseñan retornos ni matrices. El dibujo es aproximado y sin marcas.')));
 
   // Lo que necesita pro-extra.js para colocar sus mandos
   window.Panel = { at, art };
@@ -287,7 +287,7 @@
   // ---------- Lo que cambia con la mesa ----------
   A.onRender(() => {
     groups.forEach((b, n) => b.setAttribute('aria-pressed', String(!!A.state.mg[n].on)));
-    deck.classList.toggle('soloing', A.state.channels.some(c => c.solo) || A.state.buses.some(b => b.solo) || A.state.main.solo);
+    deck.classList.toggle('soloing', window.Estado.anySolo(A.state));
   });
   (function frame() {
     const l = A.levels, i = channel();

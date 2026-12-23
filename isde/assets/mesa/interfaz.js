@@ -137,7 +137,16 @@
     q: 'Q: la anchura de la banda. Alta = estrecha, baja = ancha.',
     pan: 'Pan: reparte el canal entre izquierda y derecha en Main LR.',
     lr: 'LR: manda este canal a la mezcla principal. Si está apagado, no sale por la sala.',
-    send: 'Bus Send: cuánto se manda este canal a ese bus (las mezclas de monitor). Sale antes del fader.',
+    send: 'Bus Send: cuánto se manda este canal a ese bus (las mezclas de monitor). En un bus PRE sale antes del fader del canal; en uno POST, después.',
+    post: 'PRE o POST: si los envíos a este bus salen antes del fader de cada canal (para monitores) o después (para efectos, que así suben y bajan con el canal).',
+    mtx: 'Envío a matriz: cuánto de esta mezcla se manda a esa matriz. Sale después del fader.',
+    pre2: 'Pre Delay: lo que tarda en empezar la reverb. Un poco separa la voz de su cola.',
+    decay: 'Decay: lo que tarda en apagarse la reverb. Corto, una sala pequeña; largo, una iglesia.',
+    time: 'Time: cada cuánto se repite el eco.',
+    feed: 'Feedback: cuánto vuelve de cada eco. Más alto, más repeticiones.',
+    fxlc: 'Lo Cut: quita graves a lo que entra en el efecto, para que no embarre.',
+    fxhc: 'Hi Cut: quita agudos a lo que entra en el efecto, para que suene más oscuro y quede detrás.',
+    fxret: 'Return: el fader de la vuelta del efecto a la sala. Es el mismo de la capa FX Returns.',
     view: 'View: abre en la pantalla todos los parámetros de esta sección.',
     mode: 'Mode: el tipo de filtro de la banda elegida (corte, estantería o campana).',
     chold: 'Hold: tiempo que el compresor mantiene la reducción antes de soltar.',
@@ -159,14 +168,14 @@
   const saved = store.get('estado', null);
   try { own = saved?.v === 2 ? E.unpack(saved) : E.blank(); } catch { own = E.blank(); }
   let S = own;
-  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, bank: 0, guided: false, teacher: false, meters: 'bars' };
+  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, bank: 0, fx: 0, guided: false, teacher: false, meters: 'bars' };
   const PAGE_HELP = {
     overview: 'Home: el recorrido de la señal por este canal, en orden.',
     config: 'Config: nombre, color, previo y qué suena por el canal.',
     gate: 'Gate: la puerta de ruido, con todos sus parámetros.',
     dyn: 'Dyn: el compresor, con todos sus parámetros.',
     eq: 'EQ: la curva y las cuatro bandas.',
-    sends: 'Sends: los envíos de este canal a los buses.',
+    sends: 'Sends: los envíos de lo seleccionado. Un canal manda a los buses; un bus o el Main, a las matrices.',
     main: 'Main: pan, fader y envío a la sala.'
   };
   const panText = v => Math.abs(v) < 1 ? 'C' : (v < 0 ? 'L ' : 'R ') + Math.round(Math.abs(v));
@@ -184,9 +193,11 @@
   }
 
   const selCh = () => S.sel.t === 'ch' ? S.channels[S.sel.i] : null;
-  const selStrip = () => S.sel.t === 'ch' ? S.channels[S.sel.i] : S.sel.t === 'bus' ? S.buses[S.sel.i] : S.sel.t === 'dca' ? S.dca[S.sel.i] : S.main;
-  const selLabel = () => S.sel.t === 'ch' ? `Canal ${S.sel.i + 1}` : S.sel.t === 'bus' ? `Bus ${S.sel.i + 1}` : S.sel.t === 'dca' ? `DCA ${S.sel.i + 1}` : 'Main LR';
-  const select = (t, i) => { S.sel = { t, i }; if (t !== 'ch' && !['overview', 'config'].includes(ui.page)) ui.page = 'overview'; changed(); };
+  const selStrip = () => ({ ch: S.channels, bus: S.buses, dca: S.dca, fx: S.fx, mtx: S.mtx })[S.sel.t]?.[S.sel.i] || S.main;
+  const selLabel = () => { const name = { ch: 'Canal', bus: 'Bus', dca: 'DCA', fx: 'Retorno FX', mtx: 'Matriz' }[S.sel.t]; return name ? `${name} ${S.sel.i + 1}` : 'Main LR'; };
+  // Qué páginas del Home tiene lo seleccionado: los canales, todas
+  const hasPage = (t, page) => t === 'ch' || page === 'overview' || page === 'config' || (page === 'sends' && (t === 'bus' || t === 'main'));
+  const select = (t, i) => { S.sel = { t, i }; if (!hasPage(t, ui.page)) ui.page = 'overview'; changed(); };
 
   // ---------- Mandos giratorios y faders: arrastre vertical, rueda, teclado y doble toque ----------
   function draggable(node, { get, set, travel, reset, step: notch }) {
@@ -325,12 +336,12 @@
 
   // ---------- Capas y tiras de fader ----------
   // Como en la mesa: las capas cambian qué controlan los ocho faders de cada lado
-  const LAYERS_IN = [['Inputs 1-8', 0], ['Inputs 9-16', 1], ['Inputs 17-24', 2], ['Inputs 25-32', 3], ['Aux In USB'], ['FX Returns'], ['Bus 1-8', 'bus'], ['Bus 9-16', 'bus2']];
+  const LAYERS_IN = [['Inputs 1-8', 0], ['Inputs 9-16', 1], ['Inputs 17-24', 2], ['Inputs 25-32', 3], ['Aux In USB'], ['FX Returns', 'fx'], ['Bus 1-8', 'bus'], ['Bus 9-16', 'bus2']];
   // Qué buses hay en una capa: de 1 a 8 (0), de 9 a 16 (8) o ninguno (−1)
   const busFrom = layer => layer === 'bus' ? 0 : layer === 'bus2' ? 8 : -1;
-  // La capa MTX / Main C y el DAW Remote solo están en la mesa a escala
+  // El fader Main C y el DAW Remote solo están en la mesa a escala
   const PRO = document.body.classList.contains('pro');
-  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16', 'bus2'], ['Mtx 1-6 Main C', PRO ? 'mtx' : undefined]];
+  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16', 'bus2'], ['Mtx 1-6 Main C', 'mtx']];
 
   // Qué controla cada tira ahora mismo (depende de la capa y de Sends on Fader)
   function busTarget(n) {
@@ -344,6 +355,7 @@
   }
   function inputTarget(n) {
     if (busFrom(S.layerL) >= 0) return busTarget(busFrom(S.layerL) + n);
+    if (S.layerL === 'fx') return fxTarget(n);
     const i = S.layerL * 8 + n, c = S.channels[i];
     const toBus = S.sof && S.sel.t === 'bus' ? S.sel.i : -1;
     return {
@@ -353,6 +365,12 @@
       set: v => { if (toBus >= 0) c.sends[toBus] = v; else c.fader = v; }
     };
   }
+  // FX Returns: cada efecto vuelve en estéreo por dos faders, enlazados como en la mesa (mover uno mueve los dos)
+  function fxTarget(n) {
+    const i = n >> 1, x = S.fx[i], side = n % 2 ? 'R' : 'L';
+    return { t: 'fx', i, num: `FX ${i + 1}${side}`, obj: x, label: `Retorno del efecto ${i + 1} ${side}, ${x.name}`, get: () => x.fader, set: v => { x.fader = v; } };
+  }
+  const mtxTarget = n => ({ t: 'mtx', i: n, num: 'MTX ' + (n + 1), obj: S.mtx[n], label: `Fader de la matriz ${n + 1}, ${S.mtx[n].name}`, get: () => S.mtx[n].fader, set: v => { S.mtx[n].fader = v; } });
   // Un DCA: un fader que mueve a la vez a todos sus canales. No tiene Solo ni sonido propio
   function dcaTarget(n) {
     const d = S.dca[n], m = E.members(S, 'dca', n);
@@ -362,12 +380,12 @@
       get: () => d.fader, set: v => { d.fader = v; }
     };
   }
-  // Main C: el fader del bus Mono, en la última posición de su capa (las seis Matrix no están)
+  // Main C: el fader del bus Mono, en la última posición de la capa de las matrices
   const mcTarget = () => ({ t: 'mc', i: 0, num: 'M/C', obj: S.mc, noSel: true, noSolo: true, label: 'Fader del bus Mono/Center', get: () => S.mc.fader, set: v => { S.mc.fader = v; } });
   // DAW Remote: los faders mandan en el programa de grabación; en la mesa no cambian nada
   const daw = Array.from({ length: 8 }, (_, n) => ({ name: 'Pista ' + (n + 1), color: 'cy', fader: 0, mute: false, solo: false }));
   const dawTarget = n => ({ t: 'daw', i: n, num: 'DAW ' + (n + 1), obj: daw[n], noSel: true, noSolo: true, label: `DAW Remote, pista ${n + 1}: no cambia la mesa`, get: () => daw[n].fader, set: v => { daw[n].fader = v; } });
-  const groupTarget = n => busFrom(S.layerR) >= 0 ? busTarget(busFrom(S.layerR) + n) : S.layerR === 'dca' ? dcaTarget(n) : S.layerR === 'daw' ? dawTarget(n) : S.layerR === 'mtx' && n === 7 ? mcTarget() : null;
+  const groupTarget = n => busFrom(S.layerR) >= 0 ? busTarget(busFrom(S.layerR) + n) : S.layerR === 'dca' ? dcaTarget(n) : S.layerR === 'daw' ? dawTarget(n) : S.layerR !== 'mtx' ? null : n < E.NMTX ? mtxTarget(n) : PRO && n === 7 ? mcTarget() : null;
   const mainTarget = () => ({ t: 'main', i: 0, num: 'MAIN', obj: S.main, label: 'Fader Main LR', get: () => S.main.fader, set: v => { S.main.fader = v; } });
 
   const stripRefresh = [], stripLeds = [];
@@ -419,7 +437,7 @@
   const layerButtons = [];
   // En el móvil se ven cuatro tiras de cada lado (letra.css): estos dos botones pasan de unas a otras. La capa sigue siendo de ocho
   const HALF = {
-    in: h => busFrom(S.layerL) >= 0 ? ['BUS', busFrom(S.layerL) + h * 4 + 1] : ['CH', S.layerL * 8 + h * 4 + 1],
+    in: h => busFrom(S.layerL) >= 0 ? ['BUS', busFrom(S.layerL) + h * 4 + 1] : S.layerL === 'fx' ? ['FX', h * 2 + 1, 1] : ['CH', S.layerL * 8 + h * 4 + 1],
     grp: h => [{ bus: 'BUS', bus2: 'BUS', dca: 'DCA', daw: 'DAW', mtx: 'MTX' }[S.layerR], Math.max(0, busFrom(S.layerR)) + h * 4 + 1]
   };
   function buildHalves(side) {
@@ -430,8 +448,8 @@
       b.dataset.at = `half-${side}-${h}`;
       host.append(b);
       layerButtons.push(() => {
-        const [name, from] = HALF[side](h);
-        b.textContent = `${name} ${from}-${from + 3}`;
+        const [name, from, more = 3] = HALF[side](h);
+        b.textContent = `${name} ${from}-${from + more}`;
         press(b, +strips.dataset.half === h);
       });
     });
@@ -449,17 +467,17 @@
     layers('#layers-in', LAYERS_IN, 'layerL', 'in');
     layers('#layers-grp', LAYERS_GRP, 'layerR', 'grp');
     for (let n = 0; n < 8; n++) {
-      buildStrip($('#bank-in .strips'), () => inputTarget(n), l => busFrom(S.layerL) >= 0 ? l.bus[busFrom(S.layerL) + n] : l.ch[S.layerL * 8 + n]);
-      buildStrip($('#bank-grp .strips'), () => groupTarget(n), l => busFrom(S.layerR) >= 0 ? l.bus[busFrom(S.layerR) + n] : S.layerR === 'mtx' && n === 7 ? l.mc : E.OFF);
+      buildStrip($('#bank-in .strips'), () => inputTarget(n), l => busFrom(S.layerL) >= 0 ? l.bus[busFrom(S.layerL) + n] : S.layerL === 'fx' ? l.fx[n >> 1] : l.ch[S.layerL * 8 + n]);
+      buildStrip($('#bank-grp .strips'), () => groupTarget(n), l => busFrom(S.layerR) >= 0 ? l.bus[busFrom(S.layerR) + n] : S.layerR === 'mtx' ? l.mtx[n] ?? (n === 7 ? l.mc : E.OFF) : E.OFF);
     }
     if (!PRO) ['in', 'grp'].forEach(buildHalves);
     buildStrip($('#bank-main .strips'), mainTarget, l => Math.max(...l.main));
     $('#sof').addEventListener('click', () => {
-      if (!S.sof && S.sel.t === 'main') return say('Primero pulsa Select en un bus (o en un canal) y después Sends on Fader.');
+      if (!S.sof && !['ch', 'bus'].includes(S.sel.t)) return say('Primero pulsa Select en un bus (o en un canal) y después Sends on Fader.');
       S.sof = !S.sof;
       changed();
     });
-    $('#clear-solo').addEventListener('click', () => { [...S.channels, ...S.buses, S.main].forEach(x => x.solo = false); changed(); });
+    $('#clear-solo').addEventListener('click', () => { E.clearSolo(S); changed(); });
   }
 
   // ---------- Channel Strip, colocado como en la mesa ----------
@@ -556,7 +574,7 @@
   // ---------- Pantalla ----------
   // Los botones de categoría, en el orden de la mesa. El tercero explica por qué no está
   const CATS = [['home', 'Home'], ['meters', 'Meters'], ['routing', 'Routing'], ['setup', 'Setup', 'no está en el simulador'],
-    ['library', 'Library', 'no está en el simulador'], ['effects', 'Effects', 'llega en la fase 3'], ['mute', 'Mute Grp'],
+    ['library', 'Library', 'no está en el simulador'], ['effects', 'Effects'], ['mute', 'Mute Grp'],
     ['utility', 'Utility', 'no está en el simulador'], ['scenes', 'Scenes']];
   const PAGES = [['overview', 'Home'], ['config', 'Config'], ['gate', 'Gate'], ['dyn', 'Dyn'], ['eq', 'EQ'], ['sends', 'Sends'], ['main', 'Main']];
   let screenKey = '', screenRefresh = () => {};
@@ -579,12 +597,12 @@
   }
   function paintScreen() {
     $$('#screen .cat').forEach(b => press(b, b.dataset.tab === ui.tab));
-    const key = [ui.tab, ui.page, ui.meters, S.sel.t, S.sel.i, ui.sends, ui.bank, ui.tab === 'scenes' ? !!L.practice : ''].join(' ');
+    const key = [ui.tab, ui.page, ui.meters, S.sel.t, S.sel.i, ui.sends, ui.bank, ui.fx, S.fx[ui.fx].type, ui.tab === 'scenes' ? !!L.practice : ''].join(' ');
     if (key !== screenKey) {
       screenKey = key;
       const page = $('#screen .page');
       page.textContent = '';
-      const made = ({ home: homeScreen, meters: metersScreen, routing: routingScreen, mute: muteScreen, scenes: scenesScreen, ...screens })[ui.tab](page) || {};
+      const made = ({ home: homeScreen, meters: metersScreen, routing: routingScreen, effects: effectsScreen, mute: muteScreen, scenes: scenesScreen, ...screens })[ui.tab](page) || {};
       const knobs = encoders(made.enc || []);
       screenRefresh = () => { made.paint?.(); knobs(); };
     }
@@ -602,7 +620,7 @@
       const s = list[i] || {}, slot = el('div', 'enc');
       if (s.k) {
         const k = knob(s.k);
-        if (ui.tab === 'home') k.dataset.at = `enc-${ui.page}-${s.k.label.toLowerCase()}`;
+        if (ui.tab === 'home' || ui.tab === 'effects') k.dataset.at = `enc-${ui.tab === 'home' ? ui.page : 'fx'}-${s.k.label.toLowerCase()}`;
         slot.append(k);
         refresh.push(() => k.refresh());
       } else slot.append(el('div', 'knob none'));
@@ -641,7 +659,7 @@
 
   function homeScreen(page) {
     const nav = el('div', 'subtabs');
-    PAGES.filter(([id]) => S.sel.t === 'ch' || id === 'overview' || id === 'config').forEach(([id, label]) => {
+    PAGES.filter(([id]) => hasPage(S.sel.t, id)).forEach(([id, label]) => {
       const b = btn('tab', label, () => { ui.page = id; render(); }, PAGE_HELP[id]);
       b.dataset.at = 'page-' + id;
       press(b, ui.page === id);
@@ -649,7 +667,7 @@
     });
     const title = el('p', 'title'), body = el('div', 'body');
     page.append(nav, title, body);
-    const made = ({ overview: overviewPage, config: configPage, gate: gatePage, dyn: dynPage, eq: eqPage, sends: sendsPage, main: mainPage })[ui.page](body);
+    const made = ({ overview: overviewPage, config: configPage, gate: gatePage, dyn: dynPage, eq: eqPage, sends: S.sel.t === 'ch' ? sendsPage : matrixPage, main: mainPage })[ui.page](body);
     return {
       enc: made.enc,
       paint: () => {
@@ -711,13 +729,16 @@
       };
     }
     if (S.sel.t !== 'ch') {
-      const level = hbar('Salida', l => S.sel.t === 'bus' ? l.bus[i] : Math.max(...l.main));
-      const what = el('p', 'note', S.sel.t === 'bus'
-        ? 'Un bus junta lo que le mandan los canales y sale por su propio camino: por ejemplo, al monitor de quien canta.'
-        : 'Main LR es lo que sale por la sala: la suma de los canales que tienen envío a LR.');
+      const t = S.sel.t, level = hbar('Salida', l => l[t][i] === undefined || t === 'main' ? Math.max(...l.main) : l[t][i]);
+      const what = el('p', 'note', t === 'fx' ? 'El retorno es la vuelta del efecto a la sala: su fader decide cuánto efecto se oye. Los ajustes del efecto están en Effects.'
+        : t === 'mtx' ? 'Una matriz junta mezclas ya hechas (el Main o los buses) y las manda a otro sitio: un vestíbulo, una emisión o una grabación. Lo que recibe se elige en el Main o en cada bus, en su página Sends.'
+        : t === 'bus' ? i >= E.FXBUS ? `Este bus es la entrada del efecto ${i - E.FXBUS + 1}: lo que le mandas vuelve a la sala por FX Returns.`
+        : 'Un bus junta lo que le mandan los canales y sale por su propio camino: por ejemplo, al monitor de quien canta.'
+          : 'Main LR es lo que sale por la sala: la suma de los canales que tienen envío a LR.');
       body.append(level, what);
       live.add(level);
-      return { enc: [null, null, null, null, null, faderEnc()] };
+      const post = t === 'bus' ? { push: { label: () => S.buses[i].post ? 'POST fader' : 'PRE fader', help: HELP.post, get: () => S.buses[i].post, flip: () => { S.buses[i].post = !S.buses[i].post; } } } : null;
+      return { enc: [post, null, null, null, null, faderEnc()] };
     }
     const input = hbar('Input', l => l.ch[i]);
     const path = el('div', 'path'), branch = el('button', 'block branch');
@@ -748,7 +769,7 @@
         block('Pan', panText(c.pan), true, 'main'),
         block('Main LR', c.lr ? 'sala' : 'no va', c.lr, 'main'));
       const sends = c.sends.map((v, n) => v > E.OFF ? `${S.buses[n].name} ${E.fmtDb(v, '')}` : '').filter(Boolean);
-      branch.textContent = '↳ Bus Sends (salen antes del fader): ' + (E.muted(S, i) ? 'canal en Mute' : sends.join(' · ') || 'ninguno');
+      branch.textContent = '↳ Bus Sends: ' + (E.muted(S, i) ? 'canal en Mute' : sends.join(' · ') || 'ninguno');
       branch.classList.toggle('off', E.muted(S, i) || !sends.length);
       groups.paint();
     };
@@ -986,7 +1007,7 @@
       const line = el('div', 'send-line'), bar = el('i');
       const track = el('span', 'send-bar'), value = el('span', 'num');
       track.append(bar);
-      line.append(el('span', '', `${n + 1} ${bus.name}`), track, value);
+      line.append(el('span', '', `${n + 1} ${bus.name}${bus.post ? ' ·post' : ''}`), track, value);
       line.classList.toggle('focus', n >= first && n < first + 4);
       list.append(line);
       return () => {
@@ -997,16 +1018,91 @@
     });
     ['1-4', '5-8', '9-12', '13-16'].forEach((label, n) => {
       const b = btn('key', 'Bus ' + label, () => { ui.sends = n; render(); }, 'Elige qué cuatro buses mueven los encoders.');
+      b.dataset.at = 'sends-bank-' + n;
       press(b, ui.sends === n);
       pick.append(b);
     });
-    body.append(pick, list, el('p', 'note', 'Cuánto manda este canal a cada bus. Salen antes del fader: la mezcla de sala no los cambia.'));
+    body.append(pick, list, el('p', 'note', half ? 'Los buses 13 a 16 entran en los efectos. «post»: el envío sale después del fader, y el efecto sube y baja con el canal.' : 'Cuánto manda este canal a cada bus. Salen antes del fader: la mezcla de sala no los cambia.'));
     return {
       paint: () => lines.forEach(f => f()),
       enc: [0, 1, 2, 3].map(n => ({
         k: { ...SEND, label: 'Bus ' + (first + n + 1), get: () => S.channels[i].sends[first + n], set: v => { S.channels[i].sends[first + n] = v; } }
       }))
     };
+  }
+
+  // Sends de un bus o del Main: lo que mandan a las seis matrices
+  function matrixPage(body) {
+    const list = el('div', 'sends');
+    const lines = S.mtx.map((m, n) => {
+      const line = el('div', 'send-line focus'), track = el('span', 'send-bar'), bar = el('i'), value = el('span', 'num');
+      track.append(bar);
+      line.append(el('span', '', `${n + 1} ${m.name}`), track, value);
+      list.append(line);
+      return () => { const v = selStrip().mtx[n]; bar.style.width = E.dbToPos(v) * 100 + '%'; value.textContent = E.fmtDb(v, ''); };
+    });
+    body.append(list, el('p', 'note', 'Cuánto de esta mezcla va a cada matriz. Sale después del fader: si bajas la sala, también baja aquí.'));
+    return {
+      paint: () => lines.forEach(f => f()),
+      enc: S.mtx.map((_, n) => ({ k: { ...SEND, help: 'mtx', label: 'Mtx ' + (n + 1), get: () => selStrip().mtx[n], set: v => { selStrip().mtx[n] = v; } } }))
+    };
+  }
+
+  // Effects: los cuatro efectos de envío, con un dibujo de lo que añaden a un golpe seco
+  function effectsScreen(page) {
+    const n = ui.fx, x = () => S.fx[n], R = E.RANGES.fx, nav = el('div', 'subtabs'), types = el('div', 'fx-types'), canvas = el('canvas', 'fx'), text = el('p', 'note');
+    S.fx.forEach((f, k) => {
+      const b = btn('tab', `FX ${k + 1}`, () => { ui.fx = k; render(); }, `Efecto ${k + 1}: entra por el bus ${E.FXBUS + k + 1} y vuelve por FX Returns.`);
+      b.dataset.at = 'fx-' + k;
+      press(b, k === n);
+      nav.append(b);
+    });
+    for (const [type, { label }] of Object.entries(E.FX_TYPES)) {
+      const b = btn('key', label, () => { x().type = type; changed(); }, { hall: 'Hall: reverb de sala grande. Tarda un poco en llenarse.', plate: 'Plate: reverb de placa, densa y brillante desde el principio.', delay: 'Delay: repeticiones que alternan entre izquierda y derecha.' }[type]);
+      press(b, x().type === type);
+      types.append(b);
+    }
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'El golpe seco y, detrás, lo que añade el efecto a lo largo de dos segundos y medio');
+    page.append(nav, types, canvas, text);
+    const k = (label, help, key, def, fmt, more) => ({ k: { label, help, min: R[key][0], max: R[key][1], def, fmt, get: () => x()[key], set: v => { x()[key] = v; }, ...more } });
+    const ms = v => Math.round(v) + ' ms', delay = x().type === 'delay';
+    return {
+      paint: () => {
+        drawFx(canvas, x());
+        text.textContent = `Entra por el bus ${E.FXBUS + n + 1} (${S.buses[E.FXBUS + n].name}) y vuelve por FX Returns, faders ${n * 2 + 1} y ${n * 2 + 2}.`;
+      },
+      enc: [
+        ...(delay ? [k('Time', 'time', 'time', 400, ms, { log: true }), k('Feedback', 'feed', 'feed', 30, v => Math.round(v) + ' %')]
+          : [k('Decay', 'decay', 'decay', 1.8, v => v.toFixed(1) + ' s', { log: true }), k('Pre Delay', 'pre2', 'pre', 20, ms)]),
+        k('Lo Cut', 'fxlc', 'lcut', 120, E.hz, { log: true }), k('Hi Cut', 'fxhc', 'hcut', 7000, E.hz, { log: true }), null,
+        { k: { label: 'Return', help: 'fxret', min: E.OFF, max: 10, taper: true, def: 0, fmt: v => E.fmtDb(v, ''), get: () => x().fader, set: v => { x().fader = v; } },
+          push: { label: 'Mute', help: 'Calla el retorno: la sala se queda sin este efecto y la voz seca sigue igual.', get: () => x().mute, flip: () => { x().mute = !x().mute; } } }
+      ]
+    };
+  }
+  // Dos segundos y medio después de un golpe: en blanco el sonido seco y en naranja el efecto
+  function drawFx(canvas, x) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1, g = canvas.getContext('2d'), SPAN = 2.5, at = s => 8 + s / SPAN * (w - 16), base = h - 16;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    g.scale(dpr, dpr);
+    g.font = '11px "Geist Mono", monospace';
+    for (const s of [.5, 1, 1.5, 2]) {
+      g.fillStyle = '#262626';
+      g.fillRect(at(s), 0, 1, base);
+      g.fillStyle = '#9a9a94';
+      g.fillText(String(s).replace('.', ',') + ' s', at(s) + 3, h - 4);
+    }
+    const ret = x.mute || x.fader <= E.OFF ? 0 : E.clamp((x.fader + 40) / 45, .06, 1), bar = (s, v, width) => g.fillRect(at(s), base - v * (base - 6), width, v * (base - 6));
+    g.fillStyle = '#ff5a00';
+    if (x.type === 'delay') for (let n = 1, v = .8; n < 60 && n * x.time / 1000 < SPAN && v > .02; n++, v *= x.feed / 100) bar(n * x.time / 1000, v * ret, 5);
+    // La cola baja 60 dB en lo que diga Decay: en dB es una recta
+    else for (let s = x.pre / 1000 + .012; s < SPAN; s += SPAN / w * 3) bar(s, Math.max(0, .8 * (1 - (s - x.pre / 1000) / x.decay)) * Math.min(1, (s - x.pre / 1000) / (x.type === 'hall' ? .07 : .013)) * ret, 2);
+    g.fillStyle = '#f2f2ee';
+    bar(0, 1, 5);
   }
 
   function mainPage(body) {
@@ -1326,7 +1422,9 @@
   const DIFFERENCES = [
     'El ruteo solo elige qué entrada recibe cada canal: 16 conectores de la mesa y 16 de una caja de escenario. En la real también se reparten las salidas, y hay entradas auxiliares, USB y retornos de efectos.',
     'El Gain y el 48V son de cada canal; en la real pertenecen al previo de la entrada, así que dos canales con la misma entrada los comparten.',
-    'Todos los envíos a bus salen antes del fader (pre-fader). En la real se elige el punto de toma de los envíos.',
+    'Cada bus es entero PRE o POST fader. En la real se elige el punto de toma de cada envío, uno a uno.',
+    'Hay cuatro efectos de tres tipos (Hall, Plate y Delay), con entrada fija por los buses 13 a 16 y pocos mandos. La real tiene ocho huecos, decenas de efectos y puede insertarlos en un canal. Los retornos no se pueden mandar a los buses ni a los DCA.',
+    'Las matrices solo tienen nivel: les faltan la EQ, la dinámica y el retardo de salida. En este simulador no suenan en ningún altavoz; se escuchan con su Solo.',
     'Los buses y el Main no tienen EQ ni dinámica, y no hay bus Mono (su mando Level del Channel Strip no está).',
     'EQ sin el modo VEQ. Low Cut con una sola pendiente, 12 dB por octava.',
     'La puerta no tiene modos Expander ni Ducker ni filtro de sidechain; el compresor no tiene Expander, knee, mix, auto ni RMS/Peak.',
@@ -1335,7 +1433,7 @@
     'Sin 48V no llegan los aéreos, el bajo ni el ambiente; quitarlo o ponerlo no hace ningún golpe.',
     'El acople es una simulación sencilla: un solo camino de un bus a un micro, con dos frecuencias de refuerzo fijas. Una sala real tiene muchas, y cambian si te mueves.',
     'El Solo de canal es siempre PFL y el de bus, después de su fader. No hay Talkback, Dim, USB, Assign ni Link.',
-    'Hay 8 DCA y 6 Mute Groups, pero los DCA no tienen Solo y los grupos se asignan desde el Home de cada canal (en la real, con View y Select). No hay faders motorizados, inserts, delay, efectos ni matrices.',
+    'Hay 8 DCA y 6 Mute Groups, pero los DCA no tienen Solo y los grupos se asignan desde el Home de cada canal (en la real, con View y Select). No hay faders motorizados ni inserts.',
     'El audio son unos compases grabados que se repiten (o fuentes generadas): no hay músicos en directo ni el sonido de una sala.'
   ];
   function differences() {
@@ -1400,7 +1498,7 @@
     stripKnobs.forEach(k => k.refresh());
     stripToggles.forEach(f => f());
     const sel = $('#strip .sel-name');
-    sel.textContent = selCh() ? `Editando: ${selLabel()} · ${selStrip().name}` : `${selLabel()} seleccionado. El Channel Strip solo edita canales`;
+    sel.textContent = selCh() ? `Editando: ${selLabel()} · ${selStrip().name}` : `Editando: ${selLabel()}. El Channel Strip solo edita canales`;
     sel.style.setProperty('--c', E.COLORS[selStrip().color]);
     $('#strip').classList.toggle('off', !selCh());
     press($('#sof'), S.sof);

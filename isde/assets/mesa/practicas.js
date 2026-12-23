@@ -214,9 +214,30 @@
         step('Pulsa **Sends on Fader**.', 'Los faders de la izquierda dejan de ser la sala: ahora son lo que cada canal manda a ese bus.', ['sof'], s => s.sof && sel(s, 'bus', 0)),
         step('Sube la **voz** (canal 8) a −5 dB o más.', 'Lo primero que necesita quien canta es oírse.', ['fader-ch-7'], s => s.channels[VOX].sends[0] >= -5),
         step('Sube un poco el **bombo** (canal 1), entre −20 y −10 dB.', 'Lo justo para no perder el pulso, sin tapar la voz.', ['fader-ch-0'], s => between(s.channels[KICK].sends[0], -20, -10)),
-        info('En la sala no ha cambiado nada.', 'Cada bus es una mezcla independiente. Los envíos de aquí salen antes del fader del canal.'),
+        info('En la sala no ha cambiado nada.', 'Cada bus es una mezcla independiente. Los envíos a los monitores salen antes del fader del canal.'),
         step('Apaga **Sends on Fader**.', 'Los faders vuelven a enseñar la sala, tal como estaba.', ['sof'], s => !s.sof),
         step('Quita el Solo del Bus 1.', 'Y vuelves a oír la sala.', ['solo-bus-0', 'clear-solo'], s => !E.anySolo(s))
+      ]
+    },
+    {
+      id: 'efectos', title: 'Reverb y otros efectos', goal: 'Dar espacio a una voz sin perderla.',
+      lesson: { tema: 'sonido1', sec: 'rt60', label: 'Sonido 1 · Tiempo de reverberación' },
+      setup: fresh(),
+      steps: [
+        info('Un efecto de envío trabaja con una **copia**. El canal manda un poco de su sonido a un bus, el bus entra en el efecto y el efecto vuelve a la sala por su propio fader.',
+          'La voz original sigue su camino de siempre. Lo que añades es la reverb, y decides cuánta.'),
+        step('Pulsa **Effects**, a la derecha de la pantalla.', 'Hay cuatro efectos. El dibujo enseña lo que añade cada uno detrás de un golpe seco.', ['cat-effects'], (s, ui) => ui.tab === 'effects'),
+        info('**FX 1** es una reverb de sala (Hall). Le entra lo que llega al **bus 13**.', 'Cada efecto tiene su bus: del 13 al 16.', ['screen-area']),
+        pick(VOX, 'Voz', 'Vas a mandar a la reverb solo la voz.'),
+        step('Pulsa **Mix Bus Sends** y, en la pantalla, **Bus 13-16**.', 'Son los envíos de la voz a los cuatro efectos.', ['sends-bank-3|sends-view'], (s, ui) => ui.tab === 'home' && ui.page === 'sends' && ui.sends === 3),
+        step('Sube el envío al **Bus 13** hasta unos −6 dB.', 'La voz empieza a tener una sala alrededor.', ['enc-sends-bus 13|sends-view'], s => between(s.channels[VOX].sends[E.FXBUS], -12, 0)),
+        step('Pulsa la capa **FX Returns**, a la izquierda.', 'Por ahí vuelven los efectos. FX 1L y FX 1R son los dos lados del primero y se mueven juntos.', ['layer-in-fx'], s => s.layerL === 'fx'),
+        step('Baja el retorno **FX 1** a unos −10 dB.', 'Este fader decide cuánta reverb hay en la sala, sin tocar la voz.', ['fader-fx-0'], s => between(s.fx[0].fader, -16, -6)),
+        step('Vuelve a **Effects** y sube **Decay** a más de 4 segundos.', 'Es lo que tarda en apagarse. Así suena una iglesia, y las palabras se montan unas sobre otras.', ['enc-fx-decay|cat-effects'], s => s.fx[0].decay >= 4),
+        step('Déjalo entre 1 y 2 segundos.', 'La voz tiene espacio y la letra se sigue entendiendo.', ['enc-fx-decay|cat-effects'], s => between(s.fx[0].decay, 1, 2)),
+        step('Pulsa **Mute** en el retorno FX 1.', 'Se hace entre canciones: quien habla no debe sonar con reverb.', ['fader-fx-0'], s => s.fx[0].mute),
+        step('Quita ese Mute para la canción siguiente.', 'Vuelve la reverb tal como la dejaste.', ['fader-fx-0'], s => !s.fx[0].mute),
+        info('Los envíos a los efectos salen **después** del fader (POST).', 'Si bajas la voz, su reverb baja con ella. En un monitor interesa lo contrario, y por eso esos envíos son PRE.')
       ]
     },
     {
@@ -259,6 +280,22 @@
         step('Sube el **Gain** hasta que los picos queden entre −18 y −12 dBFS.', 'Como con cualquier micro, primero la entrada.', ['gain'], s => goodGain(s, EXTRA), gainAdvice(EXTRA)),
         step('Sube su **fader** hasta unos −6 dB.', 'Ahora la voz extra se suma a la sala.', ['fader-ch-16'], s => between(s.channels[EXTRA].fader, -10, -2)),
         info('Una misma entrada puede llegar a dos canales a la vez.', 'Por ejemplo, la voz en un canal para la sala y en otro para los monitores, cada uno con su EQ.', ['screen-area'])
+      ]
+    },
+    {
+      id: 'matrices', title: 'Matrices: otra zona', goal: 'Mandar la mezcla de la sala a otro sitio.',
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
+      setup: fresh(s => { s.sel = { t: 'ch', i: KICK }; s.mtx[0].name = 'Vestíbulo'; }),
+      steps: [
+        info('Una **matriz** es una mezcla de mezclas: recibe el Main o los buses, ya hechos, y los manda a otro sitio.', 'Sirve para un vestíbulo, una emisión o una grabación, cada uno con su volumen.'),
+        step('Pulsa **Select** en el **Main**.', 'Vas a mandar la mezcla de la sala entera.', ['sel-main-0'], s => sel(s, 'main', 0)),
+        step('En la pantalla Home, pulsa **Sends**.', 'Un canal manda a los buses. El Main y los buses mandan a las matrices.', ['page-sends|cat-home'], (s, ui) => ui.tab === 'home' && ui.page === 'sends' && s.sel.t === 'main'),
+        step('Sube **Mtx 1** hasta 0 dB.', 'La mezcla ya llega a la matriz del vestíbulo.', ['enc-sends-mtx 1|page-sends|sel-main-0'], s => between(s.main.mtx[0], -3, 3)),
+        step('Pulsa la capa **Mtx 1-6 Main C**, a la derecha.', 'Ahí están los faders de las seis matrices.', ['layer-grp-mtx'], s => s.layerR === 'mtx'),
+        step('Pulsa **Solo** en la matriz 1.', 'Oyes lo que se oye en el vestíbulo.', ['solo-mtx-0'], s => s.mtx[0].solo),
+        step('Baja su fader a unos −10 dB.', 'En el vestíbulo suena más bajo. En la sala no ha cambiado nada.', ['fader-mtx-0'], s => between(s.mtx[0].fader, -16, -6)),
+        soloOff,
+        info('A una matriz también se le puede mandar un bus suelto.', 'Por ejemplo, para que una emisión lleve la mezcla de la sala y, además, un micro de ambiente.')
       ]
     },
     {
@@ -833,6 +870,50 @@
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
     },
     {
+      id: 'cueva', title: 'Parece que canta en una cueva', topic: 'Efectos',
+      goal: 'Que la letra se entienda y la voz conserve algo de espacio.',
+      who: 'Una persona del público', says: 'Parece que canta dentro de una cueva. No entiendo ni una palabra.',
+      story: 'La voz entra bien y su canal está bien ajustado. Lo que sobra viene de una reverb que alguien puso para una balada y se quedó así.',
+      path: ['Canal 8', 'Envío al bus 13', 'Efecto FX 1', 'Retorno', 'Main y altavoces'],
+      words: [
+        ['Reverb', 'La cola que deja un sonido en un sitio cerrado. La mesa la fabrica con un efecto.'],
+        ['Decay', 'Los segundos que tarda en apagarse esa cola.'],
+        ['Retorno', 'El fader por el que un efecto vuelve a la sala. Está en la capa FX Returns.']
+      ],
+      setup: fresh(s => { s.channels[VOX].sends[E.FXBUS] = 0; s.fx[0].fader = 6; s.fx[0].decay = 5; }),
+      allow: [VOX], keep: 'El resto de la banda sigue como estaba',
+      goals: [
+        ['La voz se oye por delante de su reverb', [[s => E.wet(s, VOX, 0) <= -6, 'La reverb sigue sonando tan fuerte como la voz, o más.'], [s => inRoom(s.channels[VOX]) && E.effFader(s, VOX) > -8, 'Ahora lo que falta es la voz: su canal está demasiado bajo.']]],
+        ['Cada frase se apaga antes de la siguiente', [[s => s.fx[0].decay <= 2.5 || E.wet(s, VOX, 0) <= E.OFF, 'La cola todavía dura tanto que una frase tapa a la siguiente: mira Decay, en Effects.']]],
+        ['La voz conserva algo de espacio', [[s => E.wet(s, VOX, 0) >= -30, 'Has quitado la reverb del todo y la voz se ha quedado seca. Deja un poco.']]]
+      ],
+      hints: ['El problema no está en el canal de la voz, sino en algo que se le añade después.', 'La reverb es el efecto FX 1. Tiene un retorno en la capa FX Returns y sus ajustes en Effects.', 'Baja el retorno FX 1 a unos −10 dB y, en Effects, deja Decay entre 1 y 2 segundos.'],
+      look: ['layer-in-fx', 'fader-fx-0', 'cat-effects', 'enc-fx-decay|cat-effects'],
+      after: ['Había dos cosas a la vez: demasiada reverb y una cola de 5 segundos, que juntaba unas palabras con otras.', 'Los efectos se revisan en cada canción: lo que va bien en una balada emborrona un tema rápido.'],
+      lesson: { tema: 'sonido1', sec: 'rt60', label: 'Sonido 1 · Tiempo de reverberación' }
+    },
+    {
+      id: 'vestibulo', title: 'En el vestíbulo no se oye', topic: 'Otras zonas',
+      goal: 'Que la mezcla de la sala llegue también al vestíbulo.',
+      who: 'Quien atiende la puerta', says: 'Aquí fuera no sale nada por los altavoces y la gente cree que no hemos empezado.',
+      story: 'Los altavoces del vestíbulo están encendidos y cuelgan de la matriz 2. En la sala todo suena bien, así que allí no puede cambiar nada.',
+      path: ['Canales', 'Main', 'Envío a la matriz 2', 'Fader de la matriz 2', 'Altavoces del vestíbulo'],
+      words: [
+        ['Matriz', 'Una mezcla de mezclas: recibe el Main o los buses y los manda a otro sitio.'],
+        ['Main', 'La mezcla que va a los altavoces del público. Desde su página Sends se manda a las matrices.']
+      ],
+      setup: fresh(s => { s.sel = { t: 'ch', i: VOX }; s.mtx[1].name = 'Vestíbulo'; s.layerR = 'mtx'; }),
+      allow: [], keep: 'La sala sigue como estaba',
+      goals: [
+        ['La mezcla llega a la matriz del vestíbulo', [[s => s.main.mtx[1] > -40, 'A la matriz 2 no le llega nada: su medidor no se mueve.']]],
+        ['Se oye a un volumen normal', [[s => between(E.mainToMtx(s, 1), -20, 3), s => E.mainToMtx(s, 1) > 3 ? 'En el vestíbulo suena más fuerte que en la sala.' : 'Llega, pero casi no se oye: revisa el envío, el fader y el Mute de la matriz 2.']]]
+      ],
+      hints: ['El fader de la matriz 2 está bien. Mira si le llega algo.', 'Una matriz solo suena si alguien le manda una mezcla. La de la sala es el Main.', 'Select en el Main, página Sends, y sube Mtx 2 hasta cerca de 0 dB.'],
+      look: ['sel-main-0', 'page-sends', 'enc-sends-mtx 2|sel-main-0'],
+      after: ['La matriz estaba lista, pero el Main no le mandaba nada.', 'Cada zona cuelga de su propia matriz: así se sube o se baja el vestíbulo sin que lo note la sala.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
       id: 'prueba', title: 'Prueba de sonido desde cero', topic: 'Todo junto',
       goal: 'Dejar los ocho primeros canales listos para tocar.',
       who: 'La banda, desde el escenario', says: 'Ya está todo montado. ¿Probamos?',
@@ -902,10 +983,10 @@
   ];
 
   // ---------- Destrezas: para agrupar «Mi progreso» ----------
-  const SKILLS = [['senal', 'Entradas, previo y escucha'], ['dinamica', 'Puerta y compresor'], ['eq', 'Ecualización'], ['mezcla', 'Mezcla, Main y escenas'], ['monitores', 'Monitores'], ['grupos', 'Grupos']];
+  const SKILLS = [['senal', 'Entradas, previo y escucha'], ['dinamica', 'Puerta y compresor'], ['eq', 'Ecualización'], ['mezcla', 'Mezcla, Main y escenas'], ['monitores', 'Monitores'], ['grupos', 'Grupos'], ['efectos', 'Efectos y matrices']];
   const SKILL_OF = {
     senal: 'solo previo ruteo bajo toma cascos distorsion prueba', dinamica: 'puerta compresor bombo saltos cortada', eq: 'eq barro delgada',
-    mezcla: 'conocer fader sala escenas voz-sala guitarra presentacion lado herencia', monitores: 'monitores monitor acople cadacual', grupos: 'grupos dca mutegrp callado'
+    mezcla: 'conocer fader sala escenas voz-sala guitarra presentacion lado herencia', monitores: 'monitores monitor acople cadacual', grupos: 'grupos dca mutegrp callado', efectos: 'efectos cueva matrices vestibulo'
   };
   for (const [skill, ids] of Object.entries(SKILL_OF)) for (const x of [...UNITS, ...CASES]) if (ids.split(' ').includes(x.id)) x.skill = skill;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -1075,7 +1156,7 @@
   const STAGES = [
     { title: 'Conocer la mesa', units: ['conocer', 'fader', 'solo'] },
     { title: 'Dar forma a cada sonido', units: ['previo', 'puerta', 'eq', 'compresor'] },
-    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'grupos', 'ruteo', 'escenas'] }
+    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'efectos', 'grupos', 'ruteo', 'matrices', 'escenas'] }
   ];
   // Al acabar: lo que te llevas y una situación para pensar (la respuesta se abre aparte; no puntúa)
   const CLOSE = {
@@ -1097,6 +1178,10 @@
       'Un canal se oye en tus auriculares con Solo, pero no en la sala. ¿Qué revisas?', 'Su Mute, su fader, el botón Main LR Bus y el Main.'],
     monitores: [['Cada bus es una mezcla independiente.', 'Con Sends on Fader, los faders pasan a ser envíos.', 'Apágalo antes de seguir mezclando la sala.'],
       'Quien toca el bajo pide oírse más en su monitor. ¿Subes su fader?', 'El de la sala, no: activa Sends on Fader con su bus seleccionado y sube ahí el envío del bajo.'],
+    efectos: [['El canal manda una copia al efecto y el efecto vuelve por su propio fader.', 'El retorno decide cuánta reverb hay; Decay, cuánto dura.', 'Entre canciones, Mute en el retorno.'],
+      'La voz suena lejos y no se entiende. ¿Subes su fader?', 'Primero mira cuánta reverb lleva: el envío es POST, así que al subir el fader sube también la reverb. Baja el retorno.'],
+    matrices: [['Una matriz recibe mezclas ya hechas, no canales.', 'Se alimenta desde la página Sends del Main o de un bus.', 'Cada zona tiene su volumen, aparte del de la sala.'],
+      'Bajas el Main y el vestíbulo también se queda bajo. ¿Por qué?', 'Porque el envío a la matriz sale después del fader del Main. La zona sigue lo que haga la sala.'],
     grupos: [['Un DCA es un fader que mueve a la vez a todos sus canales; se suma al de cada uno.', 'Un Mute Group calla de golpe a todos los suyos sin tocar su Mute.', 'Los canales se asignan desde su Home, en las filas DCA y Mute.'],
       'Quieres bajar toda la batería en la balada. ¿Seis faders o un DCA?', 'Un DCA: asignas los seis canales una vez y, durante el concierto, mueves uno. El equilibrio entre ellos no se descuadra.'],
     ruteo: [['La entrada es el conector; el canal, lo que procesa su sonido.', 'El ruteo dice qué entrada llega a cada canal.', 'Al cambiar la entrada, el canal conserva sus ajustes.'],
@@ -1122,6 +1207,12 @@
     ['Sends on Fader', 'Modo en el que los faders controlan lo que cada canal manda a un bus.'],
     ['Ruteo (Routing)', 'Lo que decide qué entrada física llega a cada canal.'],
     ['Entrada', 'El conector donde se enchufa un micro o un instrumento.'],
+    ['Reverb', 'La cola que deja un sonido en un sitio cerrado. En la mesa es un efecto.'],
+    ['Delay', 'Efecto que repite el sonido, como un eco.'],
+    ['Decay', 'Los segundos que tarda en apagarse una reverb.'],
+    ['Pre Delay', 'La pausa entre el sonido y el comienzo de su reverb.'],
+    ['PRE y POST fader', 'Si un envío sale antes del fader del canal (no le afecta) o después (sube y baja con él).'],
+    ['Matriz', 'Mezcla de mezclas: recibe el Main o los buses y los manda a otro sitio.'],
     ['Escena', 'Todos los ajustes de la mesa guardados de golpe.'],
     ['Mute', 'Silencia un canal sin mover su fader.'],
     ['DCA', 'Fader que mueve a la vez a todos los canales que tiene asignados.'],
@@ -1149,7 +1240,7 @@
   const gateSet = (k, v) => inCh(KICK, c => { c.gate[k] = v; });
   const dynSet = (k, v) => inCh(VOX, c => { c.dyn[k] = v; });
   const eqSet = (n, k, v) => inCh(VOX, c => { c.eq.bands[n][k] = v; });
-  const clearSolo = s => { s.channels.forEach(c => { c.solo = false; }); s.buses.forEach(b => { b.solo = false; }); };
+  const clearSolo = E.clearSolo;
   const HOW = {
     conocer: [null, (s, ui) => { ui.guided = true; }, null, null, null, pickS('ch', VOX), null, pickS('ch', KICK), null],
     fader: [inCh(VOX, c => { c.fader = E.OFF; }), inCh(VOX, c => { c.fader = 0; }), inCh(VOX, c => { c.mute = true; }), inCh(VOX, c => { c.mute = false; }),
@@ -1170,6 +1261,9 @@
     grupos: [null, pickS('ch', KICK), inCh(KICK, c => { c.dca[0] = true; }), pickS('ch', SNARE), inCh(SNARE, c => { c.dca[0] = true; }), s => { s.layerR = 'dca'; },
       s => { s.dca[0].fader = -10; }, s => { s.dca[0].mute = true; }, s => { s.dca[0].mute = false; s.dca[0].fader = 0; }, pickS('ch', VOX), inCh(VOX, c => { c.mg[0] = true; }),
       pickS('ch', GTR), inCh(GTR, c => { c.mg[0] = true; }), showPage('mute', 'overview'), s => { s.mg[0].on = true; }, null, s => { s.mg[0].on = false; }],
+    efectos: [null, showPage('effects', 'overview'), null, pickS('ch', VOX), (s, ui) => Object.assign(ui, { tab: 'home', page: 'sends', sends: 3 }), inCh(VOX, c => { c.sends[E.FXBUS] = -6; }),
+      s => { s.layerL = 'fx'; }, s => { s.fx[0].fader = -10; }, s => { s.fx[0].decay = 4.5; }, s => { s.fx[0].decay = 1.5; }, s => { s.fx[0].mute = true; }, s => { s.fx[0].mute = false; }, null],
+    matrices: [null, pickS('main', 0), showPage('home', 'sends'), s => { s.main.mtx[0] = 0; }, s => { s.layerR = 'mtx'; }, s => { s.mtx[0].solo = true; }, s => { s.mtx[0].fader = -10; }, clearSolo, null],
     ruteo: [null, showPage('routing', 'overview'), null, (s, ui) => { ui.bank = 2; }, inCh(EXTRA, c => { c.in = 17; }), s => { s.layerL = 2; }, pickS('ch', EXTRA),
       inCh(EXTRA, c => { c.gain = 29; }), inCh(EXTRA, c => { c.fader = -6; }), null],
     escenas: [inCh(VOX, c => { c.fader = -10; }), showPage('scenes', 'overview'), (s, ui) => { ui.slots = [E.pack(s)]; }, s => { s.main.fader = E.OFF; },

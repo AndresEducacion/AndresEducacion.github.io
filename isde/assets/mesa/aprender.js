@@ -30,7 +30,7 @@ window.Aprender = X => {
     store.set('hechas', [...done]);
   };
   // Todo lo que cambia el sonido: sirve para saber si se ha tocado algo desde que se comprobó o desde que empezó
-  const sound = s => JSON.stringify([s.channels, s.buses, s.main, s.mc, s.dca, s.mg]);
+  const sound = s => JSON.stringify([s.channels, s.buses, s.main, s.mc, s.dca, s.mg, s.fx, s.mtx]);
 
   // Se acuerda de por dónde va cada unidad para poder seguir donde se dejó
   const remember = () => {
@@ -46,7 +46,7 @@ window.Aprender = X => {
     practice = { kind, p, memo: started.memo, at: 0, hints: 0, verdict: null, finished: false, jumped: 0, tries: 0, misses: new Set(), report: null };
     X.S = started.state;
     infoOpen = false;
-    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, bank: 0, guided: false, teacher: false, meters: 'bars', slots: [], loaded: false, phone: matchMedia('(max-width: 600px)').matches });
+    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, bank: 0, fx: 0, guided: false, teacher: false, meters: 'bars', slots: [], loaded: false, phone: matchMedia('(max-width: 600px)').matches });
     if (kind === 'unit' && at > 0 && at < p.steps.length) {
       P.skipTo(p, at, X.S, started.memo, ui);
       practice.at = practice.jumped = at;
@@ -499,8 +499,8 @@ window.Aprender = X => {
         if (found.length) break;
       }
       // Si el canal está en otra capa, se señala el botón de la capa
-      const m = !found.length && key.match(/^(?:sel|solo|fader)-(ch|bus|dca)-(\d+)$/);
-      if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : 'layer-grp-' + m[1] + (m[1] === 'bus' && m[2] > 7 ? 2 : '')}"]`);
+      const m = !found.length && key.match(/^(?:sel|solo|fader)-(ch|bus|dca|fx|mtx)-(\d+)$/);
+      if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : m[1] === 'fx' ? 'layer-in-fx' : 'layer-grp-' + m[1] + (m[1] === 'bus' && m[2] > 7 ? 2 : '')}"]`);
       for (const n of found) {
         n.classList.add('look');
         // En el móvil puede estar en las otras cuatro tiras: se señala el botón que las enseña
