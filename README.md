@@ -53,7 +53,7 @@ node tools/publicar-feed.js
 
 ## Resto de secciones
 
-`assets/site.css` y `assets/site.js` son el estilo y el comportamiento comunes del laboratorio de mezcla (todavía sin pasar al escritorio); la cabina de PRTV usa también la hoja de estilo. Es una interfaz de Notion en modo oscuro con la estética del portal. Cada sección se identifica con una clase en `<body>`:
+`assets/site.css` y `assets/site.js` son un estilo y un comportamiento comunes; la cabina de PRTV usa la hoja de estilo. El laboratorio de mezcla ya no los usa: es una página autónoma (`laboratorio-de-mezcla/index.html`) con diseño de «hardware de bolsillo», su propio estilo dentro del archivo y modo claro u oscuro según el sistema. La hoja común es una interfaz de Notion en modo oscuro con la estética del portal. Cada sección se identifica con una clase en `<body>`:
 
 | Clase | Sección | Color | Icono |
 |---|---|---|---|
