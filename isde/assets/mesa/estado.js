@@ -3,7 +3,8 @@
 // (tools/probar-mesa.js). La interfaz (interfaz.js) lo modifica y el motor (audio.js) lo hace sonar.
 (() => {
   const OFF = -90;                 // −∞ dB (un número, para que quepa en JSON)
-  const NCH = 16, NBUS = 8, NDCA = 8, NMG = 6;
+  const NCH = 32, NBUS = 16, NDCA = 8, NMG = 6;
+  const NLOCAL = 16;               // entradas físicas de la mesa; las demás, hasta NCH, están en la caja de escenario
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // ---------- Escala de los faders ----------
@@ -35,6 +36,11 @@
     tecladoL: { peak: -20 }, tecladoR: { peak: -20 }, voz: { peak: -42 }, charles: { peak: -46 }, tom1: { peak: -34 }, tom2: { peak: -34 },
     coro1: { peak: -44 }, coro2: { peak: -44 }, acustica: { peak: -30 }, presentador: { peak: -44 }, ambiente: { peak: -55, phantom: true }
   };
+
+  // Lo que hay enchufado en una entrada física: una fuente de arriba, 'libre' (nada) o 'linea' (un loop o un archivo propio
+  // puesto en una entrada que estaba libre)
+  const LINE = { peak: -30 };
+  const sourceOf = src => Object.hasOwn(SOURCES, src) ? SOURCES[src] : src === 'linea' ? LINE : null;
 
   // Loops reales, para sustituir a la fuente generada de un canal. Los de la banda (audio/, ver su CREDITS.md) son
   // el mismo tramo de cada pista de una grabación multipista: suenan a la vez y en su sitio
@@ -87,12 +93,15 @@
     ['Coro 2', 'ye', 'coro2', -10, 40, false, 'banda-coro2'], ['Metales', 'gn', 'acustica', -6, 15, false, 'banda-metales'],
     ['Presenta', 'wh', 'presentador', OFF, 0, false, 'fs-hablada'], ['Ambiente', 'cy', 'ambiente', OFF, 0, true, 'gen']
   ];
-  const BUSES = [['Mon voz', 'ye'], ['Mon bajo', 'bl'], ['Mon bat', 'rd'], ['Mon guit', 'gn'], ['Mon tecla', 'mg'], ['Bus 6', 'off'], ['Bus 7', 'off'], ['Bus 8', 'off']];
+  // Los canales 17 a 32 empiezan sin nada: les llega la caja de escenario, que está vacía
+  for (let n = PATCH.length; n < NCH; n++) PATCH.push(['Canal ' + (n + 1), 'off', 'libre', OFF, 0, false, 'gen']);
+  const BUSES = [['Mon voz', 'ye'], ['Mon bajo', 'bl'], ['Mon bat', 'rd'], ['Mon guit', 'gn'], ['Mon tecla', 'mg'], ...Array.from({ length: NBUS - 5 }, (_, i) => ['Bus ' + (i + 6), 'off'])];
   const BANDS = [['lshv', 80], ['peq', 250], ['peq', 2500], ['hshv', 8000]];
 
-  const channel = ([name, color, src, fader, pan, p48, feed]) => ({
-    name, color, src, feed,
-    gain: clamp((src === 'ambiente' ? -22 : -14) - SOURCES[src].peak, ...RANGES.gain), phase: false, p48: !!p48,
+  // in: la entrada física que recibe el canal (−1, ninguna). De partida, cada una va al canal de su mismo número
+  const channel = ([name, color, src, fader, pan, p48], i) => ({
+    name, color, in: i,
+    gain: sourceOf(src) ? clamp((src === 'ambiente' ? -22 : -14) - SOURCES[src].peak, ...RANGES.gain) : 0, phase: false, p48: !!p48,
     lowcut: { on: false, f: 100 },
     gate: { on: false, thr: -40, range: 40, att: 1, hold: 80, rel: 150 },
     eq: { on: true, bands: BANDS.map(([type, f]) => ({ type, f, g: 0, q: 1 })) },
@@ -104,6 +113,7 @@
 
   function blank() {
     return {
+      inputs: PATCH.map(([name, , src, , , , feed]) => ({ name: src === 'libre' ? '' : name, src, feed })),
       channels: PATCH.map(channel),
       buses: BUSES.map(([name, color]) => ({ name, color, fader: 0, mute: false, solo: false })),
       main: { name: 'Main LR', color: 'wh', fader: 0, mute: false, solo: false },
@@ -118,8 +128,13 @@
 
   // ---------- Niveles ----------
   // Pico que entra al canal tras el previo. Las fuentes (también los loops y archivos propios) van normalizadas a su pico
-  const powered = c => !SOURCES[c.src].phantom || c.p48;
-  const inputPeak = (s, i) => { const c = s.channels[i]; return powered(c) ? SOURCES[c.src].peak + c.gain : OFF; };
+  const inputOf = (s, i) => s.inputs[s.channels[i].in] || null;
+  // Pico de lo que llega al previo, antes del Gain: OFF si no hay nada enchufado o si le falta el 48V
+  const rawPeak = (s, i) => { const x = sourceOf(inputOf(s, i)?.src); return x && (!x.phantom || s.channels[i].p48) ? x.peak : OFF; };
+  const inputPeak = (s, i) => { const raw = rawPeak(s, i); return raw > OFF ? raw + s.channels[i].gain : OFF; };
+  // Qué le llega a un canal, para saber si dos mesas tienen conectado lo mismo
+  const wired = (s, i) => { const x = inputOf(s, i); return x && x.src !== 'libre' ? x.src + ' ' + x.feed : ''; };
+  const inputName = n => n < 0 ? 'Ninguna' : n < NLOCAL ? 'Local ' + (n + 1) : 'Caja ' + (n - NLOCAL + 1);
   const clipping = (s, i) => inputPeak(s, i) > 0;
   const anySolo = s => s.channels.some(c => c.solo) || s.buses.some(b => b.solo) || s.main.solo;
 
@@ -218,11 +233,18 @@
       to.name = name(f.name, to.name); to.color = color(f.color, to.color);
       to.fader = num(f.fader, RANGES.fader, to.fader); to.mute = bool(f.mute, to.mute); to.solo = bool(f.solo, to.solo);
     };
+    // Las escenas de antes de tener ruteo guardaban en cada canal lo que sonaba en su entrada
+    s.inputs.forEach((x, i) => {
+      const f = from.inputs?.[i] || { feed: from.channels[i]?.feed };
+      if (f.src === 'libre' || sourceOf(f.src)) x.src = f.src;
+      if (f.feed === 'gen' || Object.hasOwn(LOOPS, f.feed)) x.feed = f.feed;
+      if (typeof f.name === 'string') x.name = f.name.slice(0, 12);
+    });
     s.channels.forEach((c, i) => {
       const f = from.channels[i];
       if (!f) return;
       strip(c, f);
-      if (f.feed === 'gen' || Object.hasOwn(LOOPS, f.feed)) c.feed = f.feed;
+      if (Number.isInteger(f.in) && f.in >= -1 && f.in < NCH) c.in = f.in;
       c.gain = num(f.gain, RANGES.gain, c.gain); c.phase = bool(f.phase, c.phase); c.p48 = bool(f.p48, c.p48);
       c.lowcut.on = bool(f.lowcut?.on, c.lowcut.on); c.lowcut.f = num(f.lowcut?.f, RANGES.lowcut, c.lowcut.f);
       c.gate.on = bool(f.gate?.on, c.gate.on);
@@ -261,7 +283,8 @@
     s.channels.forEach((c, i) => {
       const g = good.channels[i], quiet = muted(s, i) && muted(good, i);
       add(`canal ${i + 1} (${g.name})`, [
-        [near(inputPeak(s, i), inputPeak(good, i), 3), 'entrada (Gain o 48V)'],
+        [wired(s, i) === wired(good, i), 'entrada conectada (Routing)'],
+        [wired(s, i) !== wired(good, i) || near(inputPeak(s, i), inputPeak(good, i), 3), 'entrada (Gain o 48V)'],
         [c.phase === g.phase, 'fase'],
         [TEST_F.every(f => near(eqDb(c, f), eqDb(g, f), 3)), 'tono (EQ o Low Cut)'],
         [c.gate.on === g.gate.on && (!c.gate.on || (near(c.gate.thr, g.gate.thr, 6) && near(c.gate.range, g.gate.range, 15))), 'puerta'],
@@ -310,12 +333,16 @@
   function describe(s) {
     const yn = v => v ? 'sí' : 'no';
     const out = [`MAIN LR: fader ${fmtDb(s.main.fader)}${s.main.mute ? ' · MUTE' : ''}`, ''];
-    s.buses.forEach((b, i) => out.push(`BUS ${i + 1} «${b.name}»: fader ${fmtDb(b.fader)}${b.mute ? ' · MUTE' : ''}${b.solo ? ' · SOLO' : ''}`));
+    // Lo que está sin usar no se cuenta canal a canal
+    const used = s.channels.map((c, i) => c.fader > OFF || c.in !== i || !!wired(s, i));
+    s.buses.forEach((b, i) => (i < 8 || b.fader !== 0 || b.mute || b.solo || s.channels.some(c => c.sends[i] > OFF)) && out.push(`BUS ${i + 1} «${b.name}»: fader ${fmtDb(b.fader)}${b.mute ? ' · MUTE' : ''}${b.solo ? ' · SOLO' : ''}`));
     s.dca.forEach((d, n) => { const m = members(s, 'dca', n); if (m.length || d.fader !== 0 || d.mute) out.push(`DCA ${n + 1} «${d.name}»: fader ${fmtDb(d.fader)}${d.mute ? ' · MUTE' : ''} · canales: ${m.map(i => i + 1).join(', ') || 'ninguno'}`); });
     s.mg.forEach((g, n) => { const m = members(s, 'mg', n); if (m.length || g.on) out.push(`MUTE GROUP ${n + 1} «${g.name}»${g.on ? ' · ACTIVO' : ''} · canales: ${m.map(i => i + 1).join(', ') || 'ninguno'}`); });
     s.channels.forEach((c, i) => {
+      if (!used[i]) return;
       const pk = inputPeak(s, i);
       out.push('', `CANAL ${i + 1} «${c.name}»: fader ${fmtDb(c.fader)}${effFader(s, i) !== c.fader ? ` (con DCA, ${fmtDb(effFader(s, i))})` : ''}${c.mute ? ' · MUTE' : muted(s, i) ? ' · CALLADO POR UN GRUPO' : ''}${c.solo ? ' · SOLO' : ''}${c.lr ? '' : ' · SIN ENVÍO A LR'}`);
+      out.push(`  Entrada: ${inputName(c.in)}${inputOf(s, i)?.name ? ` (${inputOf(s, i).name})` : ''}`);
       out.push(`  Gain ${fmtDb(c.gain)} (picos ${fmtDb(pk, ' dBFS')}${pk > 0 ? ', RECORTA' : ''}) · 48V ${yn(c.p48)} · Ø ${yn(c.phase)} · Low Cut ${c.lowcut.on ? hz(c.lowcut.f) : 'no'} · Pan ${fmtPan(c.pan)}`);
       if (c.gate.on) out.push(`  Gate: threshold ${fmtDb(c.gate.thr)}, range ${Math.round(c.gate.range)} dB, attack ${c.gate.att.toFixed(1)} ms, hold ${Math.round(c.gate.hold)} ms, release ${Math.round(c.gate.rel)} ms`);
       const eq = c.eq.bands.map((b, n) => b.type === 'lcut' || b.type === 'hcut' ? `${BAND_NAMES[n]} ${EQ_TYPES[b.type]} ${hz(b.f)}` : Math.abs(b.g) >= .5 ? `${BAND_NAMES[n]} ${EQ_TYPES[b.type]} ${hz(b.f)} ${fmtDb(b.g)} Q ${b.q.toFixed(1)}` : '').filter(Boolean);
@@ -325,11 +352,13 @@
       if (sends.length) out.push('  Envíos: ' + sends.join(' · '));
       if (c.mono) out.push(`  Mono Bus: ${fmtDb(c.mlevel)}`);
     });
+    const idle = used.map((u, i) => u ? 0 : i + 1).filter(Boolean);
+    if (idle.length) out.push('', 'CANALES SIN USAR: ' + idle.join(', '));
     return out.join('\n');
   }
 
-  const api = { OFF, NCH, NBUS, NDCA, NMG, inDca, inMg, muted, effFader, members, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
-    SOURCES, LOOPS, SONGS, loopOf, blank, copy, powered, inputPeak, clipping, anySolo, biquadDb, eqDb, ringMargin, mixSnapshot, mixDiff, pack, unpack, compare, inWords, packCase, unpackCase, describe };
+  const api = { OFF, NCH, NBUS, NLOCAL, NDCA, NMG, inDca, inMg, muted, effFader, members, clamp, posToDb, dbToPos, fmtDb, fmtPan, hz, RANGES, EQ_TYPES, BAND_NAMES, BAND_TYPES, RATIOS, COLORS, COLOR_NAMES,
+    SOURCES, LOOPS, SONGS, loopOf, blank, copy, sourceOf, inputOf, rawPeak, inputPeak, wired, inputName, clipping, anySolo, biquadDb, eqDb, ringMargin, mixSnapshot, mixDiff, pack, unpack, compare, inWords, packCase, unpackCase, describe };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Estado = api;
 })();

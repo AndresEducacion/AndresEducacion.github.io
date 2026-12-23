@@ -27,9 +27,10 @@ for (const beat of [1, 3, 5, 7]) {
 
 // ---------- Escena de partida ----------
 const s0 = E.blank();
-check(s0.channels.length === E.NCH && s0.buses.length === E.NBUS, '16 canales y 8 buses');
-s0.channels.forEach((c, i) => check(!E.clipping(s0, i) && E.inputPeak(s0, i) <= -12 && E.inputPeak(s0, i) > E.OFF, `canal ${i + 1} entra sin recortar (${E.inputPeak(s0, i)})`));
-s0.channels.forEach((c, i) => check(c.feed === 'gen' || Object.hasOwn(E.LOOPS, c.feed), `canal ${i + 1}: el loop ${c.feed} no existe`));
+check(s0.channels.length === E.NCH && s0.buses.length === E.NBUS, '32 canales y 16 buses');
+s0.channels.slice(0, 16).forEach((c, i) => check(!E.clipping(s0, i) && E.inputPeak(s0, i) <= -12 && E.inputPeak(s0, i) > E.OFF, `canal ${i + 1} entra sin recortar (${E.inputPeak(s0, i)})`));
+s0.inputs.forEach((x, i) => check(x.feed === 'gen' || Object.hasOwn(E.LOOPS, x.feed), `entrada ${i + 1}: el loop ${x.feed} no existe`));
+check(s0.channels.slice(16).every((c, k) => E.inputPeak(s0, 16 + k) === E.OFF && c.fader === E.OFF), 'los canales 17 a 32 empiezan sin nada');
 const nop = E.blank();
 nop.channels[3].p48 = nop.channels[7].p48 = false;
 check(E.inputPeak(nop, 3) === E.OFF && E.inputPeak(nop, 7) > E.OFF, 'sin 48V no llega el bajo, pero sí un micro dinámico');
@@ -90,6 +91,7 @@ const FIX = {
   bombo: [ch(KICK, c => { c.lowcut.on = false; }), gate('on', true), gate('thr', -26)],
   barro: [ch(VOX, c => { c.lowcut.on = true; c.lowcut.f = 120; }), eq(1, 'g', -3), eq(0, 'g', 0)],
   saltos: [dyn('on', true), dyn('thr', -24), dyn('ratio', 3)],
+  toma: [ch(VOX, c => { c.in = 18; })],
   presentacion: [s => { s.channels.slice(0, HOST).forEach(c => { c.mute = true; }); }, ch(HOST, c => { c.fader = 0; })],
   callado: [s => { s.mg[0].on = false; }],
   lado: [ch(GTR, c => { c.pan = -20; })],
@@ -335,7 +337,37 @@ for (const junk of [null, 1, 'x', {}, { mesa: 'otra', escena: { channels: [] } }
 }
 const bad = E.unpack({ mesa: 'isde-mesa', escena: { channels: [{ gain: 1e9, fader: 'alto', name: 'x'.repeat(99), color: '__proto__', feed: 'constructor', eq: { bands: [null, { type: 'sierra', f: -5 }] } }, null], buses: 'no' } });
 const c0 = bad.channels[0];
-check(c0.gain === 60 && c0.fader === s0.channels[0].fader && c0.name.length === 12 && c0.color === 'rd' && c0.feed === s0.channels[0].feed && c0.eq.bands[1].type === 'peq' && c0.eq.bands[1].f === 20, 'valores imposibles se recortan o se ignoran');
+check(c0.gain === 60 && c0.fader === s0.channels[0].fader && c0.name.length === 12 && c0.color === 'rd' && bad.inputs[0].feed === s0.inputs[0].feed && c0.eq.bands[1].type === 'peq' && c0.eq.bands[1].f === 20, 'valores imposibles se recortan o se ignoran');
+// Ruteo
+{
+  const old = E.pack(E.blank());
+  delete old.escena.inputs;
+  old.escena.channels = old.escena.channels.slice(0, 16).map(({ in: _, ...c }) => ({ ...c, feed: 'fs-voz', sends: c.sends.slice(0, 8), fader: -7 }));
+  old.escena.buses = old.escena.buses.slice(0, 8);
+  const s = E.unpack(old);
+  check(s.channels.length === 32 && s.buses.length === 16 && s.channels.every(c => c.sends.length === 16 && c.sends.every(v => v === E.OFF)), 'escena antigua: se completa con los canales y buses que no tenía');
+  check(s.channels.slice(0, 16).every((c, i) => c.fader === -7 && c.in === i && s.inputs[i].feed === 'fs-voz') && s.channels[20].fader === E.OFF, 'escena antigua: conserva sus faders y lo que sonaba');
+  const odd = E.pack(E.blank());
+  Object.assign(odd.escena.channels[0], { in: 99 });
+  Object.assign(odd.escena.channels[1], { in: 1.5 });
+  Object.assign(odd.escena.channels[2], { in: -1 });
+  Object.assign(odd.escena.inputs[3], { src: '__proto__', name: 'y'.repeat(50) });
+  const o = E.unpack(odd);
+  check(o.channels[0].in === 0 && o.channels[1].in === 1 && o.channels[2].in === -1 && o.inputs[3].src === 'bajo' && o.inputs[3].name.length === 12, 'ruteo con valores raros');
+  check(E.inputPeak(o, 2) === E.OFF && !/undefined|NaN/.test(E.describe(o)), 'un canal sin entrada no recibe nada');
+  const two = E.blank();
+  two.channels[20].in = VOX;
+  two.channels[20].gain = 28;
+  check(E.inputPeak(two, 20) === -14 && E.inputPeak(two, VOX) === -14, 'una entrada puede llegar a dos canales');
+  const wrong = E.blank();
+  wrong.channels[0].in = 1;
+  const diff = E.compare(wrong, E.blank());
+  check(diff.length === 1 && /Routing/.test(E.inWords(diff)[0]), 'comparar: ve un ruteo cambiado');
+  let r = attempt('toma', ch(18, c => { c.gain = 28; c.fader = 0; }));
+  check(!r.solved, 'toma: rehacer la voz en otro canal no vale');
+  r = attempt('toma', s => { for (let n = 0; n < 8; n++) s.channels[n].in = 16 + n; });
+  check(!r.solved, 'toma: cambiar el bloque entero deja mudos a los demás');
+}
 const text = E.describe(back);
 check(/Overhead/.test(text) && !/undefined|NaN/.test(text), 'modo profe sin huecos');
 

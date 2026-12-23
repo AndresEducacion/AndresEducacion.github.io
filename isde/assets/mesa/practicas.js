@@ -9,7 +9,7 @@
   const sel = (s, t, i) => s.sel.t === t && s.sel.i === i;
   const between = (v, a, b) => v >= a && v <= b;
 
-  const KICK = 0, SNARE = 1, OH = 2, BASS = 3, GTR = 4, VOX = 7, HAT = 8, HORNS = 13, HOST = 14;
+  const KICK = 0, SNARE = 1, OH = 2, BASS = 3, GTR = 4, VOX = 7, HAT = 8, HORNS = 13, HOST = 14, EXTRA = 16;
   const DRUMS = [KICK, SNARE, OH, HAT, 9, 10], VOICES = [VOX, 11, 12];   // la batería (6 canales) y las voces (voz y dos coros)
 
   // Umbral correcto para la puerta del bombo: por encima de lo que se cuela y por debajo del golpe.
@@ -244,6 +244,24 @@
       ]
     },
     {
+      id: 'ruteo', title: 'Entradas y ruteo', goal: 'Decidir qué conector llega a cada canal.',
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
+      setup: fresh(s => { s.inputs[17] = { name: 'Voz extra', src: 'presentador', feed: 'fs-voz' }; }),
+      steps: [
+        info('Un canal no es un conector. El micro se enchufa en una **entrada** y el **ruteo** dice a qué canal llega.',
+          'Hoy hay un micro más. Se ha enchufado en la toma 2 de la caja de escenario, porque la mesa ya tiene sus conectores ocupados.'),
+        step('Pulsa **Routing**, a la derecha de la pantalla.', 'Cada fila es un canal, con la entrada que recibe al lado.', ['cat-routing'], (s, ui) => ui.tab === 'routing'),
+        info('**Local** son los conectores de la mesa. **Caja**, los de la caja de escenario.', 'La caja se pone junto a la banda y manda todos sus micros a la mesa por un solo cable de red.', ['screen-area']),
+        step('Pulsa **CH 17-24** para ver los canales libres.', 'La banda ocupa los canales 1 a 16.', ['route-2|cat-routing'], (s, ui) => ui.tab === 'routing' && ui.bank === 2),
+        step('En la fila del canal 17, elige **Caja 2 · Voz extra**.', 'El micro no se ha movido: solo has cambiado a qué canal llega.', ['patch-ch-16|route-2|cat-routing'], s => s.channels[EXTRA].in === 17),
+        step('Pulsa la capa **Inputs 17-24**.', 'Así tienes delante el fader del canal 17.', ['layer-in-2'], s => s.layerL === 2),
+        pick(EXTRA, 'Canal 17', 'Es un canal nuevo: hay que prepararlo desde el principio.'),
+        step('Sube el **Gain** hasta que los picos queden entre −18 y −12 dBFS.', 'Como con cualquier micro, primero la entrada.', ['gain'], s => goodGain(s, EXTRA), gainAdvice(EXTRA)),
+        step('Sube su **fader** hasta unos −6 dB.', 'Ahora la voz extra se suma a la sala.', ['fader-ch-16'], s => between(s.channels[EXTRA].fader, -10, -2)),
+        info('Una misma entrada puede llegar a dos canales a la vez.', 'Por ejemplo, la voz en un canal para la sala y en otro para los monitores, cada uno con su EQ.', ['screen-area'])
+      ]
+    },
+    {
       id: 'escenas', scenes: true, title: 'Guardar la mesa', goal: 'Escenas y la mesa escrita.',
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' },
       setup: fresh(),
@@ -274,7 +292,7 @@
     for (let i = 0; i < s.channels.length; i++) {
       if (allow.includes(i)) continue;
       const c = s.channels[i], w = start.channels[i];
-      if (Math.abs(c.fader - w.fader) > 3 || c.mute !== w.mute || c.lr !== w.lr || Math.abs(E.effFader(s, i) - E.effFader(start, i)) > 3 || E.muted(s, i) !== E.muted(start, i))
+      if (Math.abs(c.fader - w.fader) > 3 || c.mute !== w.mute || c.lr !== w.lr || c.in !== w.in || Math.abs(E.effFader(s, i) - E.effFader(start, i)) > 3 || E.muted(s, i) !== E.muted(start, i))
         return `Has cambiado el canal ${i + 1} (${c.name}), que no tenía ningún problema. Devuélvelo a como estaba.`;
     }
     return '';
@@ -293,7 +311,7 @@
   const canales = (s, list) => list.map(i => `canal ${i + 1} (${s.channels[i].name})`).join(', ');
   const MAINS = [KICK, SNARE, OH, BASS, GTR, 5, 6, VOX];
   // Los dos aparatos que se repiten en varios casos
-  const W_LAYERS = ['Capas', 'Hay 16 canales y 8 faders: los botones Inputs 1-8 y 9-16 cambian cuáles tienes delante.'];
+  const W_LAYERS = ['Capas', 'Hay 32 canales y 8 faders: los botones Inputs 1-8, 9-16, 17-24 y 25-32 cambian cuáles tienes delante. La banda ocupa los 16 primeros.'];
   const W_LOWCUT = ['Low Cut', 'Filtro que quita lo más grave de un canal, por debajo de la frecuencia que elijas.'];
 
   const CASES = [
@@ -785,6 +803,36 @@
       lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
     },
     {
+      id: 'toma', title: 'El micro está en otra toma', topic: 'El sonido no llega',
+      goal: 'Que la voz vuelva a entrar por su canal, con todo lo que ya tenía ajustado.',
+      who: 'Quien monta el escenario, por el intercomunicador', says: 'Se ha roto el conector 8 de la mesa. He pasado la voz a la toma 3 de la caja de escenario.',
+      story: 'El canal 8 está bien, pero sigue esperando la voz por el conector roto. Ahí están ya su EQ, su compresor y su mezcla de monitor: rehacerlo todo en otro canal llevaría un rato.',
+      path: ['Micro de voz', 'Toma 3 de la caja', 'Ruteo', 'Canal 8', 'Altavoces'],
+      words: [
+        ['Toma', 'Cada uno de los conectores donde se enchufa un micro.'],
+        ['Caja de escenario', 'Una caja con conectores que se pone junto a la banda y manda todo a la mesa por un solo cable.'],
+        ['Ruteo (Routing)', 'Lo que dice qué entrada llega a cada canal.']
+      ],
+      setup: fresh(s => {
+        Object.assign(s.inputs[18], s.inputs[VOX]);
+        s.inputs[VOX] = { name: 'Rota', src: 'libre', feed: 'gen' };
+        const c = s.channels[VOX];
+        c.lowcut.on = c.dyn.on = true;
+        c.sends[0] = -3;
+      }),
+      allow: [VOX], keep: 'Los demás canales siguen como estaban',
+      goals: [
+        ['La voz llega a su canal, el 8', [[s => s.channels[VOX].in === 18, s => s.channels[VOX].in === VOX ? 'El canal 8 sigue conectado a la entrada rota: su medidor no se mueve.' : 'Al canal 8 ya le llega otra entrada, pero no es la de la voz.'],
+          [s => E.inputPeak(s, VOX) > E.OFF, 'El canal 8 no recibe señal.']]],
+        ['El público la oye como antes', [[s => between(E.inputPeak(s, VOX), -24, -6), 'Ya llega, pero con un volumen raro: revisa el Gain del canal 8.'], [s => inRoom(s.channels[VOX]) && between(s.channels[VOX].fader, -8, 6), 'La voz llega a la mesa, pero no se oye bien en la sala: mira su Mute, su fader y su envío.']]],
+        ['Quien canta se sigue oyendo en su monitor', [[s => s.channels[VOX].sends[0] >= -10, 'Has perdido el envío de la voz a su monitor (Bus 1).']]]
+      ],
+      hints: ['El micro funciona y el canal también. Falla lo que los une.', 'En la mesa, la pantalla Routing dice qué entrada recibe cada canal.', 'Pulsa Routing y, en la fila del canal 8, elige Caja 3.'],
+      look: ['cat-routing', 'patch-ch-7'],
+      after: ['El canal 8 escuchaba un conector roto. Al darle la entrada nueva, la voz ha vuelto con su EQ, su compresor y su monitor.', 'Canal y conector son cosas distintas: si cambia el cable, se cambia el ruteo y la mezcla no se toca.'],
+      lesson: { tema: 'montaje', sec: 'prueba', label: 'Montaje · Prueba de sonido' }
+    },
+    {
       id: 'prueba', title: 'Prueba de sonido desde cero', topic: 'Todo junto',
       goal: 'Dejar los ocho primeros canales listos para tocar.',
       who: 'La banda, desde el escenario', says: 'Ya está todo montado. ¿Probamos?',
@@ -854,9 +902,9 @@
   ];
 
   // ---------- Destrezas: para agrupar «Mi progreso» ----------
-  const SKILLS = [['senal', 'Señal, previo y escucha'], ['dinamica', 'Puerta y compresor'], ['eq', 'Ecualización'], ['mezcla', 'Mezcla, Main y escenas'], ['monitores', 'Monitores'], ['grupos', 'Grupos']];
+  const SKILLS = [['senal', 'Entradas, previo y escucha'], ['dinamica', 'Puerta y compresor'], ['eq', 'Ecualización'], ['mezcla', 'Mezcla, Main y escenas'], ['monitores', 'Monitores'], ['grupos', 'Grupos']];
   const SKILL_OF = {
-    senal: 'solo previo bajo cascos distorsion prueba', dinamica: 'puerta compresor bombo saltos cortada', eq: 'eq barro delgada',
+    senal: 'solo previo ruteo bajo toma cascos distorsion prueba', dinamica: 'puerta compresor bombo saltos cortada', eq: 'eq barro delgada',
     mezcla: 'conocer fader sala escenas voz-sala guitarra presentacion lado herencia', monitores: 'monitores monitor acople cadacual', grupos: 'grupos dca mutegrp callado'
   };
   for (const [skill, ids] of Object.entries(SKILL_OF)) for (const x of [...UNITS, ...CASES]) if (ids.split(' ').includes(x.id)) x.skill = skill;
@@ -1027,7 +1075,7 @@
   const STAGES = [
     { title: 'Conocer la mesa', units: ['conocer', 'fader', 'solo'] },
     { title: 'Dar forma a cada sonido', units: ['previo', 'puerta', 'eq', 'compresor'] },
-    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'grupos', 'escenas'] }
+    { title: 'Repartirlo y guardarlo', units: ['sala', 'monitores', 'grupos', 'ruteo', 'escenas'] }
   ];
   // Al acabar: lo que te llevas y una situación para pensar (la respuesta se abre aparte; no puntúa)
   const CLOSE = {
@@ -1051,6 +1099,8 @@
       'Quien toca el bajo pide oírse más en su monitor. ¿Subes su fader?', 'El de la sala, no: activa Sends on Fader con su bus seleccionado y sube ahí el envío del bajo.'],
     grupos: [['Un DCA es un fader que mueve a la vez a todos sus canales; se suma al de cada uno.', 'Un Mute Group calla de golpe a todos los suyos sin tocar su Mute.', 'Los canales se asignan desde su Home, en las filas DCA y Mute.'],
       'Quieres bajar toda la batería en la balada. ¿Seis faders o un DCA?', 'Un DCA: asignas los seis canales una vez y, durante el concierto, mueves uno. El equilibrio entre ellos no se descuadra.'],
+    ruteo: [['La entrada es el conector; el canal, lo que procesa su sonido.', 'El ruteo dice qué entrada llega a cada canal.', 'Al cambiar la entrada, el canal conserva sus ajustes.'],
+      'Han enchufado la guitarra en la toma del bajo y al revés. ¿Qué es más rápido, cambiar los cables o la mesa?', 'La mesa: en Routing cambias las entradas de esos dos canales y nadie tiene que salir al escenario. Luego revisa el Gain y el 48V de los dos.'],
     escenas: [['Una escena es una foto de toda la mesa.', 'Guarda al terminar la prueba de sonido.', 'El Modo profe escribe la mesa para revisarla.'],
       'Alguien toca la mesa en el descanso. ¿Cómo vuelves a lo de antes?', 'Cargando la escena que guardaste al acabar la prueba.']
   };
@@ -1070,6 +1120,8 @@
     ['Pan', 'Reparte un canal entre los altavoces izquierdo y derecho.'],
     ['Bus', 'Una mezcla aparte, por ejemplo la de un monitor.'],
     ['Sends on Fader', 'Modo en el que los faders controlan lo que cada canal manda a un bus.'],
+    ['Ruteo (Routing)', 'Lo que decide qué entrada física llega a cada canal.'],
+    ['Entrada', 'El conector donde se enchufa un micro o un instrumento.'],
     ['Escena', 'Todos los ajustes de la mesa guardados de golpe.'],
     ['Mute', 'Silencia un canal sin mover su fader.'],
     ['DCA', 'Fader que mueve a la vez a todos los canales que tiene asignados.'],
@@ -1118,6 +1170,8 @@
     grupos: [null, pickS('ch', KICK), inCh(KICK, c => { c.dca[0] = true; }), pickS('ch', SNARE), inCh(SNARE, c => { c.dca[0] = true; }), s => { s.layerR = 'dca'; },
       s => { s.dca[0].fader = -10; }, s => { s.dca[0].mute = true; }, s => { s.dca[0].mute = false; s.dca[0].fader = 0; }, pickS('ch', VOX), inCh(VOX, c => { c.mg[0] = true; }),
       pickS('ch', GTR), inCh(GTR, c => { c.mg[0] = true; }), showPage('mute', 'overview'), s => { s.mg[0].on = true; }, null, s => { s.mg[0].on = false; }],
+    ruteo: [null, showPage('routing', 'overview'), null, (s, ui) => { ui.bank = 2; }, inCh(EXTRA, c => { c.in = 17; }), s => { s.layerL = 2; }, pickS('ch', EXTRA),
+      inCh(EXTRA, c => { c.gain = 29; }), inCh(EXTRA, c => { c.fader = -6; }), null],
     escenas: [inCh(VOX, c => { c.fader = -10; }), showPage('scenes', 'overview'), (s, ui) => { ui.slots = [E.pack(s)]; }, s => { s.main.fader = E.OFF; },
       (s, ui) => { Object.assign(s, E.unpack(ui.slots[0])); ui.loaded = true; }, null, (s, ui) => { ui.teacher = true; }]
   };

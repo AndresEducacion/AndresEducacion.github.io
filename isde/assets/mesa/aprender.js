@@ -46,7 +46,7 @@ window.Aprender = X => {
     practice = { kind, p, memo: started.memo, at: 0, hints: 0, verdict: null, finished: false, jumped: 0, tries: 0, misses: new Set(), report: null };
     X.S = started.state;
     infoOpen = false;
-    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, meters: 'bars', slots: [], loaded: false, phone: matchMedia('(max-width: 600px)').matches });
+    Object.assign(ui, { tab: 'home', page: 'overview', band: 0, sends: 0, bank: 0, guided: false, teacher: false, meters: 'bars', slots: [], loaded: false, phone: matchMedia('(max-width: 600px)').matches });
     if (kind === 'unit' && at > 0 && at < p.steps.length) {
       P.skipTo(p, at, X.S, started.memo, ui);
       practice.at = practice.jumped = at;
@@ -500,7 +500,7 @@ window.Aprender = X => {
       }
       // Si el canal está en otra capa, se señala el botón de la capa
       const m = !found.length && key.match(/^(?:sel|solo|fader)-(ch|bus|dca)-(\d+)$/);
-      if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : 'layer-grp-' + m[1]}"]`);
+      if (m) found = $$(`[data-at="${m[1] === 'ch' ? 'layer-in-' + Math.floor(m[2] / 8) : 'layer-grp-' + m[1] + (m[1] === 'bus' && m[2] > 7 ? 2 : '')}"]`);
       for (const n of found) {
         n.classList.add('look');
         // En el móvil puede estar en las otras cuatro tiras: se señala el botón que las enseña

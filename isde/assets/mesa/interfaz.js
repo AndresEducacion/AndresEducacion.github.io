@@ -148,8 +148,9 @@
     mute: 'Mute: silencia. En un canal, también deja de ir a los buses.',
     scribble: 'Scribble strip: nombre y color. Se cambian en la pantalla, en HOME → Config.',
     fader: 'Fader, en dB: 0 es unity, arriba hasta +10 y abajo hasta −∞. Doble clic: a 0.',
+    patch: 'Entrada: el conector físico que recibe este canal. Local son los de la mesa; Caja, los de la caja de escenario.',
     name: 'Nombre que se ve en el scribble strip.',
-    feed: 'Qué suena por este canal: su pista de la banda grabada, otro loop de la web, una fuente generada o un archivo tuyo (no se sube a ningún sitio).'
+    feed: 'Qué suena por la entrada de este canal: su pista de la banda grabada, otro loop de la web, una fuente generada o un archivo tuyo (no se sube a ningún sitio).'
   };
 
   // ---------- Estado ----------
@@ -158,7 +159,7 @@
   const saved = store.get('estado', null);
   try { own = saved?.v === 2 ? E.unpack(saved) : E.blank(); } catch { own = E.blank(); }
   let S = own;
-  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, guided: false, teacher: false, meters: 'bars' };
+  const ui = { tab: 'home', page: 'overview', band: 0, sends: 0, bank: 0, guided: false, teacher: false, meters: 'bars' };
   const PAGE_HELP = {
     overview: 'Home: el recorrido de la señal por este canal, en orden.',
     config: 'Config: nombre, color, previo y qué suena por el canal.',
@@ -324,10 +325,12 @@
 
   // ---------- Capas y tiras de fader ----------
   // Como en la mesa: las capas cambian qué controlan los ocho faders de cada lado
-  const LAYERS_IN = [['Inputs 1-8', 0], ['Inputs 9-16', 1], ['Inputs 17-24'], ['Inputs 25-32'], ['Aux In USB'], ['FX Returns'], ['Bus 1-8', 'bus'], ['Bus 9-16']];
+  const LAYERS_IN = [['Inputs 1-8', 0], ['Inputs 9-16', 1], ['Inputs 17-24', 2], ['Inputs 25-32', 3], ['Aux In USB'], ['FX Returns'], ['Bus 1-8', 'bus'], ['Bus 9-16', 'bus2']];
+  // Qué buses hay en una capa: de 1 a 8 (0), de 9 a 16 (8) o ninguno (−1)
+  const busFrom = layer => layer === 'bus' ? 0 : layer === 'bus2' ? 8 : -1;
   // La capa MTX / Main C y el DAW Remote solo están en la mesa a escala
   const PRO = document.body.classList.contains('pro');
-  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16'], ['Mtx 1-6 Main C', PRO ? 'mtx' : undefined]];
+  const LAYERS_GRP = [['DCA 1-8', 'dca'], ['Bus 1-8', 'bus'], ['Bus 9-16', 'bus2'], ['Mtx 1-6 Main C', PRO ? 'mtx' : undefined]];
 
   // Qué controla cada tira ahora mismo (depende de la capa y de Sends on Fader)
   function busTarget(n) {
@@ -340,7 +343,7 @@
     };
   }
   function inputTarget(n) {
-    if (S.layerL === 'bus') return busTarget(n);
+    if (busFrom(S.layerL) >= 0) return busTarget(busFrom(S.layerL) + n);
     const i = S.layerL * 8 + n, c = S.channels[i];
     const toBus = S.sof && S.sel.t === 'bus' ? S.sel.i : -1;
     return {
@@ -364,7 +367,7 @@
   // DAW Remote: los faders mandan en el programa de grabación; en la mesa no cambian nada
   const daw = Array.from({ length: 8 }, (_, n) => ({ name: 'Pista ' + (n + 1), color: 'cy', fader: 0, mute: false, solo: false }));
   const dawTarget = n => ({ t: 'daw', i: n, num: 'DAW ' + (n + 1), obj: daw[n], noSel: true, noSolo: true, label: `DAW Remote, pista ${n + 1}: no cambia la mesa`, get: () => daw[n].fader, set: v => { daw[n].fader = v; } });
-  const groupTarget = n => S.layerR === 'bus' ? busTarget(n) : S.layerR === 'dca' ? dcaTarget(n) : S.layerR === 'daw' ? dawTarget(n) : S.layerR === 'mtx' && n === 7 ? mcTarget() : null;
+  const groupTarget = n => busFrom(S.layerR) >= 0 ? busTarget(busFrom(S.layerR) + n) : S.layerR === 'dca' ? dcaTarget(n) : S.layerR === 'daw' ? dawTarget(n) : S.layerR === 'mtx' && n === 7 ? mcTarget() : null;
   const mainTarget = () => ({ t: 'main', i: 0, num: 'MAIN', obj: S.main, label: 'Fader Main LR', get: () => S.main.fader, set: v => { S.main.fader = v; } });
 
   const stripRefresh = [], stripLeds = [];
@@ -416,8 +419,8 @@
   const layerButtons = [];
   // En el móvil se ven cuatro tiras de cada lado (letra.css): estos dos botones pasan de unas a otras. La capa sigue siendo de ocho
   const HALF = {
-    in: h => S.layerL === 'bus' ? ['BUS', h * 4 + 1] : ['CH', S.layerL * 8 + h * 4 + 1],
-    grp: h => [{ bus: 'BUS', dca: 'DCA', daw: 'DAW', mtx: 'MTX' }[S.layerR], h * 4 + 1]
+    in: h => busFrom(S.layerL) >= 0 ? ['BUS', busFrom(S.layerL) + h * 4 + 1] : ['CH', S.layerL * 8 + h * 4 + 1],
+    grp: h => [{ bus: 'BUS', bus2: 'BUS', dca: 'DCA', daw: 'DAW', mtx: 'MTX' }[S.layerR], Math.max(0, busFrom(S.layerR)) + h * 4 + 1]
   };
   function buildHalves(side) {
     const strips = $(`#bank-${side} .strips`), host = el('div', 'half');
@@ -446,8 +449,8 @@
     layers('#layers-in', LAYERS_IN, 'layerL', 'in');
     layers('#layers-grp', LAYERS_GRP, 'layerR', 'grp');
     for (let n = 0; n < 8; n++) {
-      buildStrip($('#bank-in .strips'), () => inputTarget(n), l => S.layerL === 'bus' ? l.bus[n] : l.ch[S.layerL * 8 + n]);
-      buildStrip($('#bank-grp .strips'), () => groupTarget(n), l => S.layerR === 'bus' ? l.bus[n] : S.layerR === 'mtx' && n === 7 ? l.mc : E.OFF);
+      buildStrip($('#bank-in .strips'), () => inputTarget(n), l => busFrom(S.layerL) >= 0 ? l.bus[busFrom(S.layerL) + n] : l.ch[S.layerL * 8 + n]);
+      buildStrip($('#bank-grp .strips'), () => groupTarget(n), l => busFrom(S.layerR) >= 0 ? l.bus[busFrom(S.layerR) + n] : S.layerR === 'mtx' && n === 7 ? l.mc : E.OFF);
     }
     if (!PRO) ['in', 'grp'].forEach(buildHalves);
     buildStrip($('#bank-main .strips'), mainTarget, l => Math.max(...l.main));
@@ -552,7 +555,7 @@
 
   // ---------- Pantalla ----------
   // Los botones de categoría, en el orden de la mesa. El tercero explica por qué no está
-  const CATS = [['home', 'Home'], ['meters', 'Meters'], ['routing', 'Routing', 'llega en una fase posterior'], ['setup', 'Setup', 'no está en el simulador'],
+  const CATS = [['home', 'Home'], ['meters', 'Meters'], ['routing', 'Routing'], ['setup', 'Setup', 'no está en el simulador'],
     ['library', 'Library', 'no está en el simulador'], ['effects', 'Effects', 'llega en la fase 3'], ['mute', 'Mute Grp'],
     ['utility', 'Utility', 'no está en el simulador'], ['scenes', 'Scenes']];
   const PAGES = [['overview', 'Home'], ['config', 'Config'], ['gate', 'Gate'], ['dyn', 'Dyn'], ['eq', 'EQ'], ['sends', 'Sends'], ['main', 'Main']];
@@ -576,12 +579,12 @@
   }
   function paintScreen() {
     $$('#screen .cat').forEach(b => press(b, b.dataset.tab === ui.tab));
-    const key = [ui.tab, ui.page, ui.meters, S.sel.t, S.sel.i, ui.sends, ui.tab === 'scenes' ? !!L.practice : ''].join(' ');
+    const key = [ui.tab, ui.page, ui.meters, S.sel.t, S.sel.i, ui.sends, ui.bank, ui.tab === 'scenes' ? !!L.practice : ''].join(' ');
     if (key !== screenKey) {
       screenKey = key;
       const page = $('#screen .page');
       page.textContent = '';
-      const made = ({ home: homeScreen, meters: metersScreen, mute: muteScreen, scenes: scenesScreen, ...screens })[ui.tab](page) || {};
+      const made = ({ home: homeScreen, meters: metersScreen, routing: routingScreen, mute: muteScreen, scenes: scenesScreen, ...screens })[ui.tab](page) || {};
       const knobs = encoders(made.enc || []);
       screenRefresh = () => { made.paint?.(); knobs(); };
     }
@@ -781,8 +784,9 @@
       return [k, b];
     });
     wrap.append(field('Nombre', name), colors);
-    let credit = null, feed = null, mine = null;
+    let credit = null, feed = null, mine = null, patch = null;
     if (isCh) {
+      patch = patchSelect(i);
       feed = el('select');
       feed.dataset.help = HELP.feed;
       const option = (value, text) => { const o = el('option', '', text); o.value = value; feed.append(o); return o; };
@@ -790,14 +794,20 @@
       for (const [k, l] of Object.entries(E.LOOPS)) option(k, l.label);
       mine = option('file', 'Tu archivo de audio…');
       feed.addEventListener('change', () => {
-        if (feed.value === 'file') return pickFile(i);
-        M.dropFile(i);
-        t.feed = feed.value;
+        const x = E.inputOf(S, i);
+        if (feed.value === 'file') return pickFile(t.in);
+        M.dropFile(t.in);
+        x.feed = feed.value;
+        // En una entrada sin nada enchufado, un loop entra como una línea; al quitarlo, vuelve a quedar libre
+        if (x.src === 'libre' && x.feed !== 'gen') x.src = 'linea';
+        else if (x.src === 'linea' && x.feed === 'gen') x.src = 'libre';
         changed();
       });
       credit = el('p', 'credit');
-      wrap.append(field('Fuente', feed), credit);
-      lista(feed, 'Fuente del canal');
+      wrap.append(field('Entrada', patch), field('Fuente', feed), credit);
+      patch.dress();
+      const list = lista(feed, 'Qué suena por la entrada del canal');
+      feed.lock = on => { list.querySelector('button').disabled = on; };
     }
     body.append(wrap);
     return {
@@ -805,11 +815,14 @@
         swatches.forEach(([k, b]) => press(b, t.color === k));
         if (document.activeElement !== name) name.value = t.name;
         if (!isCh) return;
-        const file = M.fileName(i);
+        const x = E.inputOf(S, i), file = x ? M.fileName(t.in) : '';
+        patch.paint();
+        feed.lock(!x);
+        feed.options[0].textContent = !x || ['libre', 'linea'].includes(x.src) ? 'Nada conectado' : 'Generada por la mesa';
         mine.textContent = file ? 'Archivo: ' + file : 'Tu archivo de audio…';
-        feed.value = file ? 'file' : t.feed;
+        feed.value = file ? 'file' : x?.feed || 'gen';
         feed.refresh();
-        credit.textContent = file ? 'El archivo solo está en este navegador; al recargar vuelve la fuente generada.' : M.degraded() && t.feed !== 'gen' ? 'La grabación no se ha podido cargar: suena la fuente generada.' : E.loopOf(t.feed, M.song())?.credit || '';
+        credit.textContent = file ? 'El archivo solo está en este navegador; al recargar hay que volver a elegirlo.' : !x ? 'Este canal no recibe ninguna entrada.' : M.degraded() && x.feed !== 'gen' ? 'La grabación no se ha podido cargar: suena la fuente generada.' : E.loopOf(x.feed, M.song())?.credit || '';
       },
       enc: isCh ? [
         { k: gainEnc() },
@@ -819,7 +832,48 @@
       ] : [null, null, null, null, null, faderEnc()]
     };
   }
-  function pickFile(i) {
+  // El desplegable de la entrada de un canal, con lo que hay enchufado en cada una. dress() lo viste cuando ya está en su sitio
+  function patchSelect(i) {
+    const select = el('select');
+    select.dataset.help = HELP.patch;
+    for (let n = -1; n < E.NCH; n++) select.append(new Option('', n));
+    select.addEventListener('change', () => { S.channels[i].in = +select.value; changed(); });
+    select.dress = () => { lista(select, `Entrada del canal ${i + 1}`).dataset.at = 'patch-ch-' + i; };
+    select.paint = () => {
+      [...select.options].forEach((o, k) => { o.textContent = E.inputName(k - 1) + (S.inputs[k - 1]?.name ? ' · ' + S.inputs[k - 1].name : ''); });
+      select.value = S.channels[i].in;
+      select.refresh?.();
+    };
+    return select;
+  }
+
+  // Routing: qué entrada física llega a cada canal, de ocho en ocho o una a una
+  function routingScreen(page) {
+    const first = ui.bank * 8, nav = el('div', 'subtabs'), blocks = el('div', 'route-blocks'), grid = el('div', 'patch'), paints = [];
+    for (let b = 0; b < E.NCH / 8; b++) {
+      const tab = btn('tab', `CH ${b * 8 + 1}-${b * 8 + 8}`, () => { ui.bank = b; render(); }, `Las entradas de los canales ${b * 8 + 1} a ${b * 8 + 8}.`);
+      tab.dataset.at = 'route-' + b;
+      press(tab, ui.bank === b);
+      nav.append(tab);
+      const name = `${b < 2 ? 'Local' : 'Caja'} ${b % 2 * 8 + 1}-${b % 2 * 8 + 8}`;
+      const all = btn('key', name, () => { for (let n = 0; n < 8; n++) S.channels[first + n].in = b * 8 + n; changed(); }, `${name}: da de golpe estas ocho entradas, en orden, a los canales ${first + 1} a ${first + 8}.`);
+      all.dataset.at = 'route-block-' + b;
+      paints.push(() => press(all, S.channels.slice(first, first + 8).every((c, n) => c.in === b * 8 + n)));
+      blocks.append(all);
+    }
+    page.append(nav, blocks, grid, el('p', 'note', 'Local: los conectores de la mesa. Caja: los de la caja de escenario. El canal conserva sus ajustes al cambiar de entrada.'));
+    for (let n = 0; n < 8; n++) {
+      const row = el('div', 'patch-row'), name = el('span'), select = patchSelect(first + n);
+      row.append(name, select);
+      grid.append(row);
+      select.dress();
+      paints.push(() => { name.textContent = `${first + n + 1} ${S.channels[first + n].name}`; select.paint(); });
+    }
+    return { paint: () => paints.forEach(f => f()) };
+  }
+
+  // Pone un archivo propio en la entrada física n
+  function pickFile(n) {
     const input = $('#file');
     input.accept = 'audio/*';
     input.value = '';
@@ -827,8 +881,10 @@
       const file = input.files[0];
       if (!file) return render();
       await powerOn();
-      S.channels[i].feed = 'gen';
-      try { await M.useFile(i, file); say(`Sonando «${file.name}» por el canal ${i + 1}.`); }
+      const x = S.inputs[n];
+      x.feed = 'gen';
+      if (x.src === 'libre') x.src = 'linea';
+      try { await M.useFile(n, file); say(`Sonando «${file.name}» por la entrada ${E.inputName(n)}.`); }
       catch { say('Ese archivo no se ha podido abrir como audio.'); }
       changed();
     };
@@ -920,11 +976,13 @@
     };
   }
 
-  // Sends: de cuatro en cuatro, como los encoders
+  // Sends: de cuatro en cuatro, como los encoders. Se ven los ocho buses de su mitad
   function sendsPage(body) {
     const i = S.sel.i, first = ui.sends * 4;
     const list = el('div', 'sends'), pick = el('div', 'row');
-    const lines = S.buses.map((bus, n) => {
+    const half = first < 8 ? 0 : 8;
+    const lines = S.buses.slice(half, half + 8).map((bus, k) => {
+      const n = half + k;
       const line = el('div', 'send-line'), bar = el('i');
       const track = el('span', 'send-bar'), value = el('span', 'num');
       track.append(bar);
@@ -937,7 +995,7 @@
         value.textContent = E.fmtDb(v, '');
       };
     });
-    ['1-4', '5-8'].forEach((label, n) => {
+    ['1-4', '5-8', '9-12', '13-16'].forEach((label, n) => {
       const b = btn('key', 'Bus ' + label, () => { ui.sends = n; render(); }, 'Elige qué cuatro buses mueven los encoders.');
       press(b, ui.sends === n);
       pick.append(b);
@@ -994,7 +1052,7 @@
         g.fillStyle = '#9a9a94';
         g.fillText(label, x(f) + 3, H - 4);
       }
-      let next = S.sel.t === 'dca' ? 'Un DCA no tiene sonido propio: selecciona un canal, un bus o el Main.' : 'Enciende la mesa para ver el espectro.';
+      let next = S.sel.t === 'dca' ? 'Un DCA no tiene sonido propio: selecciona un canal, un bus o el Main.' : M.on() ? 'No llega señal a lo que tienes seleccionado.' : 'Enciende la mesa para ver el espectro.';
       if (sp) {
         const bw = sp.rate / 8192, level = [];
         for (let k = 0; k < BARS; k++) {
@@ -1049,14 +1107,15 @@
     page.append(nav);
     if (ui.meters === 'rta') return rtaScreen(page);
     const wrap = el('div', 'bridge');
-    const group = (label, list) => {
+    // Dieciséis por fila; los buses comparten la suya con el Main
+    const group = (label, list, cols) => {
       const g = el('div', 'group');
+      g.style.setProperty('--n', cols);
       list.forEach(([name, read]) => { const c = el('div', 'm'); c.append(meter(read), el('small', '', name)); g.append(c); });
       wrap.append(el('h3', '', label), g);
     };
-    group('Inputs (entrada, dBFS)', S.channels.map((c, i) => [i + 1, l => l.ch[i]]));
-    group('Buses', S.buses.map((b, i) => [i + 1, l => l.bus[i]]));
-    group('Main', [['L', l => l.main[0]], ['R', l => l.main[1]]]);
+    group('Inputs (entrada, dBFS)', S.channels.map((c, i) => [i + 1, l => l.ch[i]]), 16);
+    group('Buses y Main', [...S.buses.map((b, i) => [i + 1, l => l.bus[i]]), ['L', l => l.main[0]], ['R', l => l.main[1]]], 18);
     page.append(wrap, el('p', 'note', 'Escala de −60 a 0 dBFS. La marca es el pico retenido y el cuadro rojo, el clip.'));
   }
 
@@ -1126,7 +1185,7 @@
     say('Deshecha la última carga de escena.');
   }
   function replace(state) {
-    state.channels.forEach((c, i) => { if (M.fileName(i)) M.dropFile(i); });
+    state.inputs.forEach((x, n) => { if (M.fileName(n)) M.dropFile(n); });
     own = S = state;
     screenKey = '';
     changed();
@@ -1265,7 +1324,8 @@
     dialog('Preparar un caso', box);
   }
   const DIFFERENCES = [
-    'Llega hasta 16 canales de entrada y 8 buses; la X32 Compact tiene 32 canales y 16 buses.',
+    'El ruteo solo elige qué entrada recibe cada canal: 16 conectores de la mesa y 16 de una caja de escenario. En la real también se reparten las salidas, y hay entradas auxiliares, USB y retornos de efectos.',
+    'El Gain y el 48V son de cada canal; en la real pertenecen al previo de la entrada, así que dos canales con la misma entrada los comparten.',
     'Todos los envíos a bus salen antes del fader (pre-fader). En la real se elige el punto de toma de los envíos.',
     'Los buses y el Main no tienen EQ ni dinámica, y no hay bus Mono (su mando Level del Channel Strip no está).',
     'EQ sin el modo VEQ. Low Cut con una sola pendiente, 12 dB por octava.',
@@ -1275,7 +1335,7 @@
     'Sin 48V no llegan los aéreos, el bajo ni el ambiente; quitarlo o ponerlo no hace ningún golpe.',
     'El acople es una simulación sencilla: un solo camino de un bus a un micro, con dos frecuencias de refuerzo fijas. Una sala real tiene muchas, y cambian si te mueves.',
     'El Solo de canal es siempre PFL y el de bus, después de su fader. No hay Talkback, Dim, USB, Assign ni Link.',
-    'Hay 8 DCA y 6 Mute Groups, pero los DCA no tienen Solo y los grupos se asignan desde el Home de cada canal (en la real, con View y Select). No hay faders motorizados, inserts, delay, efectos, matrices ni ruteo (algunos llegan en otras fases).',
+    'Hay 8 DCA y 6 Mute Groups, pero los DCA no tienen Solo y los grupos se asignan desde el Home de cada canal (en la real, con View y Select). No hay faders motorizados, inserts, delay, efectos ni matrices.',
     'El audio son unos compases grabados que se repiten (o fuentes generadas): no hay músicos en directo ni el sonido de una sala.'
   ];
   function differences() {

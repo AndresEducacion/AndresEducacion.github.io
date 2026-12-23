@@ -25,7 +25,7 @@
 .led{width:13px;height:12px;line-height:12px}
 .send-line{grid-template-columns:84px 1fr 38px}
 .grp-row>span{width:38px}
-.bridge .m{width:18px}
+.bridge small{letter-spacing:-.05em}
 
 /* ---------- Modo proyector: una zona cada vez, a tamaño grande ---------- */
 .zones [data-zone=groups]{display:none}

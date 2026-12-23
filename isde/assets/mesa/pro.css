@@ -131,6 +131,8 @@
 /* ---------- Pantalla ---------- */
 .pro .deck .view-col{display:block!important;border-radius:4px;background:var(--oled);box-shadow:0 0 16px rgba(120,150,190,.16)}
 .pro .deck .view-col .page{position:absolute;left:0;top:0;width:150%;height:228px;margin:0;padding:4px 10px;transform:scale(.66667);transform-origin:0 0;border-radius:0;box-shadow:none;flex:none}
+/* Sin encoders, la página usa la pantalla entera */
+.pro .deck .view-col .page:has(+.encoders[hidden]){height:318px}
 .pro .deck .page .key,.pro .deck .page .push{display:inline-block;min-height:20px;padding:2px 7px;overflow:hidden;border:1px solid var(--edge);border-radius:4px;background:var(--face);box-shadow:none;color:var(--fg);font:500 10.5px/1.3 var(--mono)}
 .pro .deck .page .key[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--key-ink);box-shadow:none}
 .pro .deck .encoders{position:absolute;left:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);width:100%;height:60px;padding:0;gap:0}
@@ -198,6 +200,7 @@
 .pro .page .assigns .lista-btn{max-width:none}
 .pro .page .talk-row{display:flex;align-items:center;gap:3px}
 .pro .page .talk-row>span{flex:none;width:52px;color:var(--mut);font:500 10px/1 var(--mono);text-transform:lowercase}
+.pro .page .talk-row .grp:last-child{flex-grow:2.4}
 .pro .page .choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .pro .page .slot.here{box-shadow:inset 3px 0 0 var(--amber);padding-left:6px}
 

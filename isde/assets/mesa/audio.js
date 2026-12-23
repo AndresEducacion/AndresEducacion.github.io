@@ -4,6 +4,9 @@
 //              (con «PRE EQ», Dynamics va antes de la EQ) → Mute → fader → Pan → Main LR
 // Los envíos a los buses salen antes del fader (y después del Mute); el Solo del canal, antes del Mute (PFL);
 // el Solo de un bus, después de su fader. Con algún Solo puesto se oye eso en lugar de la sala.
+//
+// Solo se montan los canales a los que les llega algo, y cada envío, cuando se usa por primera vez: con 32 canales y 16 buses,
+// montarlo todo costaría el doble de procesador.
 window.Motor = (() => {
   const E = window.Estado, F = window.Fuentes;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -18,7 +21,7 @@ window.Motor = (() => {
   // Lo más alto que llega a pitar un acople, a la entrada del micro: así suena fuerte pero no hace daño
   const RING_CAP = .005;
   const buffers = new Map();   // audio ya generado o cargado
-  const files = [];            // archivo propio elegido en cada canal (no se guarda)
+  const files = [];            // archivo propio puesto en cada entrada (no se guarda)
   const loading = new Map();   // loops que se están descargando
   let song = E.SONGS[0].key, turn = 0, changing = false, filling = false, degraded = false;   // degraded: no se ha podido cargar alguna grabación
   // Lo que se lleva descargado de cada loop: { id: [bytes, total] }. Se vacía al acabar
@@ -79,14 +82,13 @@ window.Motor = (() => {
     const filters = Array.from({ length: 5 }, () => ctx.createBiquadFilter());
     const gate = process('mesa-gate'), comp = process('mesa-comp'), post = gain(null);
     input.connect(level).connect(pre).connect(phase).connect(clip).connect(filters[0]).connect(gate.node);
-    const mute = gain(null), fader = gain(null), pan = ctx.createStereoPanner(), lr = gain(main.sum), solo = gain(out.solo, 0);
+    const mute = gain(null), fader = gain(null, 0), pan = ctx.createStereoPanner(), lr = gain(main.sum), solo = gain(out.solo, 0);
     post.connect(mute);
     post.connect(solo);
     mute.connect(fader).connect(pan).connect(lr);
-    const sends = buses.map(b => { const g = gain(b.sum, 0); mute.connect(g); return g; });
     const mono = gain(mc.sum, 0);
     fader.connect(mono);
-    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends, mono, fb, an: analyser(clip), src: null, key: '', order: null };
+    return { input, level, pre, phase, filters, gate, comp, post, mute, fader, pan, lr, solo, sends: [], mono, fb, an: analyser(clip), src: null, key: '', order: null };
   }
   // Coloca la dinámica antes o después de la EQ
   function route(ch, pre) {
@@ -154,6 +156,7 @@ window.Motor = (() => {
     return b;
   }
   function synth(key) {
+    if (key === 'linea') key = 'acustica';
     if (!buffers.has(key)) buffers.set(key, toBuffer(F.generate(key, ctx.sampleRate)));
     return buffers.get(key);
   }
@@ -211,18 +214,24 @@ window.Motor = (() => {
     src.start(when, start + (when - t0) % len);
     ch.src = src;
   }
+  function halt(ch) {
+    if (ch.src) { ch.src.stop(); ch.src.disconnect(); ch.src = null; }
+    ch.key = '';
+  }
+  // Pone en el canal i lo que haya en la entrada física que tiene asignada
   async function source(i) {
-    const c = state.channels[i], ch = channels[i];
+    const n = state.channels[i].in, c = state.inputs[n], ch = channels[i];
+    if (!c || (c.src === 'libre' && !files[n])) return halt(ch);
     // Mientras se carga la canción, sus pistas esperan para entrar todas a la vez; si tarda, suenan las fuentes generadas
-    const wait = changing && !files[i] && !!E.LOOPS[c.feed]?.track;
-    if (wait && !filling) return;
-    const key = files[i] ? 'file:' + files[i].name : wait ? 'gen:' + c.src : tag(c.feed);
+    const wait = changing && !files[n] && !!E.LOOPS[c.feed]?.track;
+    if (wait && !filling) return halt(ch);
+    const key = files[n] ? `file:${n}:${files[n].name}` : wait || c.feed === 'gen' ? 'gen:' + c.src : tag(c.feed);
     if (ch.key === key) return;
     ch.key = key;
     let buffer, region;
     try {
-      buffer = files[i] ? files[i].buffer : c.feed === 'gen' || wait ? synth(c.src) : await loop(c.feed);
-      if (!files[i] && !wait) region = E.loopOf(c.feed, song);
+      buffer = files[n] ? files[n].buffer : c.feed === 'gen' || wait ? synth(c.src) : await loop(c.feed);
+      if (!files[n] && !wait) region = E.loopOf(c.feed, song);
     } catch {
       if (E.LOOPS[c.feed]) degraded = true;   // sin la grabación, suena la fuente generada
       buffer = synth(c.src);
@@ -236,9 +245,7 @@ window.Motor = (() => {
     degraded = false;
     if (!channels.length) return;
     for (const ch of channels) {
-      if (!ch.key.includes('@')) continue;
-      if (ch.src) { ch.src.stop(); ch.src.disconnect(); ch.src = null; }
-      ch.key = '';
+      if (ch?.key.includes('@')) halt(ch);
     }
     // Se sueltan las otras canciones: cada una ocupa mucha memoria
     for (const id of buffers.keys()) if (id.includes('@') && !id.endsWith('@' + key)) buffers.delete(id);
@@ -250,7 +257,7 @@ window.Motor = (() => {
     const mine = ++turn;
     changing = true;
     const slow = setTimeout(() => { if (mine === turn && changing) { filling = true; sync(state); } }, 900);
-    await Promise.allSettled(state.channels.filter(c => E.LOOPS[c.feed]?.track).map(c => loop(c.feed)));
+    await Promise.allSettled(state.inputs.filter(c => E.LOOPS[c.feed]?.track).map(c => loop(c.feed)));
     clearTimeout(slow);
     if (mine !== turn) return;
     changing = filling = false;
@@ -275,12 +282,14 @@ window.Motor = (() => {
     const r = s.ring;
     if (r) r.modes.forEach((m, n) => { const f = ring.modes[n]; f.frequency.value = m.f; f.gain.value = m.g; f.Q.value = m.q; });
     buses.forEach((b, i) => set(b.fb.gain, r?.bus === i ? lin(r.k) : 0));
+    s.inputs.forEach((x, n) => { if (x.feed !== 'gen') files[n] = null; });
     s.channels.forEach((c, i) => {
+      if (!channels[i] && (E.wired(s, i) || files[c.in])) channels[i] = buildChannel();
       const ch = channels[i];
+      if (!ch) return;
       set(ch.fb.gain, r?.ch === i ? 1 : 0);
-      if (c.feed !== 'gen' && files[i]) files[i] = null;
       source(i);
-      set(ch.level.gain, E.powered(c) ? lin(E.SOURCES[c.src].peak) : 0);
+      set(ch.level.gain, lin(E.rawPeak(s, i)));
       set(ch.pre.gain, lin(c.gain));
       set(ch.phase.gain, c.phase ? -1 : 1);
       setBands(ch.filters, c);
@@ -293,7 +302,13 @@ window.Motor = (() => {
       set(ch.lr.gain, c.lr ? 1 : 0);
       set(ch.solo.gain, c.solo ? 1 : 0);
       set(ch.mono.gain, c.mono ? lin(c.mlevel) : 0);
-      c.sends.forEach((db, n) => set(ch.sends[n].gain, lin(db)));
+      c.sends.forEach((db, n) => {
+        if (!ch.sends[n]) {
+          if (db <= E.OFF) return;
+          ch.mute.connect(ch.sends[n] = gain(buses[n].sum, 0));
+        }
+        set(ch.sends[n].gain, lin(db));
+      });
     });
   }
 
@@ -305,7 +320,7 @@ window.Motor = (() => {
       try { await ctx.audioWorklet.addModule(WORKLET); }
       catch { worklets = false; }
       // Los procesos se crean cuando el worklet ya está cargado
-      channels = state.channels.map(() => buildChannel());
+      channels = state.channels.map(() => null);   // los monta sync
       t0 = ctx.currentTime + .25;
       loadBand();   // sin esperarla: la mesa ya responde
       sync(state);
@@ -324,9 +339,9 @@ window.Motor = (() => {
   function levels() {
     if (!ctx || ctx.state !== 'running' || !channels.length) return null;
     return {
-      ch: channels.map(c => db(c.an)), bus: buses.map(b => db(b.an)), main: main.an.map(db),
+      ch: channels.map(c => c ? db(c.an) : E.OFF), bus: buses.map(b => db(b.an)), main: main.an.map(db),
       solo: E.anySolo(state) ? db(out.meter) : E.OFF, mc: db(mc.an),
-      gate: channels.map(c => ({ gr: c.gate.gr, open: c.gate.open })), comp: channels.map(c => c.comp.gr)
+      gate: channels.map(c => c ? { gr: c.gate.gr, open: c.gate.open } : { gr: 0, open: true }), comp: channels.map(c => c ? c.comp.gr : 0)
     };
   }
 
@@ -386,7 +401,8 @@ window.Motor = (() => {
   let spec = null, specFrom = null;
   function spectrum(sel) {
     if (!ctx || ctx.state !== 'running' || !channels.length || sel.t === 'dca') return null;
-    const node = sel.t === 'ch' ? channels[sel.i].post : sel.t === 'bus' ? buses[sel.i].fader : main.fader;
+    const node = sel.t === 'ch' ? channels[sel.i]?.post : sel.t === 'bus' ? buses[sel.i].fader : main.fader;
+    if (!node) return null;
     if (!spec) {
       spec = ctx.createAnalyser();
       spec.fftSize = 8192;
@@ -408,13 +424,14 @@ window.Motor = (() => {
     pause: () => ctx?.suspend(),
     resume: () => ctx?.resume(),
     volume(v) { volume = v; if (out) set(out.master.gain, v); },
-    async useFile(i, file) {
+    // El archivo se pone en una entrada física: suena por todos los canales que la tengan asignada
+    async useFile(n, file) {
       const buffer = await decode(await file.arrayBuffer());
-      files[i] = { name: file.name, buffer };
-      channels[i].key = '';
-      source(i);
+      files[n] = { name: file.name, buffer };
+      for (const ch of channels) if (ch?.key.startsWith('file:')) ch.key = '';
+      sync(state);
     },
-    dropFile(i) { files[i] = null; },
-    fileName: i => files[i]?.name || ''
+    dropFile(n) { files[n] = null; },
+    fileName: n => files[n]?.name || ''
   };
 })();

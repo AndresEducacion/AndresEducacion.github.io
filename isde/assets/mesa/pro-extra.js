@@ -30,7 +30,7 @@
   // No forman parte de la escena: son de quien está en la mesa
   const mon = {
     level: 0, dim: false, dimBy: -20, talkLevel: 0, a: false, b: false,
-    toA: { buses: [true, true, true, true, true, false, false, false], main: false },
+    toA: { buses: Array.from({ length: E.NBUS }, (_, i) => i < 5), main: false },
     toB: { buses: Array(E.NBUS).fill(false), main: true }
   };
   const lin = db => db <= E.OFF ? 0 : Math.pow(10, db / 20);
@@ -96,7 +96,7 @@
       return row;
     };
     page.append(title('Monitor y Talkback'), info, cuts, targets('talk a', mon.toA), targets('talk b', mon.toB),
-      el('p', 'note', 'A qué buses (1 a 8) o a la sala habla cada botón. Mientras hablas, el monitor baja solo.'));
+      el('p', 'note', 'A qué buses (1 a 16) o a la sala habla cada botón. Mientras hablas, el monitor baja solo.'));
     return {
       paint: () => {
         info.textContent = `Monitor ${E.fmtDb(mon.level)}${mon.dim ? ' · DIM' : ''} · Escuchas ${E.anySolo(S()) ? 'el Solo' : 'la sala'}`;
@@ -135,9 +135,10 @@
   function layer(dir) {
     const ui = A.ui;
     if (ui.tab === 'home' && ui.page === 'eq' && A.selCh()) ui.band = E.clamp(ui.band + dir, 0, 3);
-    else if (ui.tab === 'home' && ui.page === 'sends') ui.sends = ui.sends ? 0 : 1;
+    else if (ui.tab === 'home' && ui.page === 'sends') ui.sends = E.clamp(ui.sends + dir, 0, E.NBUS / 4 - 1);
+    else if (ui.tab === 'routing') ui.bank = E.clamp(ui.bank + dir, 0, E.NCH / 8 - 1);
     else if (ui.tab === 'meters') ui.meters = ui.meters === 'bars' ? 'rta' : 'bars';
-    else return A.say('Layer pasa de capa donde las hay: las bandas de la EQ, los bloques de Sends y las vistas de Meters.');
+    else return A.say('Layer pasa de capa donde las hay: las bandas de la EQ, los bloques de Sends y de Routing y las vistas de Meters.');
     A.render();
   }
   on('layer-up', () => layer(1));

@@ -149,7 +149,7 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .stat{padding:2px 6px;background:var(--paper)}
 .stat span{display:block;color:var(--mut);font-size:9.5px;text-transform:lowercase}
 .stat b{font-weight:600;font-size:11px}
-.config{display:flex;flex-direction:column;gap:7px}
+.config{display:flex;flex-direction:column;gap:5px}
 .field{display:flex;align-items:center;gap:8px}
 .field>span{width:52px;color:var(--mut);font-size:11px;text-transform:lowercase}
 .field input,.slot input{min-width:0;flex:1;min-height:24px;padding:3px 8px;border:1px solid var(--edge);border-radius:4px;background:var(--oled);font:500 11px var(--mono)}
@@ -196,9 +196,9 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .hbar .mark{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--signal);box-shadow:0 0 0 1px #000}
 .num{text-align:right;font-weight:600}
 .bridge h3{margin:2px 0 8px;color:var(--mut);font-size:10px;font-weight:500;text-transform:lowercase}
-.bridge .group{display:flex;flex-wrap:wrap;gap:8px 5px;margin-bottom:8px}
-.bridge .m{display:flex;flex-direction:column;align-items:center;gap:3px;width:16px}
-.bridge .meter{height:80px;width:8px;background:#222}
+.bridge .group{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px 0;margin-bottom:6px}
+.bridge .m{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.bridge .meter{height:48px;width:8px;background:#222}
 .bridge small{color:var(--mut);font-size:9px}
 
 /* ---------- Superficie de faders: Inputs, Sends on Fader y capas, Buses y Main ---------- */
@@ -553,3 +553,14 @@ canvas.eq{display:block;width:100%;height:100px;flex:none;background:#000;box-sh
 .maker>.btn{align-self:flex-start}
 .loading .disclaimer{color:var(--signal)}
 @media (max-width:600px){.maker-field{grid-template-columns:1fr;gap:2px}}
+
+/* Routing: la entrada de cada canal, de ocho en ocho */
+.route-blocks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:5px 0}
+@media (max-width:600px){.route-blocks{grid-template-columns:1fr 1fr}}
+.route-blocks .key{min-height:24px}
+.patch{display:grid;gap:2px}
+.patch+.note{margin-top:4px}
+.patch-row{display:flex;align-items:center;gap:6px;min-width:0;font:500 11px var(--mono)}
+.patch-row>span:first-child{flex:0 0 96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.patch-row .lista{flex:1}
+.patch-row .lista-btn{max-width:none}
