@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../assets/banco/banco.css?v=20261214b">
+<link rel="stylesheet" href="../assets/banco/banco.css?v=20261223j">
 <script src="../../assets/contador.js"></script>
 </head>
 <body>
@@ -38,6 +38,13 @@
   </div>
 </main>
 
+<!-- En vertical: qué suena en cada altavoz y, si el nivel lo tiene, el panel de filtros -->
+<section class="dock" id="dock" aria-label="Lo que suena y sus ajustes" hidden>
+  <div class="heard"></div>
+  <button type="button" class="btn" id="dock-btn" aria-expanded="true">Ocultar panel</button>
+  <div class="tune"></div>
+</section>
+
 <footer class="mission">
   <ul class="goals" id="goals" aria-label="Lo que tiene que sonar"></ul>
   <p id="say" role="status"></p>
@@ -48,9 +55,9 @@
 <div class="screen" id="screen"></div>
 
 <noscript><p>El banco de montaje necesita JavaScript.</p></noscript>
-<script src="../assets/banco/motor.js?v=20261214b"></script>
-<script src="../assets/banco/sonido.js?v=20261214b"></script>
-<script src="../assets/banco/progreso.js?v=20261214b"></script>
-<script src="../assets/banco/juego.js?v=20261214b"></script>
+<script src="../assets/banco/motor.js?v=20261223j"></script>
+<script src="../assets/banco/sonido.js?v=20261223j"></script>
+<script src="../assets/banco/progreso.js?v=20261223j"></script>
+<script src="../assets/banco/juego.js?v=20261223j"></script>
 </body>
 </html>

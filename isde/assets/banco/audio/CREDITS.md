@@ -20,3 +20,7 @@ autores e intérpretes. No están cubiertos por la licencia del resto del reposi
 | ska | Ska | Catbite, «Bad Influence» |
 | fusion | Fusión | Escaper, «Galaxy» |
 | folk | Folk | Mipso, «People Change» |
+
+Los niveles con guitarra, con segunda voz o con la batería por micros (bombo, caja y tom) usan tres canciones de Jeffery John Band que ya están en
+[la mesa](../../mesa/audio/CREDITS.md), con las mismas condiciones: «Chase The Blues Away», «Devil Of Doubt» y
+«Anybody Out There».

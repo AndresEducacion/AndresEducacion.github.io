@@ -89,7 +89,7 @@ ul{list-style:none}
 
 /* Mesa */
 .node.desk{width:440px}
-.row{position:relative;display:grid;grid-template-columns:20px 40px 36px 36px minmax(0,1fr) 40px;align-items:center;gap:7px;padding:4px 10px 4px 14px}
+.row{position:relative;display:grid;grid-template-columns:20px 40px 36px 36px minmax(0,1fr) repeat(var(--aux,1),40px);align-items:center;gap:7px;padding:4px 10px 4px 14px}
 .row>.n{font:700 17px/1 var(--display);color:var(--mut)}
 .row.cap{padding-block:0;font-size:12px;color:var(--mut);text-align:center}
 .row+.row:not(.cap){border-top:1px solid var(--edge)}
@@ -124,7 +124,30 @@ input[type=range]::-moz-range-thumb{width:16px;height:22px;border:0;border-radiu
 .flt{display:grid;grid-template-columns:118px 70px minmax(0,1fr);align-items:center;gap:8px;padding:0 10px}
 .flt .ft{width:100%}
 .flt output{font:600 13px/1 var(--display);font-variant-numeric:tabular-nums;text-align:right}
+.flt.eq>span{font:600 13px/1 var(--display);color:var(--mut)}
+/* El nivel del ecualizador se llena desde el centro: a la derecha sube y a la izquierda baja */
+input.mid{--fill:linear-gradient(90deg,var(--well) min(50%,var(--v) * 1%),var(--xlr) 0 max(50%,var(--v) * 1%),var(--well) 0)}
+input.mid::-webkit-slider-runnable-track{background:var(--fill)}
+input.mid::-moz-range-track{background:var(--fill)}
+input.mid::-moz-range-progress{background:none}
 input[type=range]:disabled{opacity:.3;cursor:default}
+
+/* Con muchos canales, las pestañas pasan a otra línea en vez de salirse */
+.pick{flex-wrap:wrap}
+.pick .ft{flex:1 1 27%;min-width:0}
+.pick.chs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pick.chs:not(:has(:nth-child(4))){grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* En vertical, lo que se ajusta y lo que suena, juntos y siempre a la vista */
+.dock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:7px 10px;background:var(--node);border-top:1px solid var(--edge)}
+.heard{display:grid;gap:3px;align-content:center;font-size:12.5px}
+.heard>div{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:baseline}
+.heard>div[hidden]{display:none}
+.heard b{font:600 11.5px/1.3 var(--display);color:var(--mut)}
+.heard .chips{padding:0}
+.tune{grid-column:1/-1}
+.shut .tune{display:none}
+#dock-btn{align-self:center;min-height:40px}
 
 /* El mando que toca en el tutorial */
 .coach{animation:coach .7s ease-in-out infinite alternate}
@@ -160,7 +183,11 @@ input.coach{border-radius:6px}
 .report li>p,.report .bar{grid-column:1/-1;max-width:62ch}
 .report li.fix>b{color:var(--jack)}
 .report .how{color:var(--fg)}
-.report .topic{font-size:13.5px;color:var(--mut)}
+.report .topic{font-size:13.5px}
+.link{padding:4px 0;border:0;background:none;color:var(--xlr);text-decoration:underline;text-underline-offset:3px}
+.sheet .plan{color:var(--fg)}
+.sheet .plan+.btn{margin-top:10px}
+.report .trend{color:var(--mut)}
 .report .bar{display:block;height:6px;border-radius:3px;background:var(--well);overflow:hidden}
 .report .bar i{display:block;height:100%;background:var(--ok)}
 /* El mapa: nodos como los del sistema, unidos por cables */
@@ -206,8 +233,27 @@ input.coach{border-radius:6px}
   .node{width:170px}
   .node.desk{width:370px}
   .node.fil{width:340px}
-  .row{grid-template-columns:18px 38px 32px 32px minmax(0,1fr) 38px;gap:6px}
+  .row{grid-template-columns:14px 43px 43px 43px minmax(0,1fr) repeat(var(--aux,1),43px);gap:4px;padding-right:6px}
+  /* Todo lo que se toca mide al menos 40 px, aunque el dibujo sea más pequeño */
+  .knob{justify-self:center}
+  .knob::after{content:"";position:absolute;inset:-3px}
+  .tog{height:43px}
+  .power{position:relative}
+  .power::after{content:"";position:absolute;inset:-10px -5px}
+  input[type=range]{height:34px}
+  .dock .ft,.dock input[type=range]{min-height:40px}
+  .dock .node.fil{position:static;width:auto;box-shadow:none;background:none}
+  .dock .node.fil>header{display:none}
+  .dock .node.fil .body{gap:4px;padding:0}
+  .dock .node.fil canvas{height:64px}
+  .dock .flt,.dock .pick{padding:0}
+  .dock .flt{grid-template-columns:96px 62px minmax(0,1fr)}
+  .dock .node.fil canvas{width:100%;margin:0}
+  /* Lo que suena en cada altavoz ya se ve en el panel: en la lista queda solo lo demás */
+  .goals:has(.extra) li:not(.extra){display:none}
+  .dock .chip.todo{display:inline;border:1px dashed var(--mut);background:none;color:var(--mut)}
   .zoom{right:6px;bottom:6px}
+  .fitted .zoom{display:none}
   .zoom [data-zoom=in],.zoom [data-zoom=out]{display:none}
   .zoom button{font-size:12px;padding:4px 9px}
 }
@@ -245,10 +291,10 @@ button,.knob{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .node .body{gap:2px;padding:3px 0 4px}
   .node canvas,.node.speaker canvas{display:none}
   .io{min-height:30px;padding:0 14px;font-size:12.5px}
-  .node.di,.node.amp,.node.mon{width:108px}
-  .node.desk{width:316px}
+  .node.di,.node.etapa,.node.activo{width:108px}
+  .node.desk{width:calc(316px + (var(--aux,1) - 1)*40px)}
   .node.desk .body{display:grid;grid-template-columns:minmax(0,1fr) 62px;align-content:start}
-  .node.desk .row{grid-column:1/-1;grid-template-columns:12px 38px 36px 38px minmax(0,1fr) 38px;gap:5px;min-height:44px;padding:2px 8px 2px 14px}
+  .node.desk .row{grid-column:1/-1;grid-template-columns:12px 38px 36px 38px minmax(0,1fr) repeat(var(--aux,1),38px);gap:5px;min-height:44px;padding:2px 8px 2px 14px}
   .node.desk .row.cap{min-height:0;padding-block:0;font-size:10.5px}
   .node.desk .io{grid-column:2}
   .tog{height:34px}
@@ -261,6 +307,7 @@ button,.knob{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .chip.todo{display:inline;border:1px dashed var(--mut);background:none;color:var(--mut)}
   .chips:has(.todo) .quiet{display:none}
   .zoom{right:4px;bottom:4px}
+  .fitted .zoom{display:none}
   .zoom [data-zoom=in],.zoom [data-zoom=out]{display:none}
 
   .screen{padding:10px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left))}
@@ -278,4 +325,5 @@ button,.knob{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .flt input{grid-column:1/-1}
   .pick{gap:4px;padding:0 6px}
   .ft{font-size:11px}
+  .pick.chs:has(:nth-child(4)){grid-template-columns:1fr 1fr}
 }
